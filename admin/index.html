@@ -304,6 +304,10 @@
 const API='https://viora-auth-website.onrender.com';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let token=(()=>{try{return sessionStorage.getItem('viora_admin_session')||JSON.parse(localStorage.getItem('viora_session')||'null')?.token||''}catch{return ''}})();
+let currentView='overview';
+let lastRefreshAt=null;
+let usersCache=[];
+let userFilter='all';
 const gateTitle=$('#gate-title'),gateMessage=$('#gate-message'),gateDetail=$('#gate-detail'),gateActions=$('#gate-actions');
 
 let storageState={category:'all',prefix:'',cursor:'',nextCursor:'',history:[],selected:new Set(),categorySelection:new Set(),preview:null,busy:false};
@@ -337,7 +341,27 @@ function updateStorageConfirmState(){const input=$('#storage-confirm-input'),che
 function closeStorageModal(){if(storageState.busy)return;$('#storage-modal').hidden=true;storageState.preview=null}
 async function executeStorageDeletion(){const preview=storageState.preview;if(!preview)return;const input=$('#storage-confirm-input'),check=$('#storage-second-confirm'),button=$('#storage-confirm-delete');if(input.value!==input.dataset.required||!check.checked){$('#storage-confirm-error').textContent='Enter the exact phrase and complete the second confirmation.';$('#storage-confirm-error').classList.add('show');return}button.disabled=true;button.textContent='Deleting and verifying…';storageSetBusy(true);try{const report=await api('/api/admin/storage/delete',{method:'POST',body:JSON.stringify({planId:preview.planId,confirmation:input.value,secondConfirm:true})});renderStorageDeleteReport(report);storageState.preview=null;storageState.selected.clear();storageState.categorySelection.clear();await loadStorageSummary();await loadStorageObjects(true);storageStatus(report.success?'Deletion completed and verified.':'Deletion is incomplete. Review the detailed report; do not assume storage is empty.',report.success?'success':'error')}catch(error){if(error.data&&error.data.mode){renderStorageDeleteReport(error.data);try{await loadStorageSummary();await loadStorageObjects(true)}catch(refreshError){showError('#storage-error','Deletion report loaded, but the refreshed inventory failed: '+refreshError.message)}}else $('#storage-confirm-error').textContent=error.message;$('#storage-confirm-error').classList.add('show')}finally{storageSetBusy(false);button.textContent='Confirm permanent deletion';button.disabled=true}}
 function renderStorageDeleteReport(report){$('#storage-preview-content').hidden=true;const root=$('#storage-delete-report');root.hidden=false;root.replaceChildren();const title=document.createElement('h4');title.textContent=report.success?'Deletion completed and verified':'Deletion incomplete — action required';title.className=report.success?'storage-report-success':'storage-report-error';const summary=document.createElement('p');summary.textContent=report.message+' Planned versions: '+report.plannedVersions+'. Deleted: '+report.deletedVersions+'. Failed: '+report.failedVersions+'. Remaining: '+(report.remainingVersions==null?'not verified':report.remainingVersions)+'. Verification: '+(report.verificationComplete?'complete':'incomplete')+'. Audit record: '+(report.auditLogged?'saved':'not confirmed')+'.';const errors=document.createElement('pre');errors.className='storage-key-manifest';errors.textContent=(report.errors||[]).map(item=>item.key+' ['+item.versionId+']: '+item.error).join('\n')||'No individual errors were reported.';root.append(title,summary,errors);$('#storage-modal-title').textContent='Deletion report';$('#storage-confirm-input').value='';$('#storage-second-confirm').checked=false}
-function showView(name){currentView=name;$$('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+name));$$('#nav button').forEach(el=>el.setAttribute('aria-current',String(el.dataset.view===name)));const selected=$('#nav button[data-view="'+name+'"]');$('#page-title').textContent=selected?selected.textContent.trim():'Overview';$('#sidebar').classList.remove('open');document.body.classList.remove('nav-open');if(name==='users')loadUsers();if(name==='storage')loadStorage();if(name==='models')loadModels();if(name==='voice')loadVoice();if(name==='monitoring'){loadOverview();loadHealth()}if(name==='health')loadHealth();if(name==='activity')loadActivity();if(name==='settings')loadSettings()}
+function showView(name){
+  const target=$('#view-'+name);
+  if(!target){showError('#overview-error','This admin section is not available in this build.');return}
+  currentView=name;
+  $('.view').forEach(el=>el.classList.toggle('active',el===target));
+  $('#nav button').forEach(el=>el.setAttribute('aria-current',String(el.dataset.view===name)));
+  const selected=$('#nav button[data-view="'+name+'"]');
+  $('#page-title').textContent=selected?selected.textContent.trim():name;
+  $('#sidebar').classList.remove('open');document.body.classList.remove('nav-open');
+  try{
+    if(name==='users'){if(typeof loadUsers==='function')loadUsers();else showError('#users-error','User-list loader is not available. Refresh the admin page or contact support.')}
+    if(name==='storage')loadStorage();
+    if(name==='models')loadModels();
+    if(name==='voice')loadVoice();
+    if(name==='monitoring'){loadOverview();loadHealth()}
+    if(name==='health')loadHealth();
+    if(name==='activity')loadActivity();
+    if(name==='settings')loadSettings();
+    if(name==='labs'&&typeof window.loadLabsAdmin==='function')window.loadLabsAdmin();
+  }catch(error){const box=$('#view-'+name+' .error');if(box)showError('#'+box.id,error.message);else console.error('Admin section failed:',name,error)}
+}
 async function loadOverview(){
   clearError('#overview-error');
   clearError('#monitor-error');
@@ -405,6 +429,13 @@ const VOICE_CODES={provider_failed:'Provider failed or unreachable',not_configur
 async function loadVoice(){clearError('#voice-error');try{const d=await api('/api/admin/voice');voiceState=d;const st=d.stats;$('#v-requests').textContent=String(st.requests);$('#v-since').textContent='Since '+fmt(st.since)+' · resets on restart';$('#v-ok').textContent=String(st.transcribed);$('#v-nospeech').textContent=st.noSpeech+' with no speech heard';$('#v-failed').textContent=String(st.failed);$('#v-rejected').textContent=st.rejected+' refused before transcribing';$('#v-avg').textContent=st.avgSeconds==null?'—':st.avgSeconds.toFixed(1)+' s';$('#v-avgkb').textContent=st.avgAudioKB==null?'No recordings yet':'About '+st.avgAudioKB+' KB per recording';const chip=$('#voice-state');chip.className='model-state '+(d.enabled?'state-good':'state-bad');chip.textContent=d.enabled?'On':'Off';const btn=$('#voice-toggle');btn.disabled=false;btn.textContent=d.enabled?'Turn voice input off':'Turn voice input on';btn.classList.toggle('primary',!d.enabled);const setup=$('#voice-setup');setup.replaceChildren(makeHealthRow('Groq Whisper Large V3',d.configured.groq?'configured':'not_configured'),makeHealthRow('NVIDIA Whisper (fallback)',d.configured.nvidia?'configured':'not_configured'),makeHealthRow('Preferred provider',d.preferred),makeHealthRow('Largest recording',d.maxMB+' MB'),makeHealthRow('Rate limit',d.rateLimit));const codes=$('#voice-codes');codes.replaceChildren();const entries=Object.entries(st.byCode).sort((a,b)=>b[1]-a[1]);if(!entries.length){const e=document.createElement('div');e.className='empty';e.textContent='No refusals or failures yet.';codes.append(e)}for(const[code,n]of entries){const row=document.createElement('div');row.className='health-row';const name=document.createElement('span');name.textContent=VOICE_CODES[code]||code;const val=document.createElement('span');val.className='val';val.textContent=String(n);row.append(name,val);codes.append(row)}const prov=st.byProvider||{};drawHourly('#voice-chart',st.last24h)}catch(e){showError('#voice-error',e.message)}}
 async function toggleVoice(){if(!voiceState)return;const next=!voiceState.enabled;if(!confirm((next?'Turn voice input back on for all users?':'Turn voice input off for all users? Typing keeps working.')))return;try{await api('/api/admin/voice/enabled',{method:'POST',body:JSON.stringify({enabled:next})});await loadVoice();loadActivity()}catch(e){showError('#voice-error',e.message)}}
 
+// Centralized delegated navigation: keeps sidebar, dashboard shortcuts and mobile menu working.
+$('#nav').addEventListener('click',event=>{const button=event.target.closest('button[data-view]');if(!button)return;showView(button.dataset.view)});
+document.addEventListener('click',event=>{const shortcut=event.target.closest('[data-goto]');if(shortcut){event.preventDefault();showView(shortcut.dataset.goto)}});
+$('#menu').addEventListener('click',()=>{const open=$('#sidebar').classList.toggle('open');document.body.classList.toggle('nav-open',open);$('#menu').setAttribute('aria-expanded',String(open))});
+$('#refresh').addEventListener('click',()=>loadOverview());
+$('#run-health-from-overview').addEventListener('click',()=>{showView('health');loadHealth()});
+$('#settings-refresh').addEventListener('click',loadSettings);
 $('#storage-refresh').addEventListener('click',loadStorage);
 $('#storage-list-refresh').addEventListener('click',()=>loadStorageObjects(true).catch(e=>showError('#storage-error',e.message)));
 $('#storage-search').addEventListener('click',()=>{storageState.prefix=$('#storage-prefix').value.trim();storageState.category=$('#storage-category').value;storageState.selected.clear();loadStorageObjects(true).catch(e=>showError('#storage-error',e.message))});
