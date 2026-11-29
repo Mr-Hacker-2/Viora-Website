@@ -151,3 +151,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .disc-chip[data-status=failed],.disc-src[data-status=failed]{border-color:#ff819b66;color:var(--red)}
 .disc-chip[data-status=running]{border-color:#a58aff77;color:var(--violet)}
 @media(max-width:760px){.disc-filters{width:100%}.disc-filters .input,.disc-filters .select{flex:1;min-width:140px}}
+
+/* Admin UX polish */
+.pw-row{display:flex;gap:8px}.pw-row input{flex:1;min-width:0}.pw-row .btn{flex:none}
