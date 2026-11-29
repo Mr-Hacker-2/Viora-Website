@@ -316,6 +316,7 @@ let currentView='overview';
 let lastRefreshAt=null;
 let usersCache=[];
 let userFilter='all';
+let activityEvents=[];
 const gateTitle=$('#gate-title'),gateMessage=$('#gate-message'),gateDetail=$('#gate-detail'),gateActions=$('#gate-actions');
 
 let storageState={category:'all',prefix:'',cursor:'',nextCursor:'',history:[],selected:new Set(),categorySelection:new Set(),preview:null,busy:false};
@@ -468,6 +469,19 @@ async function loadUsers(){
   }catch(error){showError('#users-error',error.message);if(body)body.textContent='Accounts could not be loaded.'}
 }
 
+
+function filterActivity(){
+  const query=($('#activity-search')?.value||'').trim().toLowerCase();
+  const filtered=activityEvents.filter(event=>[event.actor,event.action,event.target,event.outcome,event.at].some(value=>String(value||'').toLowerCase().includes(query)));
+  renderEvents($('#activity-list'),filtered,100,'No audit events match this search.');
+  $('#activity-count').textContent=query?filtered.length+' matching events':'Latest '+activityEvents.length+' events';
+}
+async function loadActivity(){
+  clearError('#activity-error');
+  try{const data=await api('/api/admin/activity');activityEvents=Array.isArray(data.events)?data.events:[];filterActivity()}
+  catch(error){showError('#activity-error',error.message);$('#activity-list').textContent='Audit events could not be loaded.'}
+}
+
 function showUserSuccess(message){const el=$('#users-status');el.textContent=message;el.dataset.state='success'}
 async function changeRole(user,select,button){const role=select.value;if(role===user.role)return;if(!confirm('Change '+user.email+' from '+user.role+' to '+role+'? This updates server-side administrator access.')){select.value=user.role;return}button.disabled=true;select.disabled=true;button.textContent='Saving…';clearError('#users-error');$('#users-status').textContent='';try{await api('/api/admin/users/role',{method:'POST',body:JSON.stringify({email:user.email,role})});showUserSuccess('Administrator role updated for '+user.email+'.');await loadUsers();await loadActivity()}catch(e){showError('#users-error',e.message);select.value=user.role}finally{if(button.isConnected){button.disabled=false;button.textContent='Save role'}if(select.isConnected)select.disabled=user.roleManagedBy==='server environment'}}
 async function changePremium(user,button){let days=null;if(!user.premium){const answer=prompt('Grant premium to '+user.email+'.\nFor how many days? Leave empty for no end date.','30');if(answer===null)return;const t=answer.trim();if(t){days=Number(t);if(!Number.isInteger(days)||days<1||days>3650){showError('#users-error','Enter a whole number of days from 1 to 3650, or leave it empty.');return}}}else if(!confirm('Revoke premium from '+user.email+'?'))return;button.disabled=true;const prior=button.textContent;button.textContent='Saving…';clearError('#users-error');$('#users-status').textContent='';try{await api('/api/admin/users/premium',{method:'POST',body:JSON.stringify({email:user.email,premium:!user.premium,days})});showUserSuccess((user.premium?'Premium access revoked for ':'Premium access granted to ')+user.email+'.');await loadUsers();await loadActivity()}catch(e){showError('#users-error',e.message)}finally{if(button.isConnected){button.disabled=false;button.textContent=prior}}}
@@ -488,7 +502,7 @@ $('#menu').addEventListener('click',()=>{const open=$('#sidebar').classList.togg
 $('#refresh').addEventListener('click',()=>loadOverview());
 $('#run-health-from-overview').addEventListener('click',()=>{showView('health');loadHealth()});
 $('#settings-refresh').addEventListener('click',loadSettings);
-$('#users-filter-apply').addEventListener('click',loadUsers);$('#user-clear-filters').addEventListener('click',()=>{$('#users-search').value='';['user-status-filter','user-plan-filter','user-role-filter','user-provider-filter'].forEach(id=>$('#'+id).value='all');loadUsers()});$('#users-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});$('#storage-refresh').addEventListener('click',loadStorage);
+$('#activity-search').addEventListener('input',filterActivity);$('#activity-clear-search').addEventListener('click',()=>{$('#activity-search').value='';filterActivity()});$('#activity-refresh').addEventListener('click',loadActivity);$('#users-filter-apply').addEventListener('click',loadUsers);$('#user-clear-filters').addEventListener('click',()=>{$('#users-search').value='';['user-status-filter','user-plan-filter','user-role-filter','user-provider-filter'].forEach(id=>$('#'+id).value='all');loadUsers()});$('#users-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});$('#storage-refresh').addEventListener('click',loadStorage);
 $('#storage-list-refresh').addEventListener('click',()=>loadStorageObjects(true).catch(e=>showError('#storage-error',e.message)));
 $('#storage-search').addEventListener('click',()=>{storageState.prefix=$('#storage-prefix').value.trim();storageState.category=$('#storage-category').value;storageState.selected.clear();loadStorageObjects(true).catch(e=>showError('#storage-error',e.message))});
 $('#storage-prefix').addEventListener('keydown',e=>{if(e.key==='Enter')$('#storage-search').click()});
