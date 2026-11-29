@@ -133,7 +133,7 @@
           <select id="user-plan-filter" aria-label="Filter by plan"><option value="all">All plans</option><option value="premium">Premium</option><option value="free">Free</option></select>
           <select id="user-role-filter" aria-label="Filter by role"><option value="all">All roles</option><option value="admin">Admins</option><option value="user">Users</option></select>
           <select id="user-provider-filter" aria-label="Filter by sign-in method"><option value="all">All sign-in methods</option><option value="google">Google</option><option value="password">Email and password</option></select>
-          <button class="btn" id="users-filter-apply" type="button">Apply filters</button>
+          <button class="btn" id="users-filter-apply" type="button">Apply filters</button><button class="btn" id="user-clear-filters" type="button">Clear filters</button>
         </div>
         <article class="card"><div class="card-head"><h3>Registered accounts</h3><span class="subtle" id="users-count">—</span></div><p class="subtle" style="margin:0;padding:10px 18px 0">IP addresses and shared locations are personal data. Each time this list loads, it is written to the audit log.</p><div class="table-wrap"><table class="table"><thead><tr><th>User</th><th>Email</th><th>Sign-up method</th><th>Created</th><th>Last sign-in</th><th>IP address</th><th>Shared location</th><th>Sign-ins</th><th>Plan</th><th>Status</th><th>Role</th><th>Change access</th></tr></thead><tbody id="users-body"><tr><td colspan="11" class="empty">Open this section to load accounts.</td></tr></tbody></table></div><div class="card-head"><button class="btn" id="users-prev">← Previous</button><span class="subtle" id="users-page">Page 1</span><button class="btn" id="users-next">Next →</button></div></article>
         <div class="notice" style="margin-top:14px"><strong>Suspension enforcement:</strong> Existing tokens are checked against the server account record on protected app requests; the server cache is refreshed within 10 seconds.</div>
@@ -428,18 +428,27 @@ async function loadOverview(){
 function renderUsersTable(){
   const body=$('#users-body'); if(!body)return; body.replaceChildren();
   for(const user of usersCache){
-    const row=document.createElement('tr');
-    const values=[user.name||'—',user.email,user.provider,user.createdAt?fmt(user.createdAt):'—',user.lastLoginAt?fmt(user.lastLoginAt):'—',user.lastIp||'—',user.location||'—',String(user.logins||0),user.premium?'Premium':'Free',user.status,user.role];
-    for(const value of values){const cell=document.createElement('td');cell.textContent=String(value??'—');row.append(cell)}
-    const actions=document.createElement('td');
+    const tr=document.createElement('tr');
+    const name=document.createElement('td');name.textContent=user.name||'—';
+    const email=document.createElement('td');email.textContent=user.email||'—';
+    const method=document.createElement('td');method.textContent=user.provider||'—';
+    const created=document.createElement('td');created.textContent=user.createdAt?fmt(user.createdAt):'—';
+    const last=document.createElement('td');last.textContent=user.lastLoginAt?fmt(user.lastLoginAt):'—';
+    const ip=document.createElement('td');ip.textContent=user.lastIp||'—';
+    const loc=document.createElement('td');const a=document.createElement('span');a.textContent=user.location?.label||user.location?.city||'Not shared';const meta=document.createElement('span');meta.className='subtle';meta.textContent=user.location?.country||'';loc.append(a,meta);
+    const logins=document.createElement('td');logins.textContent=String(user.logins||0);
+    const plan=document.createElement('td');plan.textContent=user.premium?'Premium':'Free';
+    const status=document.createElement('td');status.textContent=user.status||'active';
+    const roleCell=document.createElement('td');roleCell.textContent=user.role||'user';
+    const action=document.createElement('td');
     const role=document.createElement('select');role.setAttribute('aria-label','Role for '+user.email);
     for(const value of ['user','admin']){const option=document.createElement('option');option.value=value;option.textContent=value;option.selected=user.role===value;role.append(option)}
     role.disabled=user.roleManagedBy==='server environment';
     const save=document.createElement('button');save.type='button';save.className='btn';save.textContent='Save role';save.addEventListener('click',()=>changeRole(user,role,save));
     const premium=document.createElement('button');premium.type='button';premium.className='btn';premium.textContent=user.premium?'Revoke premium':'Grant premium';premium.addEventListener('click',()=>changePremium(user,premium));
     const credits=document.createElement('button');credits.type='button';credits.className='btn';credits.textContent='Credits';credits.addEventListener('click',()=>changeCredits(user,credits));
-    const status=document.createElement('button');status.type='button';status.className='btn';status.textContent=user.status==='suspended'?'Reactivate':'Suspend';status.addEventListener('click',()=>changeStatus(user,status));
-    actions.append(role,save,premium,credits,status);row.append(actions);body.append(row);
+    const access=document.createElement('button');access.type='button';access.className='btn';access.textContent=user.status==='suspended'?'Reactivate':'Suspend';access.addEventListener('click',()=>changeStatus(user,access));
+    action.append(role,save,premium,credits,access);tr.append(name,email,method,created,last,ip,loc,logins,plan,status,roleCell,action);body.append(tr);
   }
   $('#users-count').textContent=String(usersCache.length)+' accounts on this page';
 }
@@ -447,7 +456,7 @@ async function loadUsers(){
   clearError('#users-error');
   const body=$('#users-body'); if(body){body.replaceChildren();const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=12;cell.className='empty';cell.textContent='Loading accounts…';row.append(cell);body.append(row)}
   try{
-    const params=new URLSearchParams({page:'1',perPage:'50'});
+    const params=new URLSearchParams({page:'1',perPage:'50',status:$('#user-status-filter').value,plan:$('#user-plan-filter').value,role:$('#user-role-filter').value,provider:$('#user-provider-filter').value});
     const query=$('#users-search')?.value?.trim();if(query)params.set('q',query);
     const status=$('#user-status-filter')?.value||'all';if(status!=='all')params.set('status',status);
     const plan=$('#user-plan-filter')?.value||'all';if(plan!=='all')params.set('plan',plan);
@@ -479,7 +488,7 @@ $('#menu').addEventListener('click',()=>{const open=$('#sidebar').classList.togg
 $('#refresh').addEventListener('click',()=>loadOverview());
 $('#run-health-from-overview').addEventListener('click',()=>{showView('health');loadHealth()});
 $('#settings-refresh').addEventListener('click',loadSettings);
-$('#users-filter-apply').addEventListener('click',loadUsers);$('#users-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});$('#storage-refresh').addEventListener('click',loadStorage);
+$('#users-filter-apply').addEventListener('click',loadUsers);$('#user-clear-filters').addEventListener('click',()=>{$('#users-search').value='';['user-status-filter','user-plan-filter','user-role-filter','user-provider-filter'].forEach(id=>$('#'+id).value='all');loadUsers()});$('#users-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});$('#storage-refresh').addEventListener('click',loadStorage);
 $('#storage-list-refresh').addEventListener('click',()=>loadStorageObjects(true).catch(e=>showError('#storage-error',e.message)));
 $('#storage-search').addEventListener('click',()=>{storageState.prefix=$('#storage-prefix').value.trim();storageState.category=$('#storage-category').value;storageState.selected.clear();loadStorageObjects(true).catch(e=>showError('#storage-error',e.message))});
 $('#storage-prefix').addEventListener('keydown',e=>{if(e.key==='Enter')$('#storage-search').click()});
