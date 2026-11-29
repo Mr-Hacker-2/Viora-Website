@@ -30,3 +30,17 @@ test('every nav button targets a real view', () => {
   assert.ok(targets.length > 5);
   for (const t of targets) assert.ok(views.has(t), `no #view-${t}`);
 });
+
+test('admin uses the home-page theme: shared accent tokens, theme sheet, logo and toggle', () => {
+  assert.match(html, /href="\.\.\/assets\/x\/accent\.css"/);
+  assert.match(html, /href="viora-theme\.css"/);
+  assert.match(html, /src="\.\.\/assets\/mark\.png"/);
+  assert.match(html, /id="theme-toggle"/);
+  assert.match(html, /src="theme-toggle\.js"/);
+  assert.match(html, /<html lang="en" data-theme="light">/);
+  const css = readFileSync(new URL('../admin/viora-theme.css', import.meta.url), 'utf8');
+  assert.match(css, /:root\[data-theme="dark"\]/);
+  assert.match(css, /var\(--grad\)/);
+  const js = readFileSync(new URL('../admin/theme-toggle.js', import.meta.url), 'utf8');
+  assert.match(js, /viora_theme/);
+});

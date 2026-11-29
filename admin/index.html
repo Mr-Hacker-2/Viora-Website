@@ -1,15 +1,14 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0915">
+<meta name="theme-color" content="#fbfaff">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin Control Center — Viora</title>
 <link rel="icon" href="../assets/x/icon32.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var d=document.documentElement,t=localStorage.getItem("viora_theme"),a=localStorage.getItem("viora_accent");d.dataset.theme=t==="dark"?"dark":"light";if(a)d.dataset.accent=a}catch(e){}</script>
+<link rel="stylesheet" href="../assets/x/accent.css">
 <style>
 :root{color-scheme:dark;--bg:#0b0915;--panel:#131020;--panel2:#19152a;--line:#2b2441;--text:#f4f0ff;--muted:#a69dbd;--faint:#777087;--violet:#9a7bff;--blue:#69c7ff;--green:#69e0b4;--red:#ff8299;--amber:#ffd184;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse 80% 50% at 50% -10%,#6d4fbd2b,transparent 65%),radial-gradient(circle at 85% 15%,#69c7ff10,transparent 25%),var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}button,input,select,textarea{font:inherit}button{color:inherit}
@@ -44,11 +43,12 @@
 </style>
 <link rel="stylesheet" href="admin.css">
 <link rel="stylesheet" href="labs-admin.css">
+<link rel="stylesheet" href="viora-theme.css">
 </head>
 <body>
 <div id="gate" class="gate" role="status" aria-live="polite">
   <div class="gate-card">
-    <div class="gate-brand"><span class="orb"></span><span>Viora <small style="display:block;color:#a69dbd;font-size:9px;letter-spacing:.18em;margin-top:3px">ADMIN CONTROL CENTER</small></span></div>
+    <div class="gate-brand"><img class="logo" src="../assets/mark.png" alt="" width="34" height="34"><span>Viora <small style="display:block;color:#a69dbd;font-size:9px;letter-spacing:.18em;margin-top:3px">ADMIN CONTROL CENTER</small></span></div>
     <h1 id="gate-title">Verifying administrator access</h1>
     <p id="gate-message">Checking your session with Viora’s server.</p>
     <form id="admin-login-form" class="admin-login" autocomplete="on">
@@ -64,7 +64,7 @@
 
 <div id="console" class="shell">
   <aside class="side" id="sidebar" aria-label="Admin navigation">
-    <div class="brand"><span class="orb"></span><span>Viora <small>ADMIN CONTROL CENTER</small></span></div>
+    <div class="brand"><img class="logo" src="../assets/mark.png" alt="" width="34" height="34"><span>Viora <small>ADMIN CONTROL CENTER</small></span></div>
     <div class="nav-label">WORKSPACE</div>
     <nav class="nav" id="nav">
       <button data-view="overview" aria-current="true"><span class="ico">◈</span>Overview</button>
@@ -88,7 +88,7 @@
     </div>
   </aside>
   <main class="main">
-    <header class="top"><button class="btn menu-btn" id="menu" aria-label="Open admin navigation">☰</button><h1 id="page-title">Overview</h1><span class="spacer"></span><span class="subtle" id="last-refresh">Not refreshed yet</span><span class="health-pill" data-state="checking"><i class="dot" aria-hidden="true"></i><span id="top-status" role="status" aria-live="polite">Checking services</span></span></header>
+    <header class="top"><button class="btn menu-btn" id="menu" aria-label="Open admin navigation">☰</button><h1 id="page-title">Overview</h1><span class="spacer"></span><button class="btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button><span class="subtle" id="last-refresh">Not refreshed yet</span><span class="health-pill" data-state="checking"><i class="dot" aria-hidden="true"></i><span id="top-status" role="status" aria-live="polite">Checking services</span></span></header>
     <div class="content">
       <section class="view active" id="view-overview">
         <div class="view-head"><div><div class="eyebrow">Viora intelligence</div><h2>Control center</h2><p>Live account and request data from the Viora server. Historical or client-local metrics are identified below.</p></div><div class="top-actions"><button class="btn" id="refresh">↻ Refresh data</button><button class="btn" id="run-health-from-overview" type="button">Run health check</button></div></div>
@@ -312,6 +312,7 @@
 'use strict';
 const API='https://viora-auth-website.onrender.com';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';
 let token=(()=>{try{return sessionStorage.getItem('viora_admin_session')||JSON.parse(localStorage.getItem('viora_session')||'null')?.token||''}catch{return ''}})();
 const gateTitle=$('#gate-title'),gateMessage=$('#gate-message'),gateDetail=$('#gate-detail'),gateActions=$('#gate-actions');
 let currentView='overview',userPage=1,userQuery='',userFilter='all',userTotal=null,requestData={},lastRefreshAt=null,usersCache=[],activityEvents=[];
@@ -328,8 +329,8 @@ function markRefreshed(){lastRefreshAt=new Date();$('#last-refresh').textContent
 function renderDiagnostics(targetId){const root=$(targetId);if(!root)return;root.replaceChildren();const rows=[['API base',API],['Current view',currentView],['Last refresh',lastRefreshAt?lastRefreshAt.toLocaleString():'Not refreshed yet'],['Browser',navigator.userAgent],['Viewport',window.innerWidth+'×'+window.innerHeight],['Language',navigator.language||'Unknown'],['Online',navigator.onLine?'Yes':'No']];for(const [k,v] of rows){const row=document.createElement('div');row.className='health-row';const a=document.createElement('span');a.textContent=k;const b=document.createElement('span');b.className='val';b.textContent=String(v);row.append(a,b);root.append(row)}}
 function filteredUsers(users){return (users||[]).filter(u=>{if(userFilter==='admin')return u.role==='admin';if(userFilter==='suspended')return u.status==='suspended';if(userFilter==='premium')return !!u.premium;if(userFilter==='google')return u.provider==='google';if(userFilter==='password')return u.provider==='password';return true})}
 function exportUsersCsv(){const rows=filteredUsers(usersCache);if(!rows.length){showError('#users-error','No loaded users to export.');return}const headers=['name','email','provider','role','status','premium','credits','createdAt','lastLoginAt','lastIp'];const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[headers.join(','),...rows.map(u=>headers.map(h=>esc(u[h])).join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='viora-admin-users.csv';a.click();URL.revokeObjectURL(a.href);showUserSuccess('Exported '+rows.length+' user rows from the current loaded page.')}
-function drawRequests(canvasId,data){const canvas=$(canvasId),ctx=canvas.getContext('2d');if(!ctx)return;const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.max(1,Math.floor(rect.height*ratio));ctx.scale(ratio,ratio);const w=rect.width,h=rect.height,entries=Object.entries(data||{}).sort((a,b)=>b[1]-a[1]);ctx.clearRect(0,0,w,h);if(!entries.length){ctx.fillStyle='#827a95';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('No requests recorded in this server process yet',w/2,h/2);return}const max=Math.max(1,...entries.map(x=>x[1])),gap=16,barH=Math.min(24,(h-35)/entries.length),labelW=Math.min(125,w*.34),chartW=Math.max(30,w-labelW-58);entries.forEach(([name,value],i)=>{const y=12+i*(barH+10);ctx.fillStyle='#aaa2bd';ctx.font='11px system-ui';ctx.textAlign='left';ctx.fillText(name,0,y+barH*.72);const x=labelW,bw=chartW*value/max;const grad=ctx.createLinearGradient(x,0,x+bw,0);grad.addColorStop(0,'#8060e9');grad.addColorStop(1,'#67bbf5');ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x,y,Math.max(2,bw),barH,6);ctx.fill();ctx.fillStyle='#eee9fa';ctx.textAlign='left';ctx.fillText(String(value),x+bw+8,y+barH*.72)});}
-function drawHourly(id,rows){const canvas=$(id),ctx=canvas.getContext('2d');if(!ctx)return;const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.max(1,Math.floor(rect.height*ratio));ctx.setTransform(ratio,0,0,ratio,0,0);const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);const max=Math.max(1,...rows.map(r=>r.requests));if(!rows.some(r=>r.requests)){ctx.fillStyle='#827a95';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('No recordings in the last 24 hours',w/2,h/2);return}const left=26,bottom=22,top=8,slot=(w-left)/rows.length,bw=Math.max(2,slot*.62);ctx.font='10px system-ui';ctx.fillStyle='#827a95';ctx.textAlign='right';ctx.fillText(String(max),left-6,top+8);ctx.fillText('0',left-6,h-bottom);rows.forEach((r,i)=>{const x=left+i*slot+(slot-bw)/2,full=(h-bottom-top)*r.requests/max,ok=(h-bottom-top)*r.ok/max;if(r.requests){ctx.fillStyle='#ff8299';ctx.beginPath();ctx.roundRect(x,h-bottom-full,bw,full,3);ctx.fill();ctx.fillStyle='#8f70f0';ctx.beginPath();ctx.roundRect(x,h-bottom-ok,bw,ok,3);ctx.fill()}if(i%6===0){ctx.fillStyle='#827a95';ctx.textAlign='center';ctx.fillText(new Date(r.hour).toLocaleTimeString([],{hour:'numeric'}),x+bw/2,h-6)}})}
+function drawRequests(canvasId,data){const canvas=$(canvasId),ctx=canvas.getContext('2d');if(!ctx)return;const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.max(1,Math.floor(rect.height*ratio));ctx.scale(ratio,ratio);const w=rect.width,h=rect.height,entries=Object.entries(data||{}).sort((a,b)=>b[1]-a[1]);ctx.clearRect(0,0,w,h);if(!entries.length){ctx.fillStyle=cssVar('--faint');ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('No requests recorded in this server process yet',w/2,h/2);return}const max=Math.max(1,...entries.map(x=>x[1])),gap=16,barH=Math.min(24,(h-35)/entries.length),labelW=Math.min(125,w*.34),chartW=Math.max(30,w-labelW-58);entries.forEach(([name,value],i)=>{const y=12+i*(barH+10);ctx.fillStyle=cssVar('--muted');ctx.font='11px system-ui';ctx.textAlign='left';ctx.fillText(name,0,y+barH*.72);const x=labelW,bw=chartW*value/max;const grad=ctx.createLinearGradient(x,0,x+bw,0);grad.addColorStop(0,'#8060e9');grad.addColorStop(1,'#67bbf5');ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x,y,Math.max(2,bw),barH,6);ctx.fill();ctx.fillStyle=cssVar('--text');ctx.textAlign='left';ctx.fillText(String(value),x+bw+8,y+barH*.72)});}
+function drawHourly(id,rows){const canvas=$(id),ctx=canvas.getContext('2d');if(!ctx)return;const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.max(1,Math.floor(rect.height*ratio));ctx.setTransform(ratio,0,0,ratio,0,0);const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);const max=Math.max(1,...rows.map(r=>r.requests));if(!rows.some(r=>r.requests)){ctx.fillStyle=cssVar('--faint');ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('No recordings in the last 24 hours',w/2,h/2);return}const left=26,bottom=22,top=8,slot=(w-left)/rows.length,bw=Math.max(2,slot*.62);ctx.font='10px system-ui';ctx.fillStyle=cssVar('--faint');ctx.textAlign='right';ctx.fillText(String(max),left-6,top+8);ctx.fillText('0',left-6,h-bottom);rows.forEach((r,i)=>{const x=left+i*slot+(slot-bw)/2,full=(h-bottom-top)*r.requests/max,ok=(h-bottom-top)*r.ok/max;if(r.requests){ctx.fillStyle='#ff8299';ctx.beginPath();ctx.roundRect(x,h-bottom-full,bw,full,3);ctx.fill();ctx.fillStyle='#8f70f0';ctx.beginPath();ctx.roundRect(x,h-bottom-ok,bw,ok,3);ctx.fill()}if(i%6===0){ctx.fillStyle=cssVar('--faint');ctx.textAlign='center';ctx.fillText(new Date(r.hour).toLocaleTimeString([],{hour:'numeric'}),x+bw/2,h-6)}})}
 function renderEvents(target,events,limit,emptyText){target.replaceChildren();const rows=(events||[]).slice(0,limit||100);if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=emptyText||'No audit events are available yet.';target.append(empty);return}for(const event of rows){const row=document.createElement('div');row.className='event';const date=document.createElement('span');date.className='muted';date.textContent=fmt(event.at);const action=document.createElement('span');action.textContent=String(event.action||'—').replaceAll('_',' ');const actor=document.createElement('span');actor.className='event-target';actor.textContent=(event.actor||'Unknown actor')+(event.target&&event.target!==event.actor?' → '+event.target:'');const outcome=document.createElement('span');outcome.className='event-outcome '+(event.outcome==='success'?'state-good':'state-bad');outcome.textContent=event.outcome||'unknown';row.append(date,action,actor,outcome);target.append(row)}}
 
 function storageBytes(value){if(value==null||value==='')return '—';const n=Number(value);if(!Number.isFinite(n)||n<0)return '—';if(n<1024)return n+' B';const units=['KB','MB','GB','TB'];let size=n/1024,index=0;while(size>=1024&&index<units.length-1){size/=1024;index++}return size.toFixed(size>=10?1:2)+' '+units[index]}
@@ -451,5 +452,6 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#storage-modal').hidden)
 })();
 </script>
 <script src="labs-admin.js" defer></script>
+<script src="theme-toggle.js" defer></script>
 </body>
 </html>
