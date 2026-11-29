@@ -1,0 +1,123 @@
+/* Viora admin — home-page look. Loaded last; reuses the tokens from assets/x/accent.css
+   (accent, accent-hi, accent-2, on-accent) so the admin follows the visitor's theme and accent. */
+:root{
+  --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --display:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --grad:linear-gradient(135deg,var(--accent-hi) 0%,var(--accent) 50%,var(--accent-2) 100%);
+  --violet:var(--accent);
+  font-family:var(--sans);
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#fbfaff;--panel:#ffffff;--panel2:#f6f4fd;--line:rgba(61,50,104,.12);
+  --text:#171326;--muted:#5d6075;--faint:#8a8ca2;
+  --blue:#2f8fe8;--green:#1a8f68;--red:#d03a56;--amber:#b86e0a;
+  --glass:rgba(255,255,255,.72);--shadow:0 1px 2px rgba(36,30,85,.05),0 12px 30px rgba(45,36,110,.08);
+  --hair:rgba(61,50,104,.1);--field:#ffffff;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14111d;--panel:#1e192b;--panel2:#251f35;--line:rgba(255,255,255,.1);
+  --text:#f5f2fb;--muted:#aba4bd;--faint:#7d7692;
+  --blue:#6cb8ff;--green:#69e0b4;--red:#ff8299;--amber:#ffd184;
+  --glass:rgba(30,25,43,.72);--shadow:0 1px 2px rgba(0,0,0,.25),0 12px 30px rgba(0,0,0,.25);
+  --hair:rgba(255,255,255,.08);--field:#16121f;
+}
+body{font-family:var(--sans);text-rendering:optimizeLegibility;color:var(--text);
+  background:
+    radial-gradient(1100px 650px at 4% -8%,rgba(255,205,236,.55),transparent 62%),
+    radial-gradient(1000px 620px at 102% -2%,rgba(190,215,255,.7),transparent 64%),
+    radial-gradient(900px 600px at 50% 105%,rgba(227,221,255,.6),transparent 70%),
+    linear-gradient(180deg,#fdfbff 0%,#f8f9ff 46%,#eaf2ff 100%) fixed}
+:root[data-theme="dark"] body{background:
+    radial-gradient(1100px 650px at 4% -8%,rgba(120,90,255,.17),transparent 62%),
+    radial-gradient(1000px 620px at 102% -2%,rgba(255,145,90,.07),transparent 64%),
+    radial-gradient(900px 600px at 50% 105%,rgba(90,70,180,.18),transparent 70%),
+    linear-gradient(180deg,#15111f 0%,#14111d 55%,#181423 100%) fixed}
+h1,h2,h3,h4{font-family:var(--display);font-weight:650;letter-spacing:-.025em}
+:focus-visible{outline:2px solid var(--accent-hi);outline-offset:3px;border-radius:8px}
+::selection{background:color-mix(in srgb,var(--accent) 33%,transparent)}
+
+/* brand */
+.logo{width:34px;height:34px;object-fit:contain;flex:none;filter:drop-shadow(0 6px 12px rgba(122,88,255,.25))}
+.brand,.gate-brand{display:flex;align-items:center;gap:10px;font:650 20px/1.05 var(--sans);letter-spacing:-.02em}
+.brand>span:last-child,.gate-brand>span:last-child{background:linear-gradient(90deg,#7a58ff 0%,#f28a45 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.brand small,.gate-brand small{-webkit-text-fill-color:var(--faint)!important;color:var(--faint)!important;font:600 9px/1 var(--sans)!important;letter-spacing:.16em;margin-top:4px;display:block}
+
+/* surfaces */
+.side{background:var(--glass);border-right:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.top{background:color-mix(in srgb,var(--bg) 74%,transparent);border-bottom:1px solid var(--line);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}
+.card,.kpi,.gate-card,.stat,.model-card,.unavail{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .gate-card{background:var(--glass)}
+.gate:before{background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 45%)}
+.gate-card{border-radius:24px}
+.card,.kpi,.stat{border-radius:20px}
+.card-head{border-bottom:1px solid var(--hair);background:none}
+.card-head h3,.view-head h2,.view-head h1,.top h1,.stat-value,.kpi strong,.gate-card h1{color:var(--text)}
+.eyebrow,.view-head .eyebrow{color:var(--accent);font-weight:700}
+.view-head p,.subtle,.muted,.kpi b,.stat-label,.admin-id span{color:var(--muted)}
+.nav-label,.admin-id b{color:var(--faint)}
+
+/* nav */
+.nav button{color:var(--muted);border-radius:12px}
+.nav button:hover{color:var(--text);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.nav button[aria-current=true]{color:var(--text);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
+.nav .ico{color:var(--accent)}
+
+/* buttons */
+.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;font-weight:600}
+.btn:hover{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--panel2)}
+.btn.primary,.btn.btn-primary{background:var(--grad);color:var(--on-accent);border-color:transparent;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+.btn.primary:hover{box-shadow:0 10px 32px color-mix(in srgb,var(--accent) 55%,transparent);transform:translateY(-1px)}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.side-foot .btn{color:var(--text)}
+.theme-toggle{min-width:40px;padding-inline:11px}
+
+/* fields */
+.input,.select,input,select,textarea{background:var(--field);color:var(--text);border-color:var(--line)}
+.input::placeholder,input::placeholder,textarea::placeholder{color:var(--faint)}
+.input:focus,.select:focus,input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+
+/* tables & rows */
+.table th{color:var(--faint);background:color-mix(in srgb,var(--panel2) 70%,transparent)}
+.table th,.table td,.event,.health-row{border-color:var(--hair)}
+.table td,.table-wrap,.health-row,.event,.health-list{color:var(--text)}
+.table tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.user-name{color:var(--text)!important}
+.health-row .val{color:var(--muted)}
+
+/* chips, status, notices */
+.status{border-color:var(--line);color:var(--muted)}
+.status.active,.state-good,#users-status[data-state=success],.admin-inline-status,.storage-status[data-kind=success]{color:var(--green)}
+.status.active{border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.status.suspended,.state-bad,.storage-status[data-kind=error]{color:var(--red)}
+.status.suspended{border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 9%,transparent)}
+.state-unknown{color:var(--accent)}
+.badge{color:var(--muted)}
+.notice{background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,transparent),color-mix(in srgb,var(--blue) 5%,transparent));border-color:color-mix(in srgb,var(--accent) 24%,transparent);color:var(--muted)}
+.notice strong{color:var(--text)}
+.error{color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+.model-mark{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+.model-names,.unavailable-grid p,.unavail p,.model-grid p{color:var(--muted)}
+.unavail h3{color:var(--text)}
+.storage-modal h4,.storage-summary strong,.storage-preview-stat strong{color:var(--text)}
+.storage-danger-card p,.storage-key-manifest,.storage-confirm-area>label,.labs-preview-content{color:var(--muted)}
+.storage-protected-note{color:var(--green)}
+.storage-report-success{color:var(--red)}
+.gate-detail{color:var(--muted)}
+.gate-detail[style],.gate-brand small[style]{color:var(--faint)!important}
+
+/* mobile scrim */
+@media(max-width:760px){body.nav-open:after{background:color-mix(in srgb,var(--text) 40%,transparent)}}
+
+/* sign-in form, top bar, health pill */
+.admin-login label{color:var(--muted)}
+.admin-login input{background:var(--field);border:1px solid var(--line);color:var(--text)}
+.admin-login input:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+.admin-login .gate-detail{color:var(--red)}
+.health-pill{border-color:var(--line);background:var(--panel);color:var(--muted)}
+.health-row .val,.val{color:var(--muted)}
+.theme-toggle{width:40px;height:40px;padding:0}
+.theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top h1{font-size:17px}
+.gate-brand{justify-content:center}
