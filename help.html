@@ -82,13 +82,24 @@
           <a class="c-card" href="https://github.com/Mr-Hacker-2/Viora-Website/issues" target="_blank" rel="noopener noreferrer"><span data-i="bug"></span><b>Report an issue</b><span>Open the Viora Website issue tracker on GitHub.</span></a>
           <a class="c-card" href="login.html"><span data-i="user"></span><b>Manage your account</b><span>Sign in to see your details and sync info.</span></a>
         </div>
+        <h3 style="margin-top:28px">Send feedback</h3>
+        <p class="lead">Tell us what is broken or what would make Viora better. Messages are anonymous: we do not store your email, IP address or account with them. If you want a reply, include a way to reach you in your message.</p>
+        <form id="feedback-form" class="fb-form" novalidate>
+          <label>Type<select name="kind"><option value="idea">Idea</option><option value="bug">Bug</option><option value="question">Question</option><option value="praise">Praise</option></select></label>
+          <label>Your message<textarea name="message" rows="5" maxlength="2000" required placeholder="What happened, or what would you like to see?"></textarea></label>
+          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+          <div class="fb-row"><button class="btn btn-primary" type="submit">Send feedback</button><span id="feedback-note" role="status" aria-live="polite"></span></div>
+        </form>
+        <style>.fb-form{display:grid;gap:14px;max-width:620px;margin-top:14px}.fb-form label{display:grid;gap:6px;font-weight:600;font-size:14px}.fb-form select,.fb-form textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px}.fb-form textarea{resize:vertical}.fb-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#feedback-note{font-size:14px;color:var(--muted)}#feedback-note[data-error=true]{color:#d03a56}</style>
       </section>
     </div>
   </div>
 </main>
 <footer id="site-footer"></footer>
 <script src="assets/app.js"></script>
+<script src="assets/x/feedback-form.js" defer></script>
 <script>document.querySelectorAll('[data-install]').forEach(a=>a.href=VIORA.installUrl==='help.html#install'?'#install':VIORA.installUrl)</script>
+<script src="assets/x/site-notices.js" defer></script>
 </body>
 </html>
 

@@ -43,6 +43,7 @@
 </style>
 <link rel="stylesheet" href="admin.css">
 <link rel="stylesheet" href="labs-admin.css">
+<link rel="stylesheet" href="site-control.css">
 <link rel="stylesheet" href="viora-theme.css">
 </head>
 <body>
@@ -224,20 +225,58 @@
       </section>
 
       <section class="view" id="view-features">
-        <div class="view-head"><div><div class="eyebrow">Configuration</div><h2>Features and limits</h2><p>The current backend has no authenticated configuration-write API for these controls.</p></div></div>
-        <div class="notice"><strong>Read-only view.</strong> No maintenance, announcement, limit, or feature access changes are sent from this page.</div>
-        <div class="grid unavailable-grid">
-          <article class="card unavail"><h3>Assistant availability</h3><p>Assistant routes are defined in server code. No runtime toggle endpoint exists.</p><span class="badge">Unavailable</span></article>
-          <article class="card unavail"><h3>Maintenance mode</h3><p>The server has no maintenance flag.</p><span class="badge">Unavailable</span></article>
-          <article class="card unavail"><h3>Announcements</h3><p>No announcement banner service is configured.</p><span class="badge">Unavailable</span></article>
-          <article class="card unavail"><h3>Usage limits</h3><p>Only the existing per-user in-memory request limit can be verified; it is not admin-editable.</p><span class="badge">Read only</span></article>
-          <article class="card unavail"><h3>Role-based feature access</h3><p>Admin and user account roles are supported for this control center only.</p><span class="badge">Partial</span></article>
+        <div class="view-head"><div><div class="eyebrow">Configuration</div><h2>Features and notices</h2><p>Publish announcements and a maintenance notice to every Viora page. Changes are saved to private server storage and go live immediately.</p></div><button class="btn" id="sc-refresh" type="button">↻ Refresh</button></div>
+        <div id="sc-error" class="error" role="alert"></div>
+        <div id="sc-status" class="sc-status" role="status" aria-live="polite"></div>
+        <div class="sc-grid">
+          <article class="card">
+            <div class="card-head"><h3>Announcements</h3><span class="spacer"></span><button class="btn primary" id="sc-add" type="button">+ New announcement</button></div>
+            <form id="sc-form" class="sc-body sc-form" hidden>
+              <label>Message<textarea name="message" maxlength="400" required placeholder="What should people know?"></textarea></label>
+              <div class="sc-form-2">
+                <label>Style<select class="select" name="kind"><option value="info">Info</option><option value="success">Good news</option><option value="warning">Heads-up</option><option value="critical">Important</option></select></label>
+                <label>Link label<input class="input" name="linkLabel" maxlength="40" placeholder="Learn more"></label>
+              </div>
+              <label>Link address (optional)<input class="input" name="linkUrl" type="url" maxlength="1000" placeholder="https://"></label>
+              <div class="sc-form-2">
+                <label>Starts (optional)<input class="input" name="startsAt" type="datetime-local"></label>
+                <label>Ends (optional)<input class="input" name="endsAt" type="datetime-local"></label>
+              </div>
+              <label class="sc-check"><input type="checkbox" name="active" checked> Active</label>
+              <label class="sc-check"><input type="checkbox" name="dismissible" checked> Visitors can dismiss it</label>
+              <div id="sc-form-preview" class="sc-preview" data-kind="info" aria-label="Preview"></div>
+              <div class="sc-actions"><button class="btn primary" type="submit">Save announcement</button><button class="btn" id="sc-cancel" type="button">Cancel</button></div>
+            </form>
+            <div id="sc-list" class="sc-body" style="padding-top:6px"></div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h3>Maintenance notice</h3></div>
+            <div class="sc-body">
+              <label class="sc-switch"><input type="checkbox" id="sc-maint-on" aria-label="Maintenance notice"><span id="sc-maint-state">Off</span></label>
+              <div class="sc-form"><label>Message shown to everyone<textarea id="sc-maint-msg" maxlength="400" placeholder="We’re doing short maintenance. Some things may be slow for a few minutes."></textarea></label></div>
+              <div id="sc-maint-preview" class="sc-preview" data-kind="warning"></div>
+              <button class="btn primary" id="sc-maint-save" type="button">Save maintenance notice</button>
+              <p class="subtle" style="font-size:11px;line-height:1.6;margin:0">This shows a banner on Viora pages. It does not block sign-in or requests, so you can never lock yourself out.</p>
+            </div>
+          </article>
         </div>
+        <div class="notice"><strong>Not editable from here.</strong> Assistant routes and per-user request limits are defined in server code. Role-based feature access currently covers this admin center only.</div>
       </section>
 
       <section class="view" id="view-feedback">
-        <div class="view-head"><div><div class="eyebrow">Support</div><h2>Feedback center</h2><p>Support submissions are not collected in the current backend.</p></div></div>
-        <div class="grid unavailable-grid"><article class="card unavail"><h3>User feedback</h3><p>No feedback endpoint or submissions database exists in the project.</p><span class="badge">Unavailable</span></article><article class="card unavail"><h3>Bug reports</h3><p>Reports sent through the public GitHub issue link are not mirrored into this admin center.</p><span class="badge">Unavailable</span></article><article class="card unavail"><h3>Internal notes</h3><p>No private notes storage is configured.</p><span class="badge">Unavailable</span></article></div>
+        <div class="view-head"><div><div class="eyebrow">Support</div><h2>Feedback center</h2><p>Anonymous messages sent from the Viora help page. No email, IP address or account is stored with them.</p></div><button class="btn" id="fb-refresh" type="button">↻ Refresh</button></div>
+        <div id="fb-error" class="error" role="alert"></div>
+        <div id="fb-status" class="sc-status" role="status" aria-live="polite"></div>
+        <div class="sc-stats" id="fb-stats"></div>
+        <div class="toolbar" style="margin-top:0">
+          <div class="sc-tabs" id="fb-tabs" role="tablist" aria-label="Feedback status"></div>
+          <select class="select" id="fb-kind" aria-label="Type"><option value="">All types</option><option value="bug">Bugs</option><option value="idea">Ideas</option><option value="question">Questions</option><option value="praise">Praise</option></select>
+          <input class="input" id="fb-search" type="search" placeholder="Search messages" aria-label="Search feedback">
+        </div>
+        <div class="sc-fb-layout">
+          <article class="card"><div class="card-head"><h3>Inbox</h3><span class="spacer"></span><span class="subtle" id="fb-count"></span></div><div id="fb-list"></div></article>
+          <article class="card sc-detail"><div class="card-head"><h3>Details</h3></div><div class="sc-body" id="fb-detail"><div class="sc-empty">Select a message to read it, set its status and leave a private note.</div></div></article>
+        </div>
       </section>
 
       <section class="view" id="view-labs">
@@ -452,6 +491,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#storage-modal').hidden)
 })();
 </script>
 <script src="labs-admin.js" defer></script>
+<script src="site-control.js" defer></script>
 <script src="theme-toggle.js" defer></script>
 </body>
 </html>
