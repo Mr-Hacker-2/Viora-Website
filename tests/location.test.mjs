@@ -96,9 +96,37 @@ test('the admin dashboard shows the IP address and shared location safely', asyn
   const admin = await read('admin/index.html');
   assert.match(admin, /<th>IP address<\/th><th>Shared location<\/th>/);
   assert.match(admin, /ip\.textContent=user\.lastIp/);
-  assert.match(admin, /loc\.append\(a,meta\)/);
+  assert.match(admin, /loc\.append\(mapButton,meta\)/);
+  assert.match(admin, /cell\.dataset\.label=label/);
+  assert.match(admin, /id="user-location-dialog"/);
+  assert.match(admin, /user-location-map'\)\.src=urls\.embed/);
+  assert.match(admin, /else loc\.textContent='Not shared'/);
   assert.match(admin, /tr\.append\(name,email,method,created,last,ip,loc,logins,plan,status,role,action\)/);
   assert.doesNotMatch(admin, /colSpan=9|colspan="8"/, 'every placeholder row spans the new column count');
   assert.match(admin, /written to the audit log/);
   assert.doesNotMatch(admin.slice(admin.indexOf('async function loadUsers')), /innerHTML\s*=\s*[^;]*user\./, 'user data is never put in with innerHTML');
+});
+
+test('admin map finder accepts only valid shared coordinates and builds OpenStreetMap URLs', async () => {
+  const admin = await read('admin/index.html');
+  const start = admin.indexOf('function sharedLocationMapUrls(location){');
+  const end = admin.indexOf('\nfunction showUserLocation(user){', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const mapUrls = new Function(`${admin.slice(start, end)};return sharedLocationMapUrls;`)();
+
+  const urls = mapUrls({ lat: 42.34, lon: -83.29 });
+  assert.ok(urls);
+  const embed = new URL(urls.embed);
+  assert.equal(embed.origin, 'https://www.openstreetmap.org');
+  assert.equal(embed.pathname, '/export/embed.html');
+  assert.equal(embed.searchParams.get('bbox'), '-83.300000,42.330000,-83.280000,42.350000');
+  assert.equal(embed.searchParams.get('marker'), '42.34,-83.29');
+  const external = new URL(urls.external);
+  assert.equal(external.searchParams.get('mlat'), '42.34');
+  assert.equal(external.searchParams.get('mlon'), '-83.29');
+
+  for (const invalid of [null, {}, { lat: '42.34', lon: -83.29 }, { lat: 91, lon: 0 }, { lat: 0, lon: -181 }, { lat: Infinity, lon: 0 }]) {
+    assert.equal(mapUrls(invalid), null, 'invalid or unshared location is not mapped');
+  }
 });

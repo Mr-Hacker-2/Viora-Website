@@ -135,3 +135,43 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #last-refresh{white-space:nowrap}
 .admin-id .btn,.side-foot .btn{width:100%}
 @media(max-width:760px){#last-refresh{display:none}}
+
+/* Responsive account workspace and in-dashboard location finder */
+.view-head{margin-bottom:26px}
+.card-head{min-height:56px;padding:15px 19px}
+.toolbar .btn,.toolbar .input,.toolbar .select{min-height:42px}
+.users-card{overflow:hidden}
+.users-privacy-note{margin:0;padding:0 19px 14px;color:var(--muted);font-size:11px;line-height:1.6}
+.users-table{min-width:1320px}
+.users-table td{vertical-align:top}
+.user-location-trigger{min-height:32px;padding:6px 10px;font-size:10px}
+.user-location-meta{max-width:190px;margin-top:6px;color:var(--faint);font-size:10px;line-height:1.5;white-space:normal}
+.users-pagination{justify-content:space-between}
+.user-location-dialog{width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 36px);padding:0;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);box-shadow:0 28px 90px #0008}
+.user-location-dialog::backdrop{background:rgba(5,4,11,.76);backdrop-filter:blur(7px)}
+.user-location-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid var(--hair)}
+.user-location-head h3{margin:5px 0;font-size:17px}
+.user-location-head p{margin:0;color:var(--muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.user-location-dialog iframe{display:block;width:100%;height:min(62dvh,520px);border:0;background:var(--panel2)}
+.user-location-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;color:var(--muted);font-size:11px}
+.user-location-foot .btn{min-height:34px}
+
+@media(max-width:760px){
+  .users-table{min-width:0;width:100%;border-spacing:0}
+  .users-table thead{display:none}
+  .users-table tbody{display:grid;gap:10px;padding:10px}
+  .users-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+  .users-table tbody td{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;padding:9px 5px;border-bottom:1px solid var(--hair);white-space:normal;overflow-wrap:anywhere}
+  .users-table tbody td:not([colspan])::before{content:attr(data-label);color:var(--faint);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .users-table tbody td[data-label="Change access"]{grid-column:1/-1}
+  .users-table tbody td[colspan]{display:block;grid-column:1/-1;border:0}
+  .users-table .user-location-meta{max-width:none}
+  .users-table .row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .users-table .row-actions>*{min-width:0;width:100%;white-space:normal}
+  .users-pagination{padding-inline:13px}
+  .user-location-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:15px}
+  .user-location-head{padding:14px}
+  .user-location-dialog iframe{height:min(60dvh,460px)}
+  .user-location-foot{align-items:flex-start;flex-direction:column;padding:12px 14px}
+}
+@media(max-width:420px){.users-table tbody tr{grid-template-columns:1fr}.users-table tbody td[data-label="Change access"]{grid-column:auto}.user-location-head h3{font-size:15px}}

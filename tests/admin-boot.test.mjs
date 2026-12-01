@@ -48,3 +48,7 @@ test('admin uses the home-page theme: shared accent tokens, theme sheet, logo an
 test('page title is built from the nav label without its icon glyph', () => {
   assert.match(script, /classList\.contains\('ico'\)/);
 });
+
+test('overview health action uses the health view loader only once', () => {
+  assert.match(script, /#run-health-from-overview'\)\.addEventListener\('click',\(\)=>showView\('health'\)\)/);
+});
