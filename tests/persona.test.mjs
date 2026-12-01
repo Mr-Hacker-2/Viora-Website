@@ -12,7 +12,16 @@ test('rewriting and unknown assistants stay plain', () => { for (const a of ['hu
 test('code safety rule is always present', () => { for (const l of ['warm', 'vivid']) assert.match(withPersona('math', l), /code in fenced blocks/); });
 test('vivid differs from warm', () => assert.notEqual(personaFor('flash', 'vivid'), personaFor('flash', 'warm')));
 test('emoji levels keep emojis out of code and away from distress', () => { for (const l of ['warm', 'vivid']) { assert.match(personaFor('flash', l), /code blocks/); assert.match(personaFor('flash', l), /distress/); } });
-test('emoji use stays optional and has no quota', () => { assert.match(withPersona('flash', 'warm'), /Emojis are optional/); assert.match(withPersona('flash', 'vivid'), /no fixed number/); assert.doesNotMatch(withPersona('flash', 'vivid'), /6 to 12 per answer/i); });
+test('Viora uses emojis by default, still keeps them out of code and distress, and the web rule is in the prompt', () => {
+  assert.match(withPersona('flash', 'warm'), /Use emojis: one to three fitting ones in most conversational replies/);
+  assert.match(withPersona('search', 'warm'), /Use emojis: one to three/);
+  assert.match(withPersona('flash', 'vivid'), /emojis freely, usually several per reply/);
+  assert.doesNotMatch(withPersona('flash', 'vivid'), /6 to 12 per answer/i);
+  assert.doesNotMatch(withPersona('flash', 'warm'), /Emojis are optional/);
+  assert.equal(personaFor('human', 'warm'), ''); assert.equal(personaFor('flash', 'off'), '');
+  assert.match(withPersona('math', 'warm'), /WHEN TO USE THE WEB:/);
+  assert.match(withPersona('flash', 'warm'), /never present memory as current/);
+});
 test('unknown or corrupt saved value falls back to the default', () => { assert.equal(normLevel('nonsense'), 'warm'); assert.equal(normLevel(null), 'warm'); assert.equal(normLevel(undefined), 'warm'); });
 test('project instructions are kept after the persona', () => { const t = withPersona('flash', 'warm', 'Answer in French.'); assert.ok(t.endsWith('Answer in French.')); assert.ok(withPersona('human', 'warm', 'X').endsWith('X')); });
 test('every chat assistant knows Abdullah Lababidi created Viora', () => { for (const a of ['flash', 'search', 'math']) assert.match(withPersona(a, 'warm'), /created by Abdullah Lababidi/); });

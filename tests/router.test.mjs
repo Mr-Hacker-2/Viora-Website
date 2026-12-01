@@ -81,3 +81,15 @@ test('genuine requests to use the web still reach research', () => {
   for (const q of ['search the web for the best laptops', 'Search the internet for this book', 'look it up online', 'Verify this claim with citations', 'fact-check this statement', 'verify the figures in this article'])
     assert.equal(classify(q).assistant, 'search', q);
 });
+
+test('time-sensitive questions are sent to live research', () => {
+  for (const q of ['What happened yesterday in the Premier League?', 'Is bitcoin up today?', "What's going on with the markets?", 'When is the next upcoming SpaceX launch?', 'Give me live scores for tonight', 'Any updates on the Boeing strike?', 'Apple earnings this quarter', 'What is the Tesla market cap?'])
+    assert.equal(classify(q).assistant, 'search', q);
+  assert.equal(shouldSearch('What happened yesterday in the Premier League?', { assistant: 'auto' }), true);
+});
+test('stable knowledge, history, code and maths stay off the web', () => {
+  for (const q of ['Explain how the Roman Republic fell', 'What is the capital of France?', 'Explain what a closure is in JavaScript', 'Write a poem about autumn', 'What is the Pythagorean theorem?'])
+    assert.equal(shouldSearch(q, { assistant: 'auto' }), false, q);
+  assert.equal(classify('Explain how cryptography works in simple terms').assistant, 'flash');
+  assert.equal(shouldSearch('Explain how the Roman Republic fell', { assistant: 'search' }), false);
+});
