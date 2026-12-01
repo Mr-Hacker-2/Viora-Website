@@ -1205,8 +1205,8 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
     body: JSON.stringify({
       assistant: 'flash', web: false, webEnabled: false, researchMode: 'quick',
-      context: { instructions: 'Give a brief, natural weather explanation using only the verified weather facts supplied. Never add, infer, or invent weather data. Mention uncertainty or missing forecast details honestly. Keep it to two short sentences.', notes: '', memory: [], summary: '' },
-      messages: [{ role: 'user', content: `Weather request: ${text}\n\n${Weather.explanationFacts(weather)}\n\nAnswer the weather request briefly using only these facts.` }],
+      context: { instructions: 'Answer the person’s specific weather question directly using only the verified facts supplied. For tomorrow, use the Tomorrow forecast row. For rain questions, state the relevant day names and precipitation probabilities as probabilities, never certainties. For current conditions, clearly state the current temperature and condition. Use the supplied temperature units. Never add, infer, or invent weather data; be honest about missing details. Keep the answer concise and natural, usually one to three sentences.', notes: '', memory: [], summary: '' },
+      messages: [{ role: 'user', content: `Weather request: ${text}\n\n${Weather.explanationFacts(weather, weatherUnit)}\n\nDirectly answer the weather request using the relevant facts above.` }],
       page: null, images: [], video: null, audio: null, intelligence: { review: false }, think: false
     })
   }, { signal, onWait });
@@ -1280,19 +1280,22 @@ async function send(text) {
     m.stage = 'Fetching live weather…'; T.begin(tr, 'weather', 'Retrieving live weather'); paint();
     const timeout = setTimeout(() => ctl.abort(), 45000);
     try {
-      m.weather = await Weather.getWeather(text, {
+      const liveWeather = await Weather.getWeather(text, {
         location: LOC.contextFor(),
         fetchFn: (url, options) => fetch(url, { ...options, signal: ctl.signal })
       });
       if (ctl.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
       T.end(tr, 'weather', 'Live forecast received from Open-Meteo');
-      m.stage = 'Preparing a short explanation…'; render(); paint();
+      m.stage = 'Preparing a short explanation…'; T.begin(tr, 'write', 'Writing the weather response', 'Viora Flash is answering from the verified live forecast'); paint();
       try {
-        m.content = await flashWeatherExplanation(text, m.weather, ctl.signal, wait => { m.wait = wait; paint(); });
+        const explanation = await flashWeatherExplanation(text, liveWeather, ctl.signal, wait => { m.wait = wait; paint(); });
+        m.weather = liveWeather; m.content = explanation;
+        T.end(tr, 'write', 'Viora Flash answered using the live forecast');
       } catch (error) {
         if (error.name === 'AbortError') throw error;
-        m.note = 'Live weather is available, but Viora Flash could not generate its explanation: ' + String(error.message || error);
-        m.content = 'Live conditions are shown above. The AI explanation is temporarily unavailable.';
+        outcome = 'failed'; m.err = true; m.weather = null;
+        m.note = 'The live forecast was retrieved, but Viora Flash could not complete its answer: ' + String(error.message || error);
+        m.content = 'I retrieved the live forecast but could not prepare a weather answer. Please try again.';
       }
     } catch (error) {
       if (error.name === 'AbortError') { outcome = 'stopped'; m.content = 'Live weather request stopped.'; }

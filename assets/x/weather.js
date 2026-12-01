@@ -78,9 +78,14 @@ function normalizeForecast(data, location, now = Date.now()) {
   const dateParts = new Intl.DateTimeFormat('en', { timeZone: data.timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
   const currentDate = `${dateParts.find(part => part.type === 'year').value}-${dateParts.find(part => part.type === 'month').value}-${dateParts.find(part => part.type === 'day').value}`;
   const today = days.find(day => day.date === currentDate) || days[0];
+  const currentTime = String(current.time || '');
+  const timeHasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(currentTime);
+  const localTimestamp = Date.parse(timeHasZone ? currentTime : currentTime + 'Z');
+  const offset = Number(data.utc_offset_seconds);
+  const updatedAt = localTimestamp - (timeHasZone || !Number.isFinite(offset) ? 0 : offset * 1000);
   return {
     location: { name: location.name }, timezone: data.timezone || 'UTC',
-    updatedAt: finite(Date.parse(current.time), 'observation time'),
+    updatedAt: finite(updatedAt, 'observation time'),
     temperature: finite(current.temperature_2m, 'current temperature'),
     feelsLike: finite(current.apparent_temperature, 'feels-like temperature'),
     humidity: finite(current.relative_humidity_2m, 'humidity'),
@@ -148,7 +153,9 @@ export function weatherCardHtml(weather, unit = 'C') {
   </section>`;
 }
 
-export function explanationFacts(weather) {
-  const dayLines = weather.days.map(day => `${day.day} ${day.date}: ${day.description}, high ${day.high}°C, low ${day.low}°C${day.precipitation == null ? '' : ', precipitation probability ' + day.precipitation + '%'}`).join('\n');
-  return `Verified live weather from Open-Meteo. Location: ${weather.location.name}. Local timezone: ${weather.timezone}. Observed: ${new Date(weather.updatedAt).toISOString()}. Current: ${weather.temperature}°C, feels like ${weather.feelsLike}°C, ${weather.description}, humidity ${weather.humidity}%, wind ${weather.wind} km/h. Today's high ${weather.high}°C and low ${weather.low}°C.\nSeven-day forecast:\n${dayLines}`;
+export function explanationFacts(weather, unit = 'C') {
+  const suffix = unit === 'F' ? 'F' : 'C';
+  const showTemp = value => temperature(value, unit) + suffix;
+  const dayLines = weather.days.map(day => `${day.day} ${day.date}: ${day.description}, high ${showTemp(day.high)}, low ${showTemp(day.low)}${day.precipitation == null ? '' : ', precipitation probability ' + day.precipitation + '%'}`).join('\n');
+  return `Verified live weather from Open-Meteo. Location: ${weather.location.name}. Local timezone: ${weather.timezone}. Observed: ${new Date(weather.updatedAt).toISOString()}. Current: ${showTemp(weather.temperature)}, feels like ${showTemp(weather.feelsLike)}, ${weather.description}, humidity ${weather.humidity}%, wind ${weather.wind} km/h. Today's high ${showTemp(weather.high)} and low ${showTemp(weather.low)}.\nSeven-day forecast:\n${dayLines}`;
 }

@@ -13,7 +13,7 @@ globalThis.localStorage = {
 
 const NOW = Date.parse('2026-12-01T19:00:00Z');
 const forecast = {
-  timezone: 'America/Detroit',
+  timezone: 'America/Detroit', utc_offset_seconds: -18000,
   current: {
     time: '2026-12-01T14:00', temperature_2m: 4, relative_humidity_2m: 67,
     apparent_temperature: 1, wind_speed_10m: 13, weather_code: 3
@@ -36,7 +36,8 @@ function fetchFixture(url) {
       : { name: 'Dearborn Heights', admin1: 'Michigan', country: 'United States', latitude: 42.34, longitude: -83.29 };
     return Promise.resolve({ ok: true, json: async () => ({ results: [place] }) });
   }
-  return Promise.resolve({ ok: true, json: async () => forecast });
+  const isLondon = parsed.searchParams.get('latitude') === '51.5';
+  return Promise.resolve({ ok: true, json: async () => isLondon ? { ...forecast, timezone: 'Europe/London', utc_offset_seconds: 0 } : forecast });
 }
 
 test('weather intent recognizes the requested forms but not weather programming questions', () => {
@@ -64,6 +65,7 @@ test('retrieves and caches real-provider-shaped current conditions and a timezon
   const weather = await Weather.getWeather("What's the weather in Dearborn Heights?", { fetchFn, now: NOW });
   assert.equal(weather.location.name, 'Dearborn Heights, Michigan, United States');
   assert.equal(weather.timezone, 'America/Detroit');
+  assert.equal(weather.updatedAt, Date.parse('2026-12-01T19:00:00Z'), 'provider-local observation time is converted with its timezone offset');
   assert.equal(weather.temperature, 4);
   assert.equal(weather.high, 8);
   assert.equal(weather.low, -1);
@@ -106,6 +108,8 @@ test('renders a safe interactive card and converts displayed temperatures withou
   assert.match(fahrenheit, />39°</, '4°C converts to 39°F');
   assert.equal(weather.temperature, 4);
   assert.equal(Weather.temperature(-1, 'F'), '30°');
+  assert.match(Weather.explanationFacts(weather, 'F'), /Current: 39°F/);
+  assert.match(Weather.explanationFacts(weather, 'F'), /Tomorrow .* high 45°F/);
 
   const malicious = {
     ...weather, kind: '" onmouseover="alert(1)', icon: '<img src=x onerror=alert(1)>',
@@ -139,6 +143,9 @@ test('chat rendering and Viora Flash use the persisted weather data and real for
   assert.ok(cardAt >= 0 && bodyAt > cardAt, 'the natural-language answer follows the weather card');
   assert.match(html, /weatherRequest && \['auto', 'flash'\]\.includes\(asst\)/);
   assert.match(html, /assistant: 'flash', web: false, webEnabled: false/);
-  assert.match(html, /Weather\.explanationFacts\(weather\)/);
+  assert.match(html, /Weather\.explanationFacts\(weather, weatherUnit\)/);
+  const branch = html.slice(html.indexOf("if (!selectedHumanizer && weatherRequest"), html.indexOf("if (!selectedHumanizer && isPlannerChatRequest"));
+  assert.ok(branch.indexOf('await flashWeatherExplanation') < branch.indexOf('m.weather = liveWeather'), 'card data is attached only after Flash returns its answer');
+  assert.match(branch, /m\.weather = null/);
   assert.match(html, /JSON\.stringify\(\{ chats, data: D \}/);
 });
