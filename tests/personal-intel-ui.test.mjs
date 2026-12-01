@@ -154,3 +154,11 @@ test('dashboard and About you & Memory expose automatic approval controls', asyn
   assert.match(memory, /\/api\/intel\/settings/);
   assert.match(memory, /auto-approved/);
 });
+
+test('every place that asks for or describes Personal Intelligence consent discloses the repeated background searches', async () => {
+  for (const rel of ['signup.html', 'login.html', 'intelligence.html', 'privacy.html', 'assets/x/intel.js']) {
+    assert.match(await file(rel), /about every 5 minutes/, rel);
+  }
+  // automatic approval is still limited to strong matches
+  assert.match(await file('signup.html'), /Possible and uncertain matches will always wait for you/);
+});
