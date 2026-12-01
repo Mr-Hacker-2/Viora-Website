@@ -44,3 +44,7 @@ test('admin uses the home-page theme: shared accent tokens, theme sheet, logo an
   const js = readFileSync(new URL('../admin/theme-toggle.js', import.meta.url), 'utf8');
   assert.match(js, /viora_theme/);
 });
+
+test('page title is built from the nav label without its icon glyph', () => {
+  assert.match(script, /classList\.contains\('ico'\)/);
+});
