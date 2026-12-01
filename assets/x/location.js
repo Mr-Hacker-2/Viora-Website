@@ -35,7 +35,7 @@ export function getStored(now = Date.now()) {
   return s;
 }
 export function store(loc, now = Date.now()) { store_.set(KEY, { lat: loc.lat, lon: loc.lon, accuracy: loc.accuracy, at: now }); store_.del(DECLINED); }
-export function clearLocal() { store_.del(KEY); store_.del(DECLINED); }
+export function clearLocal() { store_.del(KEY); store_.del(DECLINED); store_.del('viora_weather_cache_v1'); }
 export function markDeclined(now = Date.now()) { store_.set(DECLINED, now); }
 export function declinedRecently(now = Date.now()) { const d = store_.get(DECLINED); return typeof d === 'number' && now - d < DECLINE_MS; }
 

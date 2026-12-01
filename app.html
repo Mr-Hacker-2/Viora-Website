@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="assets/x/sources.css">
 <link rel="stylesheet" href="assets/x/attach.css">
 <link rel="stylesheet" href="assets/x/netperf.css">
+<link rel="stylesheet" href="assets/x/weather.css">
 <link rel="preconnect" href="https://viora-auth-website.onrender.com" crossorigin>
 <style>
 html,body{height:100%;margin:0}
@@ -822,7 +823,7 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--l
 </dialog>
 <dialog id="locdlg" aria-labelledby="loc-h">
   <h3 id="loc-h">Use your location?</h3>
-  <p>This question depends on where you are. If you share your location, your browser will ask for permission first, and Viora will send your exact location with your messages so the AI can answer.</p>
+  <p>This question depends on where you are. If you share your location, your browser will ask for permission first. For weather requests, Viora sends your coordinates to Open-Meteo to retrieve a local forecast. Shared coordinates may also be sent with relevant messages to Viora’s AI.</p>
   <p><b>Viora’s administrator can see your exact location and IP address, and may share them with law enforcement</b> as described in the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. You can clear it any time on your <a href="account.html" target="_blank" rel="noopener">account page</a>, or say no and just tell Viora your city or area.</p>
   <div class="dl"><button class="btn" id="loc-no" type="button">Not now</button><span style="flex:1"></span><button class="btn p" id="loc-yes" type="button">Share my location</button></div>
 </dialog>
@@ -858,6 +859,7 @@ import { retrieveMemory, retrieveNotes, wrapUntrusted, extractPersonalMemories, 
 import { LIMITS, fmtSize, fmtTime, sniff, IMG_OK, VID_OK, videoSampleTimes, validateVisualPayload } from './assets/x/media.js';
 import * as NP from './assets/x/netperf.js';
 import * as LOC from './assets/x/location.js';
+import * as Weather from './assets/x/weather.js';
 import * as T from './assets/x/think.js';
 import { readThink, writeThink, thinkApplies, thinkRequestFlag, thinkButtonState, thinkNote } from './assets/x/think-mode.js';
 import { fallbackTitle, shouldGenerateTitle, renameConversation, finishTitleGeneration } from './assets/x/chat-title.js';
@@ -881,6 +883,9 @@ const A = {
   human:   { n: 'Humanizer', ic: 'humanize', b: 'Turns stiff text into natural writing', ph: 'Paste the text to humanize', s: ['Leveraging synergies, we deliver value-driven outcomes.', 'It is important to note that time management is crucial.', 'I am writing to express my sincere interest in the position.'] }
 };
 const key = 'viora_chats_' + S.email;
+const weatherUnitKey = 'viora_weather_unit_' + S.email;
+const weatherLocale = new Intl.Locale(navigator.language || 'en').region;
+let weatherUnit = ls.get(weatherUnitKey, ['US', 'LR', 'MM'].includes(weatherLocale) ? 'F' : 'C') === 'F' ? 'F' : 'C';
 const pending = [];
 let tone = normLevel(ls.get('viora_tone', null)), chats = ls.get(key, []), cur = null, asst = ls.get('viora_assistant', 'auto'), web = ls.get('viora_web', true), researchDepth = ls.get('viora_research_depth', 'quick') === 'deep' ? 'deep' : 'quick', busy = null, filter = '', editingTurn = null;
 if (!A[asst]) asst = 'auto';
@@ -1019,7 +1024,7 @@ function msgHtml(m, i, last, enter, live, editable = false) {
   const fuList = atEnd && !m.err && !cutOff ? suggestFollowUps(m.content, { assistant: m.eff || m.mode || 'flash', userText: (chat()?.messages[i - 1]?.content) || '', hasSources: safeSrcs.length > 0 }) : [];
   const followUps = fuList.length ? `<div class="fu-row" role="group" aria-label="Suggested follow-ups">${fuList.map(t => `<button type="button" class="fu-chip" data-fu="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
   const contBtn = cutOff ? `<button class="msg-act msg-continue" type="button" data-continue title="Continue generating" aria-label="Continue generating">${ic('bolt')}<span>Continue</span></button>` : '';
-  return `<div class="msg assistant${last && busy ? ' streaming' : ''}${live && !m.content ? ' thinking' : ''}${enter ? ' enter' : ''}"><span class="who">${icon(A[m.eff || 'flash'].ic)}</span>${sw}${evidenceNote}${note ? `<div class="sources-head">${esc(note)}</div>` : ''}${m.trace ? T.thinkHtml(m.trace, { id: 't' + i, phase: thinkPhase(m, live), open: thinkOpen.has(m) }) : ''}<div class="body" id="b${i}">${m.content ? mdx(m.content, m.src) : ''}</div>${plannerCardsHtml(m.planner)}${srcs}${timing}<div class="msg-actions"><button class="msg-act" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button>${m.content && !m.err && !(last && busy) ? `<button class="msg-act msg-speak" type="button" data-speak="${i}" title="Read aloud" aria-label="Read this reply aloud" aria-pressed="false">${ic('speaker')}</button>` : ''}${/```/.test(m.content || '') ? `<button class="msg-act" data-art="${i}" title="Open in the code editor" aria-label="Open in the code editor">${ic('edit')}</button>` : ''}${(last && !busy && !m.planner) || m.err ? `<button class="msg-act" data-regen title="Regenerate" aria-label="Regenerate">${ic('undo')}</button>` : ''}<button class="msg-act" data-remember="${i}" title="Save the question and context to Memory" aria-label="Save context to Memory">${ic('note')}</button>${contBtn}</div>${followUps}</div>`;
+  return `<div class="msg assistant${last && busy ? ' streaming' : ''}${live && !m.content ? ' thinking' : ''}${enter ? ' enter' : ''}"><span class="who">${icon(A[m.eff || 'flash'].ic)}</span>${sw}${evidenceNote}${note ? `<div class="sources-head">${esc(note)}</div>` : ''}${m.trace ? T.thinkHtml(m.trace, { id: 't' + i, phase: thinkPhase(m, live), open: thinkOpen.has(m) }) : ''}${m.weather ? Weather.weatherCardHtml(m.weather, weatherUnit) : ''}<div class="body" id="b${i}">${m.content ? mdx(m.content, m.src) : ''}</div>${plannerCardsHtml(m.planner)}${srcs}${timing}<div class="msg-actions"><button class="msg-act" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button>${m.content && !m.err && !(last && busy) ? `<button class="msg-act msg-speak" type="button" data-speak="${i}" title="Read aloud" aria-label="Read this reply aloud" aria-pressed="false">${ic('speaker')}</button>` : ''}${/```/.test(m.content || '') ? `<button class="msg-act" data-art="${i}" title="Open in the code editor" aria-label="Open in the code editor">${ic('edit')}</button>` : ''}${(last && !busy && !m.planner) || m.err ? `<button class="msg-act" data-regen title="Regenerate" aria-label="Regenerate">${ic('undo')}</button>` : ''}<button class="msg-act" data-remember="${i}" title="Save the question and context to Memory" aria-label="Save context to Memory">${ic('note')}</button>${contBtn}</div>${followUps}</div>`;
 }
 let shown = null, rendered = { id: null }, lastAsst = null; const painted = new WeakSet();
 function syncThink() {
@@ -1195,9 +1200,63 @@ function askForLocation() {
     d.showModal();
   });
 }
+async function flashWeatherExplanation(text, weather, signal, onWait) {
+  const response = await NP.request(API + '/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
+    body: JSON.stringify({
+      assistant: 'flash', web: false, webEnabled: false, researchMode: 'quick',
+      context: { instructions: 'Give a brief, natural weather explanation using only the verified weather facts supplied. Never add, infer, or invent weather data. Mention uncertainty or missing forecast details honestly. Keep it to two short sentences.', notes: '', memory: [], summary: '' },
+      messages: [{ role: 'user', content: `Weather request: ${text}\n\n${Weather.explanationFacts(weather)}\n\nAnswer the weather request briefly using only these facts.` }],
+      page: null, images: [], video: null, audio: null, intelligence: { review: false }, think: false
+    })
+  }, { signal, onWait });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) { localStorage.removeItem('viora_session'); location.replace('login.html'); throw new Error('Your session expired. Sign in again to continue.'); }
+    throw new Error(NP.describeHttpFailure(response.status, data.error || ''));
+  }
+  const type = response.headers.get('content-type') || '';
+  if (type.includes('application/json')) {
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || data.content;
+    if (typeof content === 'string' && content.trim()) return content.trim();
+    throw new Error('Viora Flash returned no weather explanation.');
+  }
+  if (!response.body) throw new Error('Viora Flash returned no weather explanation stream.');
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', answer = '', ended = false;
+  const readLine = line => {
+    if (!line.startsWith('data:')) return;
+    const value = line.slice(5).trim();
+    if (value === '[DONE]') { ended = true; return; }
+    if (!value) return;
+    let event;
+    try { event = JSON.parse(value); } catch { throw new Error('Viora Flash returned an unreadable weather explanation.'); }
+    if (NP.isStreamTerminal(event)) ended = true;
+    if (event.error) throw new Error(String(event.error.message || event.error));
+    answer += event.choices?.[0]?.delta?.content || '';
+  };
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    for (;;) {
+      const { done, value, stalled } = await NP.readChunk(reader);
+      if (stalled) throw new Error('Viora Flash weather explanation timed out while streaming.');
+      if (done) break;
+      const split = NP.splitStreamLines(buffer + decoder.decode(value, { stream: true }));
+      buffer = split.rest; split.lines.forEach(readLine);
+      if (ended) { await reader.cancel().catch(() => {}); break; }
+    }
+    NP.splitStreamLines(buffer + decoder.decode(), true).lines.forEach(readLine);
+  } finally { signal.removeEventListener('abort', cancel); }
+  if (signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+  if (!ended || !answer.trim()) throw new Error('Viora Flash did not complete a weather explanation.');
+  return answer.trim();
+}
 async function send(text) {
   text = (text || '').trim(); if (!text || busy || locAsking) return;
-  if (asst !== 'human' && LOC.needsLocation(text) && !LOC.getStored() && !LOC.declinedRecently()) { locAsking = true; try { await askForLocation(); } finally { locAsking = false; } }
+  const weatherRequest = !['human', 'search', 'math'].includes(asst) && Weather.detectWeatherRequest(text);
+  if (asst !== 'human' && LOC.needsLocation(text) && !(weatherRequest && Weather.extractWeatherLocation(text)) && !LOC.getStored() && !LOC.declinedRecently()) { locAsking = true; try { await askForLocation(); } finally { locAsking = false; } }
   const selectedHumanizer = asst === 'human';
   if (!selectedHumanizer && pending.some(p => !p.err)) { toast('Wait for your attachments to finish processing, or cancel them.'); return; }
   let c = chat();
@@ -1216,6 +1275,37 @@ async function send(text) {
   /* Activity record for the thinking panel: a step is added only where that thing really happens below. */
   const tr = m.trace = T.createTrace(); let outcome = 'done'; T.begin(tr, 'understand', 'Understanding your question');
   const th = $('#thread'), paint = () => { if (chat() !== c) return; const near = th.scrollHeight - th.scrollTop - th.clientHeight < 32, b = $('#b' + idx); if (b) { paintBody(b, m); if (busy === ctl) thinkSync(idx, m, true); /* a paint queued during streaming can fire after the reply ended: it must never put the panel back into a live state */ if (near) th.scrollTop = th.scrollHeight; } if (asst === 'human') syncHumanizer(); };
+  if (!selectedHumanizer && weatherRequest && ['auto', 'flash'].includes(asst)) {
+    m.eff = 'flash'; if (asst === 'auto') m.mode = 'flash';
+    m.stage = 'Fetching live weather…'; T.begin(tr, 'weather', 'Retrieving live weather'); paint();
+    const timeout = setTimeout(() => ctl.abort(), 45000);
+    try {
+      m.weather = await Weather.getWeather(text, {
+        location: LOC.contextFor(),
+        fetchFn: (url, options) => fetch(url, { ...options, signal: ctl.signal })
+      });
+      if (ctl.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+      T.end(tr, 'weather', 'Live forecast received from Open-Meteo');
+      m.stage = 'Preparing a short explanation…'; render(); paint();
+      try {
+        m.content = await flashWeatherExplanation(text, m.weather, ctl.signal, wait => { m.wait = wait; paint(); });
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        m.note = 'Live weather is available, but Viora Flash could not generate its explanation: ' + String(error.message || error);
+        m.content = 'Live conditions are shown above. The AI explanation is temporarily unavailable.';
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') { outcome = 'stopped'; m.content = 'Live weather request stopped.'; }
+      else { outcome = 'failed'; m.err = true; m.content = '⚠️ ' + String(error.message || 'Weather could not be retrieved. Please try again.'); }
+      T.end(tr, 'weather', outcome === 'stopped' ? 'Request stopped' : 'Weather could not be retrieved');
+    } finally {
+      clearTimeout(timeout);
+      T.finish(tr, outcome); m.stage = ''; m.wait = ''; busy = null; sendState(false); save(); render();
+      voiceEvent('viora:reply-done', { chatId: c.id, index: idx, ok: outcome === 'done' && !m.err && !!m.content, text: m.content || '' });
+      if (shouldGenerateTitle(c)) void generateConversationTitle(c);
+    }
+    return;
+  }
   if (!selectedHumanizer && isPlannerChatRequest(text)) { // never for the Humanizer: its request embeds the whole draft, and ordinary words in an essay (study, project, task, complete) look like Planner commands
     m.eff = 'flash'; m.stage = 'Checking your Planner…'; T.detail(tr, 'understand', 'Authenticated Planner tools'); paint();
     const command = text.replace(/^\s*@planner\b\s*[:,]?\s*/i, '').trim() || text;
@@ -1994,6 +2084,10 @@ $('#sh-hist').onclick = e => {
   const it = e.target.closest('.sh-chat[data-id]'); if (it) { if (editingTurn) clearEditingTurn(true); cur = it.dataset.id; const a = chat().assistant; if (a && A[a]) asst = a; render(); closeSb(); }
 };
 $('#thread').onclick = async e => {
+  const unitToggle = e.target.closest('[data-weather-unit]');
+  if (unitToggle) {
+    weatherUnit = unitToggle.dataset.weatherUnit === 'F' ? 'F' : 'C'; ls.set(weatherUnitKey, weatherUnit); render(); return;
+  }
   const edit = e.target.closest('[data-edit-user]');
   if (edit) {
     const c = chat(), index = Number(edit.dataset.editUser), message = c?.messages[index];

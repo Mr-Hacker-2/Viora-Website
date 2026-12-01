@@ -104,7 +104,8 @@ const P = {
   refine: '<path d="M20 11a8 8 0 00-14.500-4M4 5v3.500h3.500M4 13a8 8 0 0014.500 4M20 19v-3.500h-3.500"/>',
   review: '<path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6z"/><path d="M8.800 12.200l2.400 2.400 4.200-4.600"/>',
   write: '<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 013 3L8 19z"/><path d="M14.500 6.500l3 3"/>',
-  prepare: '<path d="M4 12h3l2.500-6 4 12 2.500-6H20"/>'
+  prepare: '<path d="M4 12h3l2.500-6 4 12 2.500-6H20"/>',
+  weather: '<path d="M6.5 18.5h10a4 4 0 00.4-8A5.5 5.5 0 006 8.5a4 4 0 00.5 10z"/><path d="M9 21l1-2M14 21l1-2"/>'
 };
 const ico = k => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[k] || P.understand) + '</svg>';
 const STATE = {

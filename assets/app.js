@@ -288,7 +288,7 @@ if (page === 'account') {
     // Remove a location shared with Viora, on this device and on the account the administrator can see.
     const clearLoc = $('#clear-location');
     if (clearLoc) clearLoc.onclick = async () => {
-      LS.del('viora_location'); LS.del('viora_location_declined');
+      LS.del('viora_location'); LS.del('viora_location_declined'); LS.del('viora_weather_cache_v1');
       try {
         const r = await fetch(VIORA.authApi + '/api/location', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s.token || '') }, body: JSON.stringify({ clear: true }) });
         toast(r.ok ? 'Your shared location was cleared.' : 'Cleared on this device, but the server could not confirm it. Try again in a moment.');
