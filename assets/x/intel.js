@@ -53,7 +53,7 @@
     $('#pi-pause').hidden = !state.enabled;
     $('#pi-pause').textContent = state.paused ? 'Resume discovery' : 'Pause discovery';
     $('#pi-disable').hidden = !state.enabled;
-    $('#pi-status-line').textContent = !state.enabled ? '' : state.paused ? 'Discovery is paused. Nothing will be searched until you resume.' : running() ? '' : 'Searches run on Viora’s server. Refresh whenever you like.';
+    $('#pi-status-line').textContent = !state.enabled ? '' : state.paused ? 'Discovery is paused. Nothing will be searched until you resume.' : running() ? '' : 'Searches run on Viora’s server and repeat about every 5 minutes, so new findings can appear without you opening this page. Refresh whenever you like.';
     const autoBox = $('#pi-auto-approve'); if (autoBox) { autoBox.checked = state.autoApproveStrong === true; autoBox.disabled = !state.enabled || !state.emailVerified; }
     const autoStatus = $('#pi-auto-status'); if (autoStatus) autoStatus.textContent = state.autoApproveStrong ? 'Automatic approval is on for strong matches only.' : 'Automatic approval is off. All findings wait for your review.';
 
