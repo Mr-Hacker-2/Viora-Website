@@ -56,11 +56,15 @@ test('full Personal Intelligence dashboard requires both age and discovery ackno
   assert.match(html, /What Viora uses in AI conversations/);
 });
 
-test('privacy policy documents sources, opt-in, review, AI use, and deletion', async () => {
-  const html = await file('privacy.html');
-  for (const term of ['18', 'GitHub', 'Gravatar', 'Brave Search', 'pending', 'approve', 'Humanizer', 'object versions']) {
-    assert.ok(html.toLowerCase().includes(term.toLowerCase()), 'privacy policy missing ' + term);
+test('terms document sources, opt-in, review, AI use, and deletion; privacy only points to them', async () => {
+  const html = await file('terms.html');
+  for (const term of ['18', 'GitHub', 'Gravatar', 'pending', 'approve', 'Humanizer', 'object versions']) {
+    assert.ok(html.toLowerCase().includes(term.toLowerCase()), 'terms missing ' + term);
   }
+  assert.doesNotMatch(html + await file('privacy.html'), /Brave/i, 'Brave is no longer a discovery provider');
+  const privacy = await file('privacy.html');
+  assert.match(privacy, /href="terms\.html#discovery"/);
+  assert.doesNotMatch(privacy, /GitHub, Gravatar|searches again about every 5 minutes/);
 });
 
 test('frontend does not contain server-side discovery API credentials', async () => {
@@ -124,9 +128,9 @@ test('live progress shows the six real stages and per-source outcomes from the s
   assert.doesNotMatch(css + src, /progress-bar|animation:|@keyframes|Math\.random|width:\s*\d+%|\d+%\s*(complete|done)/, 'no simulated progress');
 });
 
-test('privacy policy explains background discovery, pausing and cancellation', async () => {
-  const html = await file('privacy.html');
-  for (const term of ['in the background', 'pause', 'cancels', 'retried automatically']) assert.ok(html.includes(term), 'privacy policy missing ' + term);
+test('terms explain background discovery, pausing and cancellation', async () => {
+  const html = await file('terms.html');
+  for (const term of ['in the background', 'pause', 'cancels', 'retried automatically']) assert.ok(html.includes(term), 'terms missing ' + term);
 });
 
 test('automatic strong-match approval controls are separate, unchecked signup options', async () => {
@@ -156,7 +160,7 @@ test('dashboard and About you & Memory expose automatic approval controls', asyn
 });
 
 test('every place that asks for or describes Personal Intelligence consent discloses the repeated background searches', async () => {
-  for (const rel of ['signup.html', 'login.html', 'intelligence.html', 'privacy.html', 'assets/x/intel.js']) {
+  for (const rel of ['signup.html', 'login.html', 'intelligence.html', 'terms.html', 'assets/x/intel.js']) {
     assert.match(await file(rel), /about every 5 minutes/, rel);
   }
   // automatic approval is still limited to strong matches
