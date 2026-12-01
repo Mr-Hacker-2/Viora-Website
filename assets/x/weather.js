@@ -20,12 +20,12 @@ export function detectWeatherRequest(text) {
     || /\b(?:weather\s+(?:api|app|widget|code|data|model|forecasting)|(?:api|app|widget|code|model)\s+(?:for|about)\s+weather)\b/i.test(value)) return false;
   if (/^(?:weather|forecast|temperature|rain|snow)$/i.test(value)) return true;
   return /\b(?:weather|forecast|temperature|temps?|rain(?:ing)?|snow(?:ing)?|wind(?:y)?|humidity|sunny|cloudy)\b/i.test(value)
-    && /\b(?:what|how|will|is|are|should|could|today|tomorrow|week|forecast|temperature|temp|outside|in|for|give|show|near|current)\b/i.test(value);
+    && /\b(?:what|how|will|is|are|should|could|today|tomorrow|week|forecast|temperature|temp|outside|in|for|give|show|near|nearby|here|at|current)\b/i.test(value);
 }
 
 export function extractWeatherLocation(text) {
-  const value = String(text || '');
-  const match = value.match(/\b(?:in|around|near)\s+(.+?)(?=\s+(?:today|tomorrow|tonight|this|next|and|will|should|could|what|how|for)\b|[?.!;]|$)/i);
+  const value = String(text || '').replace(/\b(?:near\s+me|nearby|around\s+here|(?:in|at)\s+my\s+(?:area|location|city|town|home)|(?:at|near)\s+home|where\s+i\s+am|here)\b/ig, ' ');
+  const match = value.match(/\b(?:in|at|for|around|near)\s+(.+?)(?=\s+(?:today|tomorrow|tonight|this|next|and|will|should|could|what|how|for|in|at|near)\b|[?.!;]|$)/i);
   if (!match) return '';
   const location = match[1].replace(/^(?:the\s+)?/i, '').trim();
   return /^(?:today|tomorrow|tonight|this week|next week|the week|right now|now)$/i.test(location) ? '' : location;
@@ -35,7 +35,7 @@ function readCache(now = Date.now()) {
   try {
     const value = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    const fresh = Object.fromEntries(Object.entries(value).filter(([, entry]) => Number.isFinite(entry?.savedAt) && now - entry.savedAt < CACHE_TTL));
+    const fresh = Object.fromEntries(Object.entries(value).filter(([, entry]) => Number.isFinite(entry?.savedAt) && now >= entry.savedAt && now - entry.savedAt < CACHE_TTL));
     if (Object.keys(fresh).length !== Object.keys(value).length) writeCache(fresh);
     return fresh;
   } catch { return {}; }
@@ -56,6 +56,7 @@ function weatherForCode(code) {
   return { description, kind, icon: ICONS[kind] };
 }
 function finite(value, label) {
+  if (value == null || (typeof value === 'string' && !value.trim())) throw new Error('Weather service did not return ' + label + '. Please try again.');
   const number = Number(value);
   if (!Number.isFinite(number)) throw new Error('Weather service did not return ' + label + '. Please try again.');
   return number;
@@ -63,28 +64,37 @@ function finite(value, label) {
 function normalizeForecast(data, location, now = Date.now()) {
   const current = data.current, daily = data.daily;
   if (!current || !daily || !Array.isArray(daily.time) || daily.time.length < 7) throw new Error('Weather service returned an incomplete seven-day forecast. Please try again.');
-  const conditions = weatherForCode(Number(current.weather_code));
+  const conditions = weatherForCode(finite(current.weather_code, 'current conditions'));
   const days = daily.time.slice(0, 7).map((date, index) => {
-    const dayConditions = weatherForCode(Number(daily.weather_code[index]));
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + 'T12:00:00Z'))) {
+      throw new Error('Weather service returned an invalid forecast date. Please try again.');
+    }
+    const dayConditions = weatherForCode(finite(daily.weather_code[index], 'daily conditions'));
     const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+    const precipitation = daily.precipitation_probability_max?.[index];
     return {
       date, day: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : weekday,
       high: finite(daily.temperature_2m_max[index], 'daily high'),
       low: finite(daily.temperature_2m_min[index], 'daily low'),
-      precipitation: Number.isFinite(Number(daily.precipitation_probability_max?.[index])) ? Number(daily.precipitation_probability_max[index]) : null,
+      precipitation: precipitation == null || precipitation === '' ? null : finite(precipitation, 'precipitation probability'),
       ...dayConditions
     };
   });
-  const dateParts = new Intl.DateTimeFormat('en', { timeZone: data.timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
+  if (typeof data.timezone !== 'string' || !data.timezone) throw new Error('Weather service did not return the forecast timezone. Please try again.');
+  let dateParts;
+  try { dateParts = new Intl.DateTimeFormat('en', { timeZone: data.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now)); }
+  catch { throw new Error('Weather service returned an invalid forecast timezone. Please try again.'); }
   const currentDate = `${dateParts.find(part => part.type === 'year').value}-${dateParts.find(part => part.type === 'month').value}-${dateParts.find(part => part.type === 'day').value}`;
-  const today = days.find(day => day.date === currentDate) || days[0];
+  const today = days.find(day => day.date === currentDate);
+  if (!today) throw new Error('Weather service did not include today in the local forecast. Please try again.');
   const currentTime = String(current.time || '');
   const timeHasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(currentTime);
   const localTimestamp = Date.parse(timeHasZone ? currentTime : currentTime + 'Z');
-  const offset = Number(data.utc_offset_seconds);
-  const updatedAt = localTimestamp - (timeHasZone || !Number.isFinite(offset) ? 0 : offset * 1000);
+  if (!timeHasZone && data.utc_offset_seconds == null) throw new Error('Weather service did not return the timezone offset for the observation. Please try again.');
+  const offset = timeHasZone ? 0 : finite(data.utc_offset_seconds, 'timezone offset');
+  const updatedAt = localTimestamp - offset * 1000;
   return {
-    location: { name: location.name }, timezone: data.timezone || 'UTC',
+    location: { name: location.name }, timezone: data.timezone,
     updatedAt: finite(updatedAt, 'observation time'),
     temperature: finite(current.temperature_2m, 'current temperature'),
     feelsLike: finite(current.apparent_temperature, 'feels-like temperature'),
@@ -103,7 +113,15 @@ export async function getWeather(text, { location, fetchFn = fetch, now = Date.n
     const geocoding = await getJson('https://geocoding-api.open-meteo.com/v1/search?' + params, fetchFn);
     place = geocoding.results?.[0];
     if (!place) throw new Error('I couldn’t find “' + query + '”. Try a city and country, such as “London, UK”.');
+    const latitude = Number(place.latitude), longitude = Number(place.longitude);
+    if (place.latitude == null || place.longitude == null || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      throw new Error('The location service returned invalid coordinates for “' + query + '”. Try a different city name.');
+    }
+    place = { ...place, latitude, longitude };
   } else if (location && Number.isFinite(location.lat) && Number.isFinite(location.lon)) {
+    if (location.lat < -90 || location.lat > 90 || location.lon < -180 || location.lon > 180) {
+      throw new Error('The saved location is invalid. Share your location again or tell me a city.');
+    }
     place = { latitude: location.lat, longitude: location.lon, name: 'Your location', admin1: '', country: '' };
   } else {
     throw new Error('To get local weather, share your location or tell me a city (for example, “weather in London”).');
@@ -111,7 +129,9 @@ export async function getWeather(text, { location, fetchFn = fetch, now = Date.n
   const label = [place.name, place.admin1 && place.admin1 !== place.name ? place.admin1 : '', place.country].filter(Boolean).join(', ');
   const key = coordinateKey(place.latitude, place.longitude);
   const cache = readCache(now), cached = cache[key];
-  if (cached && now - cached.savedAt < CACHE_TTL && cached.data?.days?.length === 7) return cached.data;
+  if (cached && now >= cached.savedAt && now - cached.savedAt < CACHE_TTL && cached.data?.days?.length === 7) {
+    return { ...cached.data, location: { name: label || cached.data.location?.name || 'Your location' } };
+  }
 
   const params = new URLSearchParams({
     latitude: String(place.latitude), longitude: String(place.longitude),

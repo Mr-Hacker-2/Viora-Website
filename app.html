@@ -1215,9 +1215,28 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
     if (response.status === 401) { localStorage.removeItem('viora_session'); location.replace('login.html'); throw new Error('Your session expired. Sign in again to continue.'); }
     throw new Error(NP.describeHttpFailure(response.status, data.error || ''));
   }
+  const readJson = async () => {
+    if (!response.body) throw new Error('Viora Flash returned no weather explanation.');
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    const cancel = () => { void reader.cancel().catch(() => {}); };
+    signal.addEventListener('abort', cancel, { once: true });
+    if (signal.aborted) cancel();
+    try {
+      let raw = '';
+      for (;;) {
+        const { done, value, stalled } = await NP.readChunk(reader);
+        if (stalled) throw new Error('Viora Flash weather explanation timed out while streaming.');
+        if (done) break;
+        raw += decoder.decode(value, { stream: true });
+      }
+      if (signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+      raw += decoder.decode();
+      try { return JSON.parse(raw); } catch { throw new Error('Viora Flash returned unreadable weather data.'); }
+    } finally { signal.removeEventListener('abort', cancel); }
+  };
   const type = response.headers.get('content-type') || '';
   if (type.includes('application/json')) {
-    const data = await response.json();
+    const data = await readJson();
     const content = data.choices?.[0]?.message?.content || data.content;
     if (typeof content === 'string' && content.trim()) return content.trim();
     throw new Error('Viora Flash returned no weather explanation.');
@@ -1232,12 +1251,14 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
     if (!value) return;
     let event;
     try { event = JSON.parse(value); } catch { throw new Error('Viora Flash returned an unreadable weather explanation.'); }
+    if (NP.isTruncatedFinish(NP.streamFinishReason(event))) throw new Error('Viora Flash’s weather answer was cut off before it finished. Please try again.');
     if (NP.isStreamTerminal(event)) ended = true;
     if (event.error) throw new Error(String(event.error.message || event.error));
     answer += event.choices?.[0]?.delta?.content || '';
   };
   const cancel = () => { void reader.cancel().catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });
+  if (signal.aborted) cancel();
   try {
     for (;;) {
       const { done, value, stalled } = await NP.readChunk(reader);

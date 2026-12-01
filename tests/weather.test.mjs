@@ -44,7 +44,7 @@ test('weather intent recognizes the requested forms but not weather programming 
   for (const prompt of [
     "What's the weather?", "What's the weather today?", 'Weather tomorrow?',
     'Will it rain this week?', "What's the temperature outside?",
-    "What's the weather in New York?", "What's the weather in Dearborn Heights?",
+    "What's the weather nearby?", "What's the weather in New York?", "What's the weather in Dearborn Heights?",
     "What's the weather in London?"
   ]) assert.equal(Weather.detectWeatherRequest(prompt), true, prompt);
   for (const prompt of ['Build a weather API client', 'Explain a weather forecasting model', 'Write an essay about rain'])
@@ -54,6 +54,10 @@ test('weather intent recognizes the requested forms but not weather programming 
 test('weather location extraction supports multiword cities and forecast dates', () => {
   assert.equal(Weather.extractWeatherLocation("What's the weather in Dearborn Heights?"), 'Dearborn Heights');
   assert.equal(Weather.extractWeatherLocation("What's the weather in London, UK tomorrow?"), 'London, UK');
+  assert.equal(Weather.extractWeatherLocation("What's the weather for London?"), 'London');
+  assert.equal(Weather.extractWeatherLocation('Weather at Boston'), 'Boston');
+  for (const prompt of ["What's the weather near me?", 'Weather nearby', 'Weather in my area', 'Weather at home'])
+    assert.equal(Weather.extractWeatherLocation(prompt), '', prompt);
   assert.equal(Weather.extractWeatherLocation('Will it rain this week?'), '');
   assert.equal(Weather.extractWeatherLocation('Weather tomorrow'), '');
 });
@@ -128,8 +132,35 @@ test('clearing shared location removes the cached coordinate forecast too', () =
 
 test('missing local location and failed city lookup produce clear errors instead of fabricated conditions', async () => {
   await assert.rejects(Weather.getWeather('What is the weather?', { fetchFn: fetchFixture }), /share your location or tell me a city/);
+  await assert.rejects(Weather.getWeather('What is the weather near me?', { fetchFn: fetchFixture }), /share your location or tell me a city/);
+  await assert.rejects(Weather.getWeather('What is the weather?', { location: { lat: 91, lon: 0 }, fetchFn: fetchFixture }), /saved location is invalid/);
   const noResults = async () => ({ ok: true, json: async () => ({ results: [] }) });
   await assert.rejects(Weather.getWeather('Weather in Nowhere?', { fetchFn: noResults }), /couldn’t find “Nowhere”/);
+});
+
+test('missing provider numbers are errors, while a null rain probability stays unavailable', async () => {
+  storage.clear();
+  const missingOffset = async url => {
+    if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url);
+    const data = { ...forecast }; delete data.utc_offset_seconds;
+    return { ok: true, json: async () => data };
+  };
+  await assert.rejects(Weather.getWeather("What's the weather in London?", { fetchFn: missingOffset, now: NOW }), /timezone offset for the observation/);
+
+  storage.clear();
+  const missingHigh = async url => {
+    if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url);
+    return { ok: true, json: async () => ({ ...forecast, daily: { ...forecast.daily, temperature_2m_max: [null, ...forecast.daily.temperature_2m_max.slice(1)] } }) };
+  };
+  await assert.rejects(Weather.getWeather("What's the weather in London?", { fetchFn: missingHigh, now: NOW }), /did not return daily high/);
+
+  storage.clear();
+  const missingRainChance = async url => {
+    if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url);
+    return { ok: true, json: async () => ({ ...forecast, daily: { ...forecast.daily, precipitation_probability_max: [10, null, ...forecast.daily.precipitation_probability_max.slice(2)] } }) };
+  };
+  const weather = await Weather.getWeather("What's the weather in London?", { fetchFn: missingRainChance, now: NOW });
+  assert.equal(weather.days[1].precipitation, null);
 });
 
 test('chat rendering and Viora Flash use the persisted weather data and real forecast facts', async () => {
@@ -144,6 +175,7 @@ test('chat rendering and Viora Flash use the persisted weather data and real for
   assert.match(html, /weatherRequest && \['auto', 'flash'\]\.includes\(asst\)/);
   assert.match(html, /assistant: 'flash', web: false, webEnabled: false/);
   assert.match(html, /Weather\.explanationFacts\(weather, weatherUnit\)/);
+  assert.match(html, /isTruncatedFinish\(NP\.streamFinishReason\(event\)\)/);
   const branch = html.slice(html.indexOf("if (!selectedHumanizer && weatherRequest"), html.indexOf("if (!selectedHumanizer && isPlannerChatRequest"));
   assert.ok(branch.indexOf('await flashWeatherExplanation') < branch.indexOf('m.weather = liveWeather'), 'card data is attached only after Flash returns its answer');
   assert.match(branch, /m\.weather = null/);
