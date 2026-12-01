@@ -13,8 +13,11 @@ test('code safety rule is always present', () => { for (const l of ['warm', 'viv
 test('vivid differs from warm', () => assert.notEqual(personaFor('flash', 'vivid'), personaFor('flash', 'warm')));
 test('emoji levels keep emojis out of code and away from distress', () => { for (const l of ['warm', 'vivid']) { assert.match(personaFor('flash', l), /code blocks/); assert.match(personaFor('flash', l), /distress/); } });
 test('Viora uses emojis by default, still keeps them out of code and distress, and the web rule is in the prompt', () => {
-  assert.match(withPersona('flash', 'warm'), /Use emojis: one to three fitting ones in most conversational replies/);
-  assert.match(withPersona('search', 'warm'), /Use emojis: one to three/);
+  assert.match(withPersona('flash', 'warm'), /Always use emojis: every reply includes at least one fitting emoji/);
+  assert.match(withPersona('search', 'warm'), /Always use emojis: every reply/);
+  assert.match(withPersona('flash', 'warm'), /Always use emojis: a few fitting ones in every reply/);
+  assert.match(withPersona('flash', 'vivid'), /never none/);
+  for (const l of ['warm', 'vivid']) assert.match(withPersona('math', l), /just one gentle emoji/);
   assert.match(withPersona('flash', 'vivid'), /emojis freely, usually several per reply/);
   assert.doesNotMatch(withPersona('flash', 'vivid'), /6 to 12 per answer/i);
   assert.doesNotMatch(withPersona('flash', 'warm'), /Emojis are optional/);

@@ -111,7 +111,7 @@ Same palette, type and shapes as the extension's side panel / tab:
 ---
 ## v7 upgrade notes: emoji-forward replies
 
-- **Emojis on by default** (`assets/x/persona.js`): `DEFAULT_LEVEL` is now `warm`. Warm uses roughly 3 to 7 meaningful emojis per answer (opening line, key points and headings, closing line); Very expressive uses roughly 6 to 12. Visitors who already chose Plain in Settings keep it (`viora_tone`).
+- **Emojis in every reply** (`assets/x/persona.js`): Warm uses at least one emoji in every reply, usually 2 to 4; Very expressive uses several. Serious or distressing topics get one gentle emoji (💙) and a calm tone. Emojis never appear in code, URLs, quotes, citations or numbers. Visitors who chose Plain in Settings (`viora_tone`) keep it, and rewrite tools (Humanizer) stay plain.
 - **Guardrails in the prompt**: no emojis inside code blocks, URLs, quotes, citations or numbers, and none when the user is upset or the topic is a serious medical, legal or safety matter. Rewrite tools (Humanizer) stay plain.
 - Removed the "emojis are optional" lines in the base prompt and the Flash guide that worked against the setting.
 - **Model**: the website only sends `context.instructions`; the server (`Viora-auth/server.js`) picks the NVIDIA model and appends these instructions to its system prompt. Pro Search already leads with `nvidia/nemotron-3-ultra-550b-a55b`.
