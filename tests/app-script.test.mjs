@@ -42,7 +42,10 @@ test('Pro Search exposes real Quick and Deep modes and streams server activity i
   assert.match(html, /researchRequestId: web2 \? researchRequestId : undefined/);
   assert.match(html, /API \+ '\/api\/progress\?id='/);
   assert.match(html, /m\.research\.queryCount/);
-  assert.match(html, /m\.research\.outcome === 'sources_retrieved'/);
+  assert.match(html, /m\.research\?\.outcome === 'sources_retrieved'/);
+  assert.match(html, /m\.research\?\.outcome === 'zero_results'/);
+  assert.match(html, /m\.research\?\.outcome === 'irrelevant_results'/);
+  assert.match(html, /m\.research\?\.pageFetchOutcome === 'failed'/);
   assert.match(html, /Web search failed: '\s*\+\s*String\(m\.research\.error/);
   assert.match(html, /m\.research\.sourceAnalysisStatus = outcome === 'done' \? 'completed' : 'incomplete'/);
   assert.match(html, /if \(Array\.isArray\(e\.viora_sources\)\)/);
@@ -61,6 +64,7 @@ test('research report copy and Markdown export include source status and evidenc
   assert.match(html, /Claim support was not independently verified/);
   assert.match(html, /Sources provided for analysis/);
   assert.match(html, /Search queries: '\s*\+\s*m\.research\.queries\.join/);
+  assert.match(html, /Page retrieval outcome: '\s*\+\s*m\.research\.pageFetchOutcome/);
   assert.match(html, /data-export/);
   assert.match(html, /text\/markdown;charset=utf-8/);
 });
@@ -130,9 +134,12 @@ test('writing requests render the actual response in a document with functional 
 
 test('web-search indicator follows server search progress and keeps real sources visible', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
-  assert.match(html, /if \(step === 'understand'\) \{\s*m\.searching = false/);
-  assert.match(html, /step === 'search'\) \{\s*m\.searching = true/);
+  assert.match(html, /function researchActivity\(trace, step, detail\)/);
+  assert.match(html, /'understand', 'queries', 'search', 'review', 'pages', 'sources', 'verify'/);
+  assert.match(html, /m\.searching = step === 'search'/);
   assert.match(html, /m\.searching \? '<div class="web-searching" role="status">Searching the web…<\/div>'/);
+  assert.match(html, /Generating focused search queries/);
+  assert.match(html, /Checking the answer against sources/);
   assert.match(html, /Sources consulted/);
   assert.match(html, /Src\.sourcesBlock\(safeSrcs/);
 });

@@ -978,6 +978,7 @@ function researchReport(c, index) {
     if (m.research.error) lines.push('Search error: ' + m.research.error);
     if (m.research.providerErrors?.length) lines.push('Other provider errors: ' + m.research.providerErrors.join('; '));
     if (Number.isFinite(m.research.pageFetchFailures)) lines.push('Page retrieval failures: ' + m.research.pageFetchFailures);
+    if (m.research.pageFetchOutcome) lines.push('Page retrieval outcome: ' + m.research.pageFetchOutcome);
   }
   if (sources.length) {
     lines.push('', '## Sources');
@@ -1052,7 +1053,17 @@ function msgHtml(m, i, last, enter, live, editable = false) {
     : (citationAudit.missingResearchSources
       ? '<div class="switch-note" role="status">This research-style reply included numbered citations, but no valid source links were provided. The citations could not be checked.</div>'
       : '');
-  const researchNote = m.research ? `${m.research.mode === 'deep' ? 'Deep Research' : 'Quick Search'} · ${m.research.outcome === 'sources_retrieved' ? `search succeeded · ${m.research.relevantSources} relevant source${m.research.relevantSources === 1 ? '' : 's'} retrieved` : m.research.outcome === 'no_relevant_sources' ? 'search completed · no relevant sources found' : m.research.outcome === 'not_executed' ? 'no search query was available' : m.research.outcome === 'failed' ? `search failed${m.research.error ? ': ' + m.research.error : ''}` : 'search status unavailable'} · analysis ${m.research.sourceAnalysisStatus || 'pending'} · read ${m.research.fetchedPages || 0} of ${m.research.pagesAttempted || 0} attempted pages · claim support not independently verified.` : '';
+  const searchOutcome = m.research?.outcome === 'sources_retrieved'
+    ? `search succeeded · ${m.research.relevantSources} relevant source${m.research.relevantSources === 1 ? '' : 's'} retrieved`
+    : m.research?.outcome === 'zero_results' ? 'search completed · providers returned zero results'
+      : m.research?.outcome === 'irrelevant_results' || m.research?.outcome === 'no_relevant_sources' ? 'search completed · returned results were not relevant enough'
+        : m.research?.outcome === 'not_executed' ? 'no search query was available'
+          : m.research?.outcome === 'failed' ? `search failed${m.research.error ? ': ' + m.research.error : ''}`
+            : 'search status unavailable';
+  const pageOutcome = m.research?.pageFetchOutcome === 'failed' ? 'source pages could not be retrieved; snippets only'
+    : m.research?.pageFetchOutcome === 'partial' ? 'some source pages could not be retrieved'
+      : '';
+  const researchNote = m.research ? `${m.research.mode === 'deep' ? 'Deep Research' : 'Quick Search'} · ${searchOutcome} · analysis ${m.research.sourceAnalysisStatus || 'pending'} · read ${m.research.fetchedPages || 0} of ${m.research.pagesAttempted || 0} attempted pages${pageOutcome ? ' · ' + pageOutcome : ''} · claim support not independently verified.` : '';
   const note = [m.mode ? 'Auto chose ' + A[m.mode].n : '', m.model ? 'Model ' + m.model : '', researchNote, m.note || ''].filter(Boolean).join(' · ');
   const timingParts = m.timing ? [['Search', m.timing.searchMs], ['Page fetch', m.timing.sourceFetchMs], ['Model headers', m.timing.modelHeaderMs], ['Browser first text', m.timing.firstTokenMs], ['Server first chunk', m.timing.firstStreamChunkMs], ['Server total', m.timing.totalServerMs], ['Browser total', m.timing.totalMs]]
     .filter(([, ms]) => Number.isFinite(ms)).map(([label, ms]) => `${label} ${(ms / 1000).toFixed(1)}s`) : [];
@@ -1206,6 +1217,28 @@ async function monitorResearch(id, signal, onUpdate) {
 const beginSearchStep = (trace, detail) => {
   if (T.current(trace)?.k !== 'search') T.begin(trace, 'search', 'Searching the web', detail, { tool: 1 });
 };
+function researchActivity(trace, step, detail) {
+  const active = T.current(trace);
+  if (step === 'understand') {
+    T.begin(trace, 'understand', 'Understanding your question', detail);
+  } else if (step === 'queries') {
+    if (active?.k === 'connect') T.end(trace, 'connect');
+    T.begin(trace, 'analyze', 'Generating focused search queries', detail, { tool: 1 });
+  } else if (step === 'search') {
+    if (active?.k === 'connect') T.end(trace, 'connect');
+    if (active?.k === 'search') T.detail(trace, 'search', detail);
+    else beginSearchStep(trace, detail);
+  } else if (step === 'review') {
+    T.begin(trace, 'sources', 'Reviewing search results', detail, { tool: 1 });
+  } else if (step === 'pages') {
+    T.end(trace, 'search', 'Search results collected');
+    T.begin(trace, 'sources', 'Reading relevant pages', detail, { tool: 1 });
+  } else if (step === 'sources') {
+    T.begin(trace, 'sources', 'Reviewing source relevance and dates', detail, { tool: 1 });
+  } else if (step === 'verify') {
+    T.begin(trace, 'review', 'Checking the answer against sources', detail, { tool: 1 });
+  }
+}
 function isPlannerChatRequest(text) {
   const c = chat(), prev = c && [...c.messages].reverse().find(x => x.role === 'assistant');
   return isPlannerRequest(text, { lastWasPlanner: !!(prev && prev.planner) });
@@ -1458,28 +1491,8 @@ async function send(text) {
       const progressTask = web2 ? monitorResearch(researchRequestId, progressCtl.signal, state => {
         const step = state.step, detail = String(state.detail || '').slice(0, 140);
         m.stage = detail || 'Researching…';
-        let active = T.current(tr);
-        if (step === 'understand') {
-          m.searching = false;
-        } else if (step === 'search') {
-          m.searching = true;
-          if (active && active.k === 'connect') { T.end(tr, 'connect'); active = T.current(tr); }
-          if (!active || active.k !== 'search') beginSearchStep(tr, detail || 'Starting a bounded research pass');
-          else T.detail(tr, 'search', detail);
-        } else if (step === 'writing') {
-          m.searching = false;
-        } else if (step === 'complete' || step === 'cancelled') {
-          m.searching = false;
-        } else if (step === 'pages') {
-          m.searching = false;
-          if (active && active.k === 'search') T.end(tr, 'search', 'Search results collected');
-          if (!T.current(tr) || T.current(tr).k !== 'sources') T.begin(tr, 'sources', 'Reading relevant pages', detail, { tool: 1 });
-          else T.detail(tr, 'sources', detail);
-        } else if (step === 'sources') {
-          m.searching = false;
-          if (active && active.k === 'search') { T.end(tr, 'search', 'Search results collected'); T.begin(tr, 'sources', 'Reviewing sources', detail, { tool: 1 }); }
-          else if (active && active.k === 'sources') T.detail(tr, 'sources', detail);
-        }
+        m.searching = step === 'search';
+        if (['understand', 'queries', 'search', 'review', 'pages', 'sources', 'verify'].includes(step)) researchActivity(tr, step, detail);
         paint();
       }).catch(() => {}) : null;
       try {
@@ -1560,9 +1573,7 @@ async function send(text) {
           const step = j.viora_progress.step, detail = String(j.viora_progress.detail || '').slice(0, 140);
           m.searching = step === 'search';
           m.stage = detail || 'Researching…';
-          if (step === 'pages') { T.end(tr, 'search', detail); T.begin(tr, 'sources', 'Reading relevant pages', detail, { tool: 1 }); }
-          else if (step === 'sources') T.detail(tr, 'sources', detail);
-          else T.detail(tr, 'search', detail);
+          if (['understand', 'queries', 'search', 'review', 'pages', 'sources', 'verify'].includes(step)) researchActivity(tr, step, detail);
           render();
         }
         else if (j.error) { m.providerError = String(j.error.message || j.error).slice(0, 500); }
@@ -1578,10 +1589,16 @@ async function send(text) {
               ? 'Web search failed: ' + String(m.research.error || 'The search provider returned an error.')
               : m.research?.outcome === 'not_executed'
                 ? 'Web search was requested, but no search query could be formed.'
-                : 'Search completed, but no relevant sources were retrieved.';
+                : m.research?.outcome === 'zero_results'
+                  ? 'Search providers responded, but returned zero results.'
+                  : 'Search returned results, but none were relevant enough to use.';
           }
           /* the server has now told us what the search found, so these steps carry real numbers */
-          T.end(tr, 'search', m.src.length ? plural(m.src.length, 'relevant source') + ' retrieved' : m.research?.outcome === 'failed' ? 'Search provider failed' : m.research?.outcome === 'not_executed' ? 'No query was sent' : 'No relevant sources found');
+          T.end(tr, 'search', m.src.length ? plural(m.src.length, 'relevant source') + ' retrieved'
+            : m.research?.outcome === 'failed' ? 'Search provider failed'
+              : m.research?.outcome === 'not_executed' ? 'No query was sent'
+                : m.research?.outcome === 'zero_results' ? 'Providers returned zero results'
+                  : 'Results did not pass relevance checks');
           if (m.src.length) { const rs = m.research, ok = rs && Number.isFinite(rs.fetchedPages) && Number.isFinite(rs.pagesAttempted); T.note(tr, 'sources', 'Sources supplied to answer', ok ? (Number.isFinite(rs.sourcesProvided) ? rs.sourcesProvided : m.src.length) + ' provided · read ' + rs.fetchedPages + ' of ' + rs.pagesAttempted + ' attempted pages' : 'Checking source links', { tool: 1, dur: m.timing && m.timing.sourceFetchMs }); }
           if (!m.content) waitStep();
           render();
