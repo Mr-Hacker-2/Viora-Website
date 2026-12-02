@@ -80,12 +80,20 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     const dpr = win.devicePixelRatio || 1, w = wave.clientWidth, h = wave.clientHeight;
     if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); }
     const g = wave.getContext('2d'); if (!g) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const step = 6, n = Math.max(8, Math.floor(w / step)), mid = h / 2;
-    g.fillStyle = getComputedStyle(wave).color; g.lineCap = 'round'; g.lineWidth = 2.2; g.strokeStyle = g.fillStyle;
+    const step = 7, n = Math.max(8, Math.floor(w / step)), mid = h / 2;
+    g.fillStyle = getComputedStyle(wave).color;
+    g.globalAlpha = .16;
+    g.fillRect(0, mid - .5, w, 1);
+    g.globalAlpha = 1;
     for (let i = 0; i < n; i++) {
-      const v = levels[levels.length - n + i] || 0, half = Math.max(1.2, Math.min(mid - 1, Math.sqrt(v) * mid * 1.15));
-      const x = w - (n - i) * step + step / 2; g.globalAlpha = v < .03 ? .45 : 1;
-      g.beginPath(); g.moveTo(x, mid - half); g.lineTo(x, mid + half); g.stroke();
+      const v = levels[levels.length - n + i] || 0;
+      const idle = i % 3 === 0 ? .025 : .012;
+      const half = Math.max(2, Math.min(mid - 3, (2 + Math.sqrt(Math.max(v, idle)) * (mid - 5))));
+      const x = w - (n - i) * step + step / 2;
+      g.globalAlpha = v < .03 ? .38 : .92;
+      g.beginPath();
+      g.roundRect(x - 1.15, mid - half, 2.3, half * 2, 1.15);
+      g.fill();
     }
     g.globalAlpha = 1;
   }
