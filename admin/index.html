@@ -70,7 +70,7 @@
     <nav class="nav" id="nav">
       <button data-view="overview" aria-current="true"><span class="ico">◈</span>Overview</button>
       <button data-view="users"><span class="ico">♙</span>Users</button>
-      <button data-view="storage"><span class="ico">▤</span>Blackblaze Storage</button>
+      <button data-view="storage"><span class="ico">▤</span>Backblaze Storage</button>
       <button data-view="models"><span class="ico">✦</span>AI models</button>
       <button data-view="voice"><span class="ico">♪</span>Voice</button>
       <button data-view="monitoring"><span class="ico">⌁</span>API monitoring</button>
@@ -147,7 +147,7 @@
       </section>
 
       <section class="view" id="view-storage">
-  <div class="view-head"><div><div class="eyebrow">Backblaze B2 · private bucket</div><h2>Blackblaze Storage Management</h2><p>Inspect Viora-managed objects, their storage categories, version history, and usage. Account identity records and admin audit records are protected from bulk deletion.</p></div><button class="btn" id="storage-refresh" type="button">↻ Refresh storage</button></div>
+  <div class="view-head"><div><div class="eyebrow">Backblaze B2 · private bucket</div><h2>Backblaze Storage Management</h2><p>Inspect Viora-managed objects, their storage categories, version history, and usage. Account identity records and admin audit records are protected from bulk deletion.</p></div><button class="btn" id="storage-refresh" type="button">↻ Refresh storage</button></div>
   <div id="storage-error" class="error" role="alert"></div>
   <div id="storage-status" class="storage-status" role="status" aria-live="polite"></div>
   <div class="grid storage-summary-grid" id="storage-summary-grid"><article class="card storage-summary"><span class="subtle">Bucket</span><strong id="storage-bucket">Checking…</strong><small id="storage-endpoint">Connecting to Backblaze</small></article><article class="card storage-summary"><span class="subtle">Viora objects</span><strong id="storage-total-objects">—</strong><small>Across explicitly identified Viora namespaces</small></article><article class="card storage-summary"><span class="subtle">Versioned storage</span><strong id="storage-total-size">—</strong><small id="storage-version-note">Includes listed object versions</small></article><article class="card storage-summary"><span class="subtle">Storage connection</span><strong id="storage-connection">—</strong><small id="storage-measured">Not measured yet</small></article></div>
@@ -160,7 +160,7 @@
   </article>
   <article class="card storage-danger-card">
     <div class="card-head"><h3>High-risk storage operation</h3><span class="status suspended">Permanent deletion</span></div>
-    <div class="card-body"><p><strong>Delete All Info from Blackblaze</strong> permanently removes all versions and delete markers in the four explicitly deletable Viora application namespaces: Planner data, Planner attachments, Personal Intelligence, and Labs CMS content/media.</p><p class="storage-protected-note">Protected and preserved: user accounts and authentication records (<code>users/</code>), account-deletion tombstones (<code>deleted/</code>), administrator audit records (<code>admin/audit/</code>), and any unclassified or unrelated bucket objects. This action does not delete Render databases or external provider data.</p><p class="subtle">A live inventory preview is required first. You must type the exact confirmation phrase and check a separate second-confirmation box. No bulk deletion runs during development or deployment.</p><div class="storage-danger-actions"><button class="btn danger" id="storage-delete-categories" type="button" disabled>Delete selected categories</button><button class="btn danger" id="storage-delete-all" type="button">Delete All Info from Blackblaze</button></div></div>
+    <div class="card-body"><p><strong>Delete All Info from Backblaze</strong> permanently removes all versions and delete markers in the four explicitly deletable Viora application namespaces: Planner data, Planner attachments, Personal Intelligence, and Labs CMS content/media.</p><p class="storage-protected-note">Protected and preserved: user accounts and authentication records (<code>users/</code>), account-deletion tombstones (<code>deleted/</code>), administrator audit records (<code>admin/audit/</code>), and any unclassified or unrelated bucket objects. This action does not delete Render databases or external provider data.</p><p class="subtle">A live inventory preview is required first. You must type the exact confirmation phrase and check a separate second-confirmation box. No bulk deletion runs during development or deployment.</p><div class="storage-danger-actions"><button class="btn danger" id="storage-delete-categories" type="button" disabled>Delete selected categories</button><button class="btn danger" id="storage-delete-all" type="button">Delete All Info from Backblaze</button></div></div>
   </article>
   <div class="storage-modal" id="storage-modal" hidden role="dialog" aria-modal="true" aria-labelledby="storage-modal-title">
     <div class="storage-modal-backdrop" data-storage-close></div>
