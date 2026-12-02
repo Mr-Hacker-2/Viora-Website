@@ -40,6 +40,14 @@ test('admin navigation restores deep-linked views from the URL hash', () => {
   assert.match(script, /history\.replaceState\(null,'','#'\+name\)/);
 });
 
+test('admin theme includes an elevated control-center finish', () => {
+  const css = readFileSync(new URL('../admin/viora-theme.css', import.meta.url), 'utf8');
+  assert.match(css, /Elevated control-center finish/);
+  assert.match(css, /\.storage-modal-panel/);
+  assert.match(css, /\.gate-card/);
+  assert.match(css, /\.nav button\[aria-current=true\]/);
+});
+
 test('admin uses the home-page theme: shared accent tokens, theme sheet, logo and toggle', () => {
   assert.match(html, /href="\.\.\/assets\/x\/accent\.css"/);
   assert.match(html, /href="viora-theme\.css"/);
