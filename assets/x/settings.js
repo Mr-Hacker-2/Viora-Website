@@ -66,7 +66,6 @@ export function initSettings(host) {
       } catch (error) { status(error.message || 'Your profile could not be saved.', true); }
       finally { action.disabled = false; }
     }
-    if (name === 'export-data') host.exportData();
     if (name === 'clear-chats') host.clearChats();
     if (name === 'open-memory') host.openMemory();
     if (name === 'sign-out') host.signOut();

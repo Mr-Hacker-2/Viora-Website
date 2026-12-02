@@ -414,11 +414,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
 #to-bottom.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 #to-bottom svg{width:14px;height:14px;transform:rotate(-90deg)}
 
-/* Keyboard shortcuts panel */
-.keys{display:grid;gap:10px;margin:4px 0 16px}
-.keys div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
-kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;background:var(--raised);color:var(--paper);font:600 12px var(--sans);text-align:center}
-
 @media(prefers-reduced-motion:reduce){
   #sh-center::before,#sh-center::after,:root[data-model] #thread .welcome-v2 .welcome-line,:root[data-model] .welcome-live-dot,:root[data-model] .welcome-v2 .welcome-logo,.dots i,.msg.streaming .body>p:last-child::after{animation:none!important}
   #to-bottom{transition:none}
@@ -567,9 +562,6 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--l
     <button type="button" class="on" id="nav-chat" data-ic="chat"> AI Chat</button>
     <a href="planner.html" data-ic="planner"> Planner</a>
     <button type="button" id="mem" data-ic="user"> About you &amp; memory</button>
-    <button type="button" id="exp-chat" data-ic="note"> Export this chat</button>
-    <button type="button" id="exp" data-ic="download"> Export my data</button>
-    <button type="button" id="keys-btn" data-ic="keyboard"> Keyboard shortcuts</button>
   </nav>
   <h6>CHAT HISTORY</h6>
   <div id="sh-hist" class="sh-hist"></div>
@@ -743,8 +735,7 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--l
         <section data-settings-panel="privacy" hidden>
           <p class="vs-intro">You control the conversations and personal information stored in this browser and in Viora's account services.</p>
           <div class="vs-card">
-            <h5>Your data</h5><p>Export the Viora data available in this browser or clear your chat history.</p>
-            <div class="vs-row"><span>Export my data<small>Download chats, Memory, projects, and preferences stored on this device.</small></span><button class="vs-action" type="button" data-settings-action="export-data">Export</button></div>
+            <h5>Your data</h5><p>Manage the Viora data available in this browser or clear your chat history.</p>
             <div class="vs-row"><span>Clear chat history<small>Delete saved conversations from this browser. This does not delete your account.</small></span><button class="vs-action" type="button" data-settings-action="clear-chats">Clear chats</button></div>
             <div class="vs-row"><span>Manage Memory<small>Review or delete the personal context saved by Viora.</small></span><button class="vs-action" type="button" data-settings-action="open-memory">Open Memory</button></div>
           </div>
@@ -827,18 +818,6 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--l
   <p>This question depends on where you are. If you share your location, your browser will ask for permission first. For weather requests, Viora sends your coordinates to Open-Meteo to retrieve a local forecast. Shared coordinates may also be sent with relevant messages to Viora’s AI.</p>
   <p><b>Viora’s administrator can see your exact location and IP address, and may share them with law enforcement</b> as described in the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. You can clear it any time on your <a href="account.html" target="_blank" rel="noopener">account page</a>, or say no and just tell Viora your city or area.</p>
   <div class="dl"><button class="btn" id="loc-no" type="button">Not now</button><span style="flex:1"></span><button class="btn p" id="loc-yes" type="button">Share my location</button></div>
-</dialog>
-<dialog id="kdlg">
-  <h3>Keyboard shortcuts</h3><p>Move faster without leaving the keyboard.</p>
-  <div class="keys">
-    <div><span>Send message</span><span><kbd>Enter</kbd></span></div>
-    <div><span>New line</span><span><kbd>Shift</kbd> <kbd>Enter</kbd></span></div>
-    <div><span>Search chats</span><span><kbd>Ctrl</kbd> / <kbd>⌘</kbd> <kbd>K</kbd></span></div>
-    <div><span>New chat</span><span><kbd>Ctrl</kbd> / <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>O</kbd></span></div>
-    <div><span>Stop a reply, close menus</span><span><kbd>Esc</kbd></span></div>
-    <div><span>Show this panel</span><span><kbd>Ctrl</kbd> / <kbd>⌘</kbd> <kbd>/</kbd></span></div>
-  </div>
-  <div class="dl"><span style="flex:1"></span><button class="btn p" id="k-x" type="button">Done</button></div>
 </dialog>
 <button id="att" type="button" hidden></button>
 
@@ -2245,13 +2224,6 @@ const settings = initSettings({
   api: API, email: S.email, token: () => S.token, name: () => myName(), assistant: () => asst,
   setAssistant: value => setAsst(value),
   onNameSaved: value => { S.name = value; ls.set('viora_session', S); $('#nm').textContent = value; if (!S.picture) $('#av').textContent = value.slice(0, 1).toUpperCase(); D.profile.name = value; saveD(); },
-  exportData: () => {
-    const payload = { exportedAt: new Date().toISOString(), account: { email: S.email, name: S.name || '' }, chats, personalData: D,
-      settings: ls.get('viora_settings_' + S.email, {}), appearance: { theme: localStorage.getItem('viora_theme'), accent: localStorage.getItem('viora_accent') },
-      voice: ls.get('viora_voice', {}), performance: NP.get(), tone: ls.get('viora_tone', null), assistant: ls.get('viora_assistant', 'auto'), webSearch: ls.get('viora_web', true), researchDepth: ls.get('viora_research_depth', 'quick') };
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    a.download = 'viora-data-export.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  },
   clearChats: () => { if (!confirm('Delete all saved conversations from this browser? This cannot be undone.')) return; chats = []; cur = null; save(); render(); },
   openMemory: () => $('#mem').click(),
   signOut,
@@ -2293,22 +2265,6 @@ $('#mlist').onclick = e => { const d = e.target.closest('[data-md]'); if (d) { D
 $('#mlist').onchange = e => { const i = e.target.closest('[data-m]'); const m = i && D.memory.find(x => x.id === i.dataset.m); if (m) { m.t = i.value.trim().slice(0, 300) || m.t; saveD(); } };
 $('#thread').addEventListener('scroll', jump, { passive: true });
 $('#to-bottom').onclick = () => { const th = $('#thread'); th.scrollTo({ top: th.scrollHeight, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
-$('#exp-chat').onclick = () => {
-  hide(); closeSb(); const c = chat();
-  if (!c || !c.messages.length) { toast('Open a conversation first, then export it.'); return; }
-  const md = '# ' + (c.title || 'Viora chat') + '\n\n' + c.messages.filter(m => m.content).map(m => {
-    const src = m.role === 'assistant' ? Src.cleanSources(m.src || []) : [];
-    return (m.role === 'user' ? '## You\n\n' : '## Viora\n\n') + m.content + (src.length ? '\n\nSources:\n' + src.map((s, i) => `${i + 1}. [${s.title || s.url}](${s.url})`).join('\n') : '');
-  }).join('\n\n---\n\n') + '\n';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
-  a.download = 'viora-' + ((c.title || 'chat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chat') + '.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Chat exported as Markdown.');
-};
-const showKeys = () => { hide(); closeSb(); if (!$('#kdlg').open) $('#kdlg').showModal(); };
-$('#keys-btn').onclick = showKeys; $('#k-x').onclick = () => $('#kdlg').close();
-addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === '/') { e.preventDefault(); showKeys(); } });
-$('#exp').onclick = () => { hide(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ chats, data: D }, null, 2)], { type: 'application/json' })); a.download = 'viora-export.json'; a.click(); };
-
 /* artifact panel: editable code, live HTML preview, version history */
 const art = $('#art'), EXT = { html: 'html', css: 'css', javascript: 'js', js: 'js', python: 'py', py: 'py', json: 'json', typescript: 'ts', ts: 'ts', sql: 'sql', bash: 'sh', sh: 'sh', java: 'java', c: 'c', cpp: 'cpp', svg: 'svg', markdown: 'md', md: 'md' };
 let artL = 'text', vers = [];

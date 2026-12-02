@@ -53,7 +53,7 @@ test('Pro Search exposes real Quick and Deep modes and streams server activity i
   assert.match(html, /const verifyAnswer = useWeb \|\| eff === 'search'/);
 });
 
-test('research report copy and Markdown export include source status and evidence limits', async () => {
+test('research report copy includes source status and evidence limits', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /function researchReport\(c, index\)/);
   assert.match(html, /Page retrieved/);
@@ -61,8 +61,6 @@ test('research report copy and Markdown export include source status and evidenc
   assert.match(html, /Claim support was not independently verified/);
   assert.match(html, /Sources provided for analysis/);
   assert.match(html, /Search queries: '\s*\+\s*m\.research\.queries\.join/);
-  assert.match(html, /data-export/);
-  assert.match(html, /text\/markdown;charset=utf-8/);
 });
 
 test('conversation titles use the completed first exchange through a non-blocking fast AI path', async () => {
@@ -83,7 +81,6 @@ test('chat history supports manual names, persistence, switching, and title sear
   assert.match(html, /data-rename=/);
   assert.match(html, /renameConversation\(c, value\)/);
   assert.match(html, /\.sh-chat\[data-id\]/);
-  assert.match(html, /JSON\.stringify\(\{ chats, data: D \}/);
   assert.match(html, /const titleMatch = String\(x\.title \|\| ''\)\.toLowerCase\(\)\.includes\(filter\)/);
 });
 

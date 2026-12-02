@@ -179,5 +179,4 @@ test('chat rendering and Viora Flash use the persisted weather data and real for
   const branch = html.slice(html.indexOf("if (!selectedHumanizer && weatherRequest"), html.indexOf("if (!selectedHumanizer && isPlannerChatRequest"));
   assert.ok(branch.indexOf('await flashWeatherExplanation') < branch.indexOf('m.weather = liveWeather'), 'card data is attached only after Flash returns its answer');
   assert.match(branch, /m\.weather = null/);
-  assert.match(html, /JSON\.stringify\(\{ chats, data: D \}/);
 });
