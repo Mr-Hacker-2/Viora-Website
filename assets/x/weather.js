@@ -278,8 +278,7 @@ export function weatherCardHtml(weather, unit = 'C') {
   const days = allDays.map((item, index) => {
      const dayKind = Object.hasOwn(ICONS, item.kind) ? item.kind : 'cloud';
      const rain = item.precipitation == null ? '' : `<span class="weather-day-rain">${Math.round(Number(item.precipitation))}%</span>`;
-     return `<div class="weather-day${index === 0 ? ' is-today' : ''}${focused.includes(index) ? ' is-focus' : ''}"><span class="weather-day-name">${esc(item.day || '')}</span><span class="weather-day-icon" role="img" aria-label="${esc(i
-tem.description || 'Weather conditions')}">${svg(dayKind, false, 'wx-sm')}</span><span class="weather-day-temps"><b>${temperature(item.high, unit)}</b><span>${temperature(item.low, unit)}</span></span>${rain}</div>`;
+     return `<div class="weather-day${index === 0 ? ' is-today' : ''}${focused.includes(index) ? ' is-focus' : ''}"><span class="weather-day-name">${esc(item.day || '')}</span><span class="weather-day-icon" role="img" aria-label="${esc(item.description || 'Weather conditions')}">${svg(dayKind, false, 'wx-sm')}</span><span class="weather-day-temps"><b>${temperature(item.high, unit)}</b><span>${temperature(item.low, unit)}</span></span>${rain}</div>`;
   }).join('');
   const hours = (Array.isArray(weather?.hourly) ? weather.hourly : []).slice(0, 12).map((item, index) => {
      const hourKind = Object.hasOwn(ICONS, item?.kind) ? item.kind : 'cloud';
