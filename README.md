@@ -143,7 +143,7 @@ Same palette, type and shapes as the extension's side panel / tab:
 
 ## Writing documents
 
-Writing requests such as essays, reports, emails and stories render in a dedicated document card with copy, select, regenerate and edit actions, plus a word count. The card contains the actual assistant response; when the topic needs current information, the existing research workflow supplies real sources and citations.
+Writing requests such as essays, reports, emails and stories render in a dedicated document card with copy, select, regenerate and edit actions, plus a word count. The card contains the actual assistant response; when the topic needs current information, the existing research workflow supplies real sources and citations. After completed replies, Viora can generate up to four context-aware follow-up prompts through the authenticated chat API; selecting one sends it as the next message in that conversation.
 
 ---
 ## Accounts and sign-up questions (Backblaze B2)

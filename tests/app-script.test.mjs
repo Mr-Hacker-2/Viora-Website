@@ -68,14 +68,14 @@ test('research report copy and Markdown export include source status and evidenc
 test('conversation titles use the completed first exchange through a non-blocking fast AI path', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /fallbackTitle\(text/);
-  assert.match(html, /if \(shouldGenerateTitle\(c\)\) void generateConversationTitle\(c\);/);
-  assert.doesNotMatch(html, /await generateConversationTitle\(c\)/);
-  const send = html.slice(html.indexOf('async function send(text)'), html.indexOf('async function generateConversationTitle(c)'));
-  assert.ok(send.indexOf('T.finish(tr, outcome)') < send.indexOf('void generateConversationTitle(c)'));
-  assert.match(html, /max_tokens: 48, temperature: 0\.2/);
-  assert.match(html, /finishTitleGeneration\(c, raw, fallback\)/);
+  assert.match(html, /if \(shouldGenerateTitle\(c\)\) void generateConversationTitle\(c, outcome === 'done'/);
+  assert.doesNotMatch(html, /await generateConversationTitle\(c/);
+  const send = html.slice(html.indexOf('async function send(text)'), html.indexOf('async function generateConversationTitle(c, completed = null)'));
+  assert.ok(send.indexOf('T.finish(tr, outcome)') < send.indexOf('void generateConversationTitle(c, outcome'));
+  assert.match(html, /max_tokens: withFollowUps \? 300 : 48, temperature: 0\.2/);
+  assert.match(html, /finishTitleGeneration\(c, titleRaw, fallback\)/);
   assert.match(html, /titleGenerationStarted = true/);
-  assert.match(html, /const titleMessages = \[\{ role: 'user', content: starter \}, \...\(replyText \?/);
+  assert.match(html, /const titleMessages = withFollowUps\s+\? \[\{ role: 'user', content: JSON\.stringify\(followUpContext\.input\) \}\]/);
 });
 
 test('chat history supports manual names, persistence, switching, and title search', async () => {
@@ -135,4 +135,27 @@ test('web-search indicator follows server search progress and keeps real sources
   assert.match(html, /m\.searching \? '<div class="web-searching" role="status">Searching the web…<\/div>'/);
   assert.match(html, /Sources consulted/);
   assert.match(html, /Src\.sourcesBlock\(safeSrcs/);
+});
+
+test('completed replies request structured contextual suggestions and chips submit as conversation messages', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../assets/x/chat-surface.css', import.meta.url), 'utf8');
+  assert.match(html, /async function requestFollowUpSuggestions\(input, previous, fallback\)/);
+  assert.match(html, /completedResponse: message\.content/);
+  assert.match(html, /olderContext: NP\.summarizeHistory/);
+  assert.match(html, /previousSuggestions: priorSuggestions/);
+  assert.match(html, /web: false, webEnabled: false, max_tokens: 220/);
+  assert.match(html, /!message\.providerError/);
+  assert.match(html, /message\.research\?\.outcome !== 'failed'/);
+  assert.match(html, /parseFollowUpSuggestions\(raw, \{ previous \}\)/);
+  assert.match(html, /message\.followups = suggestions/);
+  assert.match(html, /Array\.isArray\(m\.followups\) \? m\.followups : \[\]/);
+  assert.match(html, /data-fu="\$\{esc\(t\)\}"/);
+  assert.match(html, /if \(fu\) \{ if \(!busy\) send\(fu\.dataset\.fu\); return; \}/);
+  assert.match(html, /if \(outcome === 'done' && !m\.err\) void generateFollowUpSuggestions/);
+  assert.match(html, /const fuList = atEnd && !m\.err && !cutOff && !m\.planner && Array\.isArray\(m\.followups\)/);
+  const send = html.slice(html.indexOf('async function send(text)'), html.indexOf('async function generateConversationTitle(c, completed = null)'));
+  assert.ok(send.indexOf('T.finish(tr, outcome)') < send.indexOf('void generateFollowUpSuggestions(c, idx, m)'));
+  assert.match(css, /\.fu-chip \.i/);
+  assert.match(css, /@media \(max-width: 600px\) \{ \.fu-row/);
 });
