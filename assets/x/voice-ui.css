@@ -231,3 +231,15 @@ body.vm-on { overflow: hidden; }
   .vi-bar[data-kind="rec"] .vi-text { flex-basis: auto; order: 0; }
   .vi-bar[data-kind="rec"] .vi-time { display: none; }
 }
+
+/* ---- Mic mute (Voice Mode) ---- */
+.vm-micbtn { order: -1; }
+.vm-micbtn svg { transition: transform .18s; }
+.vm-micbtn[aria-pressed="true"] { background: rgba(244, 63, 94, .28); border-color: rgba(253, 164, 175, .6); color: #fff; box-shadow: 0 0 22px rgba(244, 63, 94, .35); }
+.vm-micbtn[aria-pressed="true"] svg { transform: scale(1.08); }
+.vm-orb[data-state="muted"] .vm-core { background: radial-gradient(circle at 32% 24%, #e5e7eb, #94a3b8 34%, #475569 70%, #1e293b 100%); box-shadow: 0 0 40px 2px rgba(148, 163, 184, .28), 0 26px 80px rgba(2, 6, 23, .55); }
+.vm-orb[data-state="muted"] .vm-glow { background: radial-gradient(circle, rgba(148, 163, 184, .35), transparent 66%); }
+.vm-orb[data-state="muted"] .vm-ring, .vm-orb[data-state="muted"] .vm-spin { opacity: .25; animation-play-state: paused; }
+.vm[data-state="muted"] .vm-bg .a { background: radial-gradient(circle, #64748b, transparent 66%); opacity: .4; }
+.vm[data-state="muted"] .vm-status { color: #cbd5e1; }
+@media (prefers-reduced-motion: reduce) { .vm-micbtn svg { transition: none; } }

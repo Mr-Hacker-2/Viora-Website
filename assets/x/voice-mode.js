@@ -11,6 +11,7 @@
 import { Recorder, transcribeAudio, mergeTranscript, micSupport, VoiceInputError } from './voice-input.js';
 import { TTSManager, BrowserSpeechProvider, speechText } from './voice-tts.js';
 import { SentenceStreamer, deliveryFor } from './voice-stream.js';
+import { thinkingPlan, stillWorking, foundIt } from './voice-human.js';
 import { NeuralSpeechProvider, NEURAL_VOICES, DEFAULT_NEURAL_VOICE } from './voice-neural.js';
 
 const SETTINGS_KEY = 'viora_voice';
@@ -37,11 +38,13 @@ export const VM_TEXT = {
   transcribing: ['Processing your speech…', 'Tap to cancel'],
   thinking: ['Thinking…', 'Tap to stop'],
   speaking: ['Speaking…', 'Tap to interrupt'],
+  muted: ['Mic is muted', 'Tap the mic button to unmute and talk'],
   error: ['Something went wrong', 'Tap to try again']
 };
 
 const I = {
   mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>',
+  micOff: '<path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10.5V5.5a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3.5M8.5 21.5h7M3 3l18 18"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   pause: '<path d="M8 5.5v13M16 5.5v13"/>',
   play: '<path d="M8 5.5v13l11-6.5z"/>',
@@ -166,7 +169,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   }
 
   /* ================= 2. Voice Mode ================= */
-  const vm = { open: false, state: 'ready', rec: null, ctl: null, empties: 0, turn: 0, restore: null, done: null, busyStart: false, last: null };
+  const vm = { open: false, state: 'ready', rec: null, ctl: null, empties: 0, turn: 0, restore: null, done: null, busyStart: false, last: null, micMuted: false, fillerLast: '' };
   let overlay = null;
   const speakEnabled = () => settings.speak && tts.supported;
 
@@ -187,6 +190,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
       '</div>' +
       '<div class="vm-tray" id="vm-tray" hidden role="group" aria-label="Choose Viora’s voice">' + chips + '</div>' +
       '<div class="vm-bottom">' +
+        '<button type="button" class="vm-ctl vm-micbtn" id="vm-micmute" aria-pressed="false" aria-label="Microphone on. Tap to mute">' + svg('mic') + '<span>Mic on</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-pause" hidden aria-label="Pause speech">' + svg('pause') + '<span>Pause</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-stop" hidden aria-label="Stop speaking">' + svg('stop') + '<span>Stop</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-replay" hidden aria-label="Replay the last answer">' + svg('replay') + '<span>Replay</span></button>' +
@@ -201,6 +205,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     $('#vm-pause', overlay).addEventListener('click', () => { tts.toggle(); });
     $('#vm-stop', overlay).addEventListener('click', () => { if (vm.state !== 'speaking') return; vm.turn++; tts.stop(); tts.cancelPrefetch(); setVm('ready', 'Stopped. Tap to talk.', ''); });
     $('#vm-replay', overlay).addEventListener('click', replayLast);
+    $('#vm-micmute', overlay).addEventListener('click', () => setMicMuted(!vm.micMuted));
     $('#vm-voice', overlay).addEventListener('click', () => { const t = $('#vm-tray', overlay); t.hidden = !t.hidden; $('#vm-voice', overlay).setAttribute('aria-expanded', String(!t.hidden)); syncVoiceChips(); });
     $('#vm-tray', overlay).addEventListener('click', e => {
       const c = e.target.closest('.vm-chip'); if (!c) return;
@@ -213,6 +218,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     $('#vm-mute', overlay).addEventListener('click', () => { settings.speak = !settings.speak; save(); if (!settings.speak) tts.stop(); syncSettingsUi(); syncOverlayControls(); });
     overlay.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); closeVoiceMode(); return; }
+      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setMicMuted(!vm.micMuted); return; }
       if (e.key === 'Tab') { const f = [...overlay.querySelectorAll('button:not([hidden])')].filter(b => b.offsetParent !== null || b === doc.activeElement); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); } }
     });
   }
@@ -227,8 +233,8 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     orb.dataset.state = state; overlay.dataset.state = state;
     $('#vm-status', overlay).textContent = state === 'error' ? (msg || label) : label;
     $('#vm-hint', overlay).textContent = state === 'ready' && msg ? msg : hint;
-    $('#vm-ico', overlay).innerHTML = state === 'listening' ? svg('stop', 40) : state === 'speaking' ? svg('wave', 44) : svg('mic', 44);
-    orb.setAttribute('aria-label', { ready: 'Start talking', listening: 'Finish speaking', transcribing: 'Cancel', thinking: 'Stop Viora', speaking: 'Interrupt Viora and talk', error: 'Try again' }[state] || 'Voice');
+    $('#vm-ico', overlay).innerHTML = state === 'listening' ? svg('stop', 40) : state === 'speaking' ? svg('wave', 44) : state === 'muted' ? svg('micOff', 44) : svg('mic', 44);
+    orb.setAttribute('aria-label', { ready: 'Start talking', listening: 'Finish speaking', transcribing: 'Cancel', thinking: 'Stop Viora', speaking: 'Interrupt Viora and talk', muted: 'Unmute microphone', error: 'Try again' }[state] || 'Voice');
     if (state !== 'listening') orb.style.removeProperty('--lvl');
     if (caption !== undefined) { const c = $('#vm-caption', overlay); c.textContent = caption || ''; c.hidden = !caption; c.scrollTop = 0; }
     syncOverlayControls();
@@ -239,6 +245,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     p.hidden = !(speaking && st.status !== 'idle');
     $('#vm-stop', overlay).hidden = !speaking;
     $('#vm-replay', overlay).hidden = !(vm.last && settings.speak && tts.supported && (vm.state === 'ready' || vm.state === 'error' || vm.state === 'listening')); // also while listening: Viora starts listening as soon as it stops talking
+    const mm = $('#vm-micmute', overlay); overlay.dataset.mic = vm.micMuted ? 'muted' : 'on'; mm.setAttribute('aria-pressed', String(vm.micMuted)); mm.innerHTML = svg(vm.micMuted ? 'micOff' : 'mic') + '<span>' + (vm.micMuted ? 'Mic muted' : 'Mic on') + '</span>'; mm.setAttribute('aria-label', vm.micMuted ? 'Microphone muted. Tap to unmute' : 'Microphone on. Tap to mute');
     $('#vm-voice', overlay).hidden = !neural;
     if (!neural) $('#vm-tray', overlay).hidden = true;
     const paused = st.status === 'paused'; $('#vm-orb', overlay).dataset.paused = String(paused && speaking);
@@ -254,7 +261,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     if (!mic.ok) { host.toast(mic.message); return; }
     if (dict.state !== 'idle') cancelDictation();
     if (!overlay) buildOverlay();
-    vm.open = true; vm.empties = 0; vm.restore = doc.activeElement;
+    vm.open = true; vm.empties = 0; vm.micMuted = false; vm.restore = doc.activeElement;
     tts.prime(); // inside the tap, so the browser lets Viora speak automatically later
     $('#vm-asst', overlay).textContent = host.assistantName();
     overlay.hidden = false; doc.body.classList.add('vm-on'); setVm('ready', '', '');
@@ -271,8 +278,22 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     try { (vm.restore && vm.restore.isConnected ? vm.restore : $('#vm-open'))?.focus(); } catch {}
   }
 
+  /* Mic mute: while muted Viora never records. Muting while it is listening drops that recording; muting while it talks or thinks lets
+     the answer finish, then it waits (instead of listening). Unmuting from the muted state starts listening at once. */
+  function setMicMuted(on) {
+    if (!vm.open || vm.micMuted === !!on) return;
+    vm.micMuted = !!on;
+    if (vm.micMuted) {
+      if (vm.state === 'listening') { if (vm.rec) { vm.rec.cancel(); vm.rec = null; } vm.turn++; setVm('muted', '', ''); }
+      else syncOverlayControls();
+    } else if (vm.state === 'muted') { vm.empties = 0; listen(); }
+    else syncOverlayControls();
+    try { $('#vm-status', overlay).setAttribute('aria-live', 'polite'); } catch {}
+  }
+
   async function listen(note = '') {
     if (!vm.open) return;
+    if (vm.micMuted) { if (vm.rec) { vm.rec.cancel(); vm.rec = null; } tts.stop(); vm.turn++; setVm('muted', '', note || ''); return; }
     tts.stop(); if (vm.ctl) { vm.ctl.abort(); vm.ctl = null; }
     const turn = ++vm.turn;
     setVm('listening', '', note);
@@ -314,10 +335,22 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   }
   /* Speaks the answer while it is still being written: each finished sentence is queued (and fetched ahead) at once, so Viora starts
      talking after the first sentence instead of after the whole reply. Interrupt, Stop and closing all bump vm.turn, which ends this. */
-  function streamSpeaker(turn) {
-    const streamer = new SentenceStreamer(), queue = []; let lock = null, ended = false, started = false, wake = null, spokeAny = false, failed = '';
+  function streamSpeaker(turn, plan = null) {
+    const streamer = new SentenceStreamer(), queue = []; let lock = null, ended = false, started = false, wake = null, spokeAny = false, failed = '', realQueued = false, fillerSaid = false, ackDone = false;
     const poke = () => { if (wake) { const w = wake; wake = null; w(); } };
-    const enqueue = pieces => { for (const p of pieces) { queue.push(p); tts.prefetch(p, { voiceURI: settings.voiceURI }); } if (pieces.length) poke(); };
+    /* Real answer pieces. If a "just a sec" line was spoken first, the first piece opens with "Okay, found it." in the same breath. */
+    const enqueue = pieces => {
+      if (pieces.length && fillerSaid && !ackDone) { ackDone = true; const ack = foundIt(plan && plan.kind, pieces[0]); if (ack) pieces = [ack + ' ' + pieces[0], ...pieces.slice(1)]; }
+      if (pieces.length) realQueued = true;
+      const idle = !!wake;   // the player is waiting: the first piece starts right now, so fetching it twice (ahead and again to play) only slows it down
+      pieces.forEach((p, i) => { queue.push({ t: p, real: true }); if (!(idle && i === 0)) tts.prefetch(p, { voiceURI: settings.voiceURI }); });
+      if (pieces.length) poke();
+    };
+    /* A short human line while the answer is still being worked out. Only if nothing real is waiting, and never after the end. */
+    const say = text => {
+      if (!text || realQueued || ended || !vm.open || vm.turn !== turn || !speakEnabled()) return false;
+      fillerSaid = true; const idle = !!wake; queue.push({ t: text, real: false }); if (!idle) tts.prefetch(text, { voiceURI: settings.voiceURI }); poke(); return true;
+    };
     const onDelta = e => {
       const d = e.detail || {}; if (!vm.open || vm.turn !== turn || !speakEnabled()) return;
       if (!lock) lock = { chatId: d.chatId, index: d.index }; else if (lock.chatId !== d.chatId || lock.index !== d.index) return;
@@ -328,18 +361,18 @@ export function initVoice(host, { win = window, doc = document } = {}) {
       for (;;) {
         if (!vm.open || vm.turn !== turn) return 'cancel';
         if (!queue.length) { if (ended) return spokeAny ? 'end' : 'none'; await new Promise(r => { wake = r; }); continue; }
-        const piece = queue.shift();
+        const item = queue.shift(), piece = item.t;
         if (!started) { started = true; setVm('speaking', '', ''); }
         const { rate } = deliveryFor(piece, { expressiveness: settings.expressive });
         const how = await tts.speak(piece, { id: lock ? key(lock.chatId, lock.index) : null, voiceURI: settings.voiceURI, rate: settings.rate * rate });
         if (!vm.open || vm.turn !== turn) return 'cancel';
         if (how === 'error') { failed = tts.lastError || 'I could not speak that.'; return 'error'; }
         if (how === 'cancel') return 'cancel';
-        spokeAny = true;
+        if (item.real) spokeAny = true;
       }
     };
     return {
-      run, error: () => failed,
+      run, say, error: () => failed, heardReal: () => realQueued,
       finish(finalText) { enqueue(streamer.finish(finalText)); ended = true; poke(); },
       abort() { ended = true; queue.length = 0; poke(); },
       dispose() { win.removeEventListener('viora:reply-delta', onDelta); tts.cancelPrefetch(); }
@@ -350,8 +383,18 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     let finished = null;
     const onDone = e => { finished = e.detail; };
     win.addEventListener('viora:reply-done', onDone);
-    const sp = speakEnabled() ? streamSpeaker(turn) : null, playing = sp ? sp.run() : null;
-    try { await host.send(text); } catch { finished = null; } finally { win.removeEventListener('viora:reply-done', onDone); }
+    /* Thinking out loud: if the answer is slow, say a short human line ("Ummm... just a sec") instead of sitting in silence. The line
+       is fetched ahead so it plays the instant the wait is long enough, and it is never spoken if the answer arrives first. */
+    const plan = speakEnabled() ? thinkingPlan(text, { last: vm.fillerLast }) : null;
+    const sp = speakEnabled() ? streamSpeaker(turn, plan) : null, playing = sp ? sp.run() : null;
+    const timers = [];
+    if (sp && plan && plan.filler) {
+      if (plan.kind !== 'quick') tts.prefetch(plan.filler, { voiceURI: settings.voiceURI });
+      timers.push(setTimeout(() => { if (sp.say(plan.filler)) vm.fillerLast = plan.filler; }, plan.delayMs));
+      timers.push(setTimeout(() => { sp.say(stillWorking(0)); }, plan.delayMs + 7000));
+      timers.push(setTimeout(() => { sp.say(stillWorking(1)); }, plan.delayMs + 16000));
+    }
+    try { await host.send(text); } catch { finished = null; } finally { win.removeEventListener('viora:reply-done', onDone); timers.forEach(clearTimeout); }
     if (!vm.open || vm.turn !== turn) { if (sp) { sp.abort(); sp.dispose(); } return; }
     if (!finished) { if (sp) { sp.abort(); sp.dispose(); } setVm('error', 'Viora could not send that. Try again.', ''); return; }
     if (!finished.ok) { if (sp) { sp.abort(); sp.dispose(); } setVm('error', 'Viora could not finish that answer. Tap to try again.', ''); return; }
@@ -383,6 +426,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   function orbTap() {
     tts.prime();
     switch (vm.state) {
+      case 'muted': setMicMuted(false); break;
       case 'listening': if (vm.rec) finishListening(vm.turn, 'manual'); break;
       case 'transcribing': vm.turn++; if (vm.ctl) { vm.ctl.abort(); vm.ctl = null; } setVm('ready', '', ''); break;
       case 'thinking': vm.turn++; host.stop(); setVm('ready', 'Stopped. Tap to talk.', ''); break;
@@ -476,6 +520,6 @@ export function initVoice(host, { win = window, doc = document } = {}) {
 
   return {
     tts, get settings() { return { ...settings }; }, openVoiceMode, closeVoiceMode, startDictation, finishDictation, cancelDictation,
-    get state() { return { dictation: dict.state, voiceMode: vm.open ? vm.state : 'off' }; }, ttsSupported: tts.supported
+    get state() { return { dictation: dict.state, voiceMode: vm.open ? vm.state : 'off' }; }, get voiceModeOpen() { return vm.open; }, ttsSupported: tts.supported
   };
 }

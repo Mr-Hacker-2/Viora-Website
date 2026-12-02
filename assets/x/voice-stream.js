@@ -22,7 +22,7 @@ export function stablePrefix(text) {
 
 export class SentenceStreamer {
   /* firstMin: shortest first piece worth a request. restMin: later pieces are gathered up to this size so requests are not tiny. */
-  constructor({ maxPiece = 180, firstMin = 14, restMin = 70 } = {}) {
+  constructor({ maxPiece = 180, firstMin = 8, restMin = 60 } = {}) {
     Object.assign(this, { maxPiece, firstMin, restMin });
     this.cleaned = ''; this.spoken = 0; this.emittedAny = false; this.broken = false;
   }
@@ -52,7 +52,8 @@ const has = (t, re) => re.test(t);
 export function deliveryFor(text, { expressiveness = 1 } = {}) {
   const t = String(text || '');
   let mood = 'neutral', rate = 1;
-  if (has(t, /\b(sorry|unfortunately|difficult|hard time|stress(?:ed|ful)?|worried|anxious|overwhelm\w*|sad|lonely|grief|loss|that sounds (?:tough|rough|hard))\b/i)) { mood = 'empathetic'; rate = 0.93; }
+  if (/^\s*(?:u+m+|u+h+|h+m+|m+m+)\b/i.test(t) || /\.{3}|…/.test(t) && t.length < 70) { mood = 'thinking'; rate = 0.94; }
+  else if (has(t, /\b(sorry|unfortunately|difficult|hard time|stress(?:ed|ful)?|worried|anxious|overwhelm\w*|sad|lonely|grief|loss|that sounds (?:tough|rough|hard))\b/i)) { mood = 'empathetic'; rate = 0.93; }
   else if (has(t, /\b(warning|important|careful|critical|security|risk|must|legal|deadline)\b/i)) { mood = 'serious'; rate = 0.96; }
   else if (/!/.test(t) || has(t, /\b(amazing|awesome|great news|congrat\w*|fantastic|exciting|love (?:it|that)|wow)\b/i)) { mood = 'excited'; rate = 1.06; }
   else if (/\?\s*$/.test(t)) { mood = 'curious'; rate = 1.02; }

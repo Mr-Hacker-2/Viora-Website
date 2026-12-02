@@ -4,7 +4,7 @@
    signed-in session token), which holds the keys, validates the file and calls the speech provider. Nothing is
    saved: the recording lives in memory until it has been uploaded, then it is dropped. */
 
-export const DEFAULTS = { maxSeconds: 300, silenceMs: 1400, noSpeechMs: 8000, minSpeechMs: 160, minBytes: 800, uploadTimeoutMs: 60000 };
+export const DEFAULTS = { maxSeconds: 300, silenceMs: 950, noSpeechMs: 8000, minSpeechMs: 160, minBytes: 800, uploadTimeoutMs: 60000 };
 
 export class VoiceInputError extends Error {
   constructor(code, message, status = 0) { super(message); this.name = 'VoiceInputError'; this.code = code; this.status = status; }

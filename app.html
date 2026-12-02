@@ -509,7 +509,7 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border:1px solid var(--l
 <link rel="stylesheet" href="assets/x/viora-think.css?v=20261102-1">
 <link rel="stylesheet" href="assets/x/think-mode.css?v=20261112-1">
 <link rel="stylesheet" href="assets/x/mobile-first.css?v=20261103-1">
-<link rel="stylesheet" href="assets/x/voice-ui.css?v=20261123-1">
+<link rel="stylesheet" href="assets/x/voice-ui.css?v=20261202-1">
 <link rel="stylesheet" href="assets/x/sidebar.css?v=20261124-1">
 <script src="assets/x/mobile-viewport.js?v=20261103-1" defer></script>
 <style id="app-compact">
@@ -866,6 +866,7 @@ import { readThink, writeThink, thinkApplies, thinkRequestFlag, thinkButtonState
 import { fallbackTitle, shouldGenerateTitle, renameConversation, finishTitleGeneration } from './assets/x/chat-title.js';
 import { editableUserIndex, historyBeforeEditedTurn } from './assets/x/chat-edit.js';
 import { initVoice } from './assets/x/voice-mode.js';
+import { VOICE_STYLE } from './assets/x/voice-human.js';
 import { suggestFollowUps, looksCutOff, CONTINUE_PROMPT } from './assets/x/suggest.js';
 import { initSettings } from './assets/x/settings.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
@@ -1425,7 +1426,7 @@ async function send(text) {
   const researchRequestId = canResearch ? 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) : '';
   const remembered = D.autoMem && eff !== 'human' ? rememberPersonalDetails(text) : 0;
   if (remembered) toast('Saved ' + remembered + (remembered === 1 ? ' detail to Memory.' : ' details to Memory.') + ' You can review or remove them in Memory.');
-  const context = humanizerOnly ? { instructions: withPersona(eff, 'off', ''), notes: '', memory: [], summary: '' } : { instructions: withPersona(eff, tone, pj ? pj.instr : '', who(), c.messages.slice(-5, -1).map(x => x.content || '').join('\n').slice(-3000) + ' ' + (c.page ? c.page.files.map(f => f.name).join(' ') : '')), notes: pj ? retrieveNotes(pj.notes, text) : '', memory: D.memOn ? retrieveMemory(D.memory, text, { pid: c.pid }) : [], summary: NP.summarizeHistory(c.messages.slice(0, -1)), location: LOC.contextFor() };
+  const context = humanizerOnly ? { instructions: withPersona(eff, 'off', ''), notes: '', memory: [], summary: '' } : { instructions: (window.VioraVoice && window.VioraVoice.voiceModeOpen ? VOICE_STYLE + '\n\n' : '') + withPersona(eff, tone, pj ? pj.instr : '', who(), c.messages.slice(-5, -1).map(x => x.content || '').join('\n').slice(-3000) + ' ' + (c.page ? c.page.files.map(f => f.name).join(' ') : '')), notes: pj ? retrieveNotes(pj.notes, text) : '', memory: D.memOn ? retrieveMemory(D.memory, text, { pid: c.pid }) : [], summary: NP.summarizeHistory(c.messages.slice(0, -1)), location: LOC.contextFor() };
   if (writingIntent) context.instructions = [context.instructions, WRITING_GUIDANCE].filter(Boolean).join('\n\n');
   else if (!humanizerOnly) context.instructions = [context.instructions, COPY_GUIDANCE].filter(Boolean).join('\n\n');
   m.searching = false; m.stage = canResearch ? 'Understanding whether web research is needed…' : 'Preparing your files and context…';
