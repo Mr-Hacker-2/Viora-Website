@@ -16,7 +16,7 @@ const forecast = {
   timezone: 'America/Detroit', utc_offset_seconds: -18000,
   current: {
     time: '2026-12-01T14:00', temperature_2m: 4, relative_humidity_2m: 67,
-    apparent_temperature: 1, wind_speed_10m: 13, weather_code: 3
+    apparent_temperature: 1, wind_speed_10m: 13, precipitation: 0.1, weather_code: 3
   },
   daily: {
     time: Array.from({ length: 7 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`),
@@ -75,6 +75,7 @@ test('retrieves and caches real-provider-shaped current conditions and a timezon
   assert.equal(weather.low, -1);
   assert.equal(weather.humidity, 67);
   assert.equal(weather.wind, 13);
+  assert.equal(weather.precipitation, 0.1);
   assert.equal(weather.days.length, 7);
   assert.equal(weather.days[0].day, 'Today');
   assert.equal(weather.days[1].day, 'Tomorrow');
@@ -92,10 +93,60 @@ test('uses consented device coordinates for local weather without saving exact c
   const weather = await Weather.getWeather('What is the weather?', {
     location: { lat: 42.34, lon: -83.29 }, fetchFn: fetchFixture, now: NOW
   });
-  assert.equal(weather.location.name, 'Your location');
+  assert.equal(weather.location.name, 'Your precise device location');
   assert.equal(Object.hasOwn(weather.location, 'latitude'), false);
   assert.equal(Object.hasOwn(weather.location, 'longitude'), false);
   assert.equal(weather.days.length, 7);
+});
+
+test('sends exact device coordinates only to Open-Meteo and bypasses cache when explicitly refreshed', async () => {
+  storage.clear();
+  const browserCoordinates = { latitude: 42.240917, longitude: -83.269734, accuracy: 7 };
+  let geoOptions;
+  const coordinates = await Location.getPosition({
+    getCurrentPosition(success, _failure, options) {
+      geoOptions = options;
+      success({ coords: browserCoordinates });
+    }
+  });
+  assert.deepEqual(geoOptions, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  const calls = [];
+  const weather = await Weather.getWeather('What is the weather?', {
+    location: coordinates,
+    fetchFn: async (url, init) => { calls.push({ url, init }); return fetchFixture(url); },
+    forceRefresh: true,
+    now: NOW
+  });
+  const request = new URL(calls[0].url);
+  assert.equal(calls.length, 1, 'device weather does not call a reverse geocoder');
+  assert.equal(request.hostname, 'api.open-meteo.com');
+  assert.equal(request.searchParams.get('latitude'), String(browserCoordinates.latitude));
+  assert.equal(request.searchParams.get('longitude'), String(browserCoordinates.longitude));
+  assert.equal(weather.location.name, 'Your precise device location');
+  assert.equal(weather.location.accuracy, coordinates.accuracy);
+  assert.equal(weather.location.source, 'device');
+  assert.equal(Object.hasOwn(weather.location, 'latitude'), false);
+  const card = Weather.weatherCardHtml(weather, 'C', 0);
+  assert.match(card, /Your precise device location/);
+  assert.match(card, /GPS accuracy<\/span><b>±7 m/);
+  assert.match(card, /Refresh location &amp; weather/);
+  assert.match(card, /Updated [A-Za-z]{3} \d{1,2}, 2026/);
+
+  await Weather.getWeather('What is the weather?', {
+    location: coordinates, fetchFn: async url => { calls.push({ url }); return fetchFixture(url); },
+    forceRefresh: true, now: NOW + 1000
+  });
+  assert.equal(calls.length, 2, 'explicit refresh always retrieves live weather data');
+});
+
+test('distinct precise coordinates never collide in the weather cache', async () => {
+  storage.clear();
+  const calls = [];
+  const fetchFn = async url => { calls.push(url); return fetchFixture(url); };
+  await Weather.getWeather('weather', { location: { lat: 42.24091, lon: -83.26971 }, fetchFn, now: NOW });
+  await Weather.getWeather('weather', { location: { lat: 42.24099, lon: -83.26979 }, fetchFn, now: NOW + 1000 });
+  assert.equal(calls.length, 2);
+  assert.notEqual(new URL(calls[0]).searchParams.get('latitude'), new URL(calls[1]).searchParams.get('latitude'));
 });
 
 test('renders a safe interactive card and converts displayed temperatures without changing source data', async () => {
@@ -107,6 +158,7 @@ test('renders a safe interactive card and converts displayed temperatures withou
   assert.match(celsius, /Seven-day forecast/);
   assert.match(celsius, /Feels like/);
   assert.match(celsius, /Humidity/);
+  assert.match(celsius, /Current precipitation/);
   assert.match(celsius, /data-weather-unit="F"/);
   assert.match(fahrenheit, /data-weather-unit="C"/);
   assert.match(fahrenheit, />39°</, '4°C converts to 39°F');
@@ -140,6 +192,13 @@ test('missing local location and failed city lookup produce clear errors instead
 
 test('missing provider numbers are errors, while a null rain probability stays unavailable', async () => {
   storage.clear();
+  const missingCurrentPrecipitation = async url => {
+    if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url);
+    const data = { ...forecast, current: { ...forecast.current } }; delete data.current.precipitation;
+    return { ok: true, json: async () => data };
+  };
+  await assert.rejects(Weather.getWeather("What's the weather in London?", { fetchFn: missingCurrentPrecipitation, now: NOW }), /did not return current precipitation/);
+
   const missingOffset = async url => {
     if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url);
     const data = { ...forecast }; delete data.utc_offset_seconds;
@@ -166,10 +225,10 @@ test('missing provider numbers are errors, while a null rain probability stays u
 test('chat rendering and Viora Flash use the persisted weather data and real forecast facts', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /import \* as Weather from '\.\/assets\/x\/weather\.js'/);
-  assert.match(html, /Weather\.weatherCardHtml\(m\.weather, weatherUnit\)/);
+  assert.match(html, /Weather\.weatherCardHtml\(m\.weather, weatherUnit, i\)/);
   assert.match(html, /data-weather-unit/);
   assert.match(html, /unitToggle\.dataset\.weatherUnit/);
-  const cardAt = html.indexOf("${m.weather ? Weather.weatherCardHtml(m.weather, weatherUnit) : ''}");
+  const cardAt = html.indexOf("${m.weather ? Weather.weatherCardHtml(m.weather, weatherUnit, i) : ''}");
   const bodyAt = html.indexOf('<div class="body" id="b${i}">', cardAt);
   assert.ok(cardAt >= 0 && bodyAt > cardAt, 'the natural-language answer follows the weather card');
   assert.match(html, /weatherRequest && \['auto', 'flash'\]\.includes\(asst\)/);

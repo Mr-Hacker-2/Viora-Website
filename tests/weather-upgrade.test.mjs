@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-12-01T19:00:00Z');
 const hours = Array.from({ length: 48 }, (_, i) => `2026-12-0${1 + Math.floor(i / 24)}T${String(i % 24).padStart(2, '0')}:00`);
 const forecast = {
    timezone: 'America/Detroit', utc_offset_seconds: -18000,
-   current: { time: '2026-12-01T14:00', temperature_2m: 4, relative_humidity_2m: 67, apparent_temperature: 1, wind_speed_10m: 13, weather_code: 3 },
+   current: { time: '2026-12-01T14:00', temperature_2m: 4, relative_humidity_2m: 67, apparent_temperature: 1, wind_speed_10m: 13, precipitation: 0.1, weather_code: 3 },
    daily: {
      time: Array.from({ length: 7 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`),
      weather_code: [3, 61, 0, 2, 71, 3, 1],
@@ -68,27 +68,20 @@ test('city path, cache and call count (original contract)', async () => {
    assert.equal(Object.hasOwn(w, 'hourly'), false, 'no hourly data from provider -> none invented');
 });
 
-test('device coordinates: reverse-geocoded city, falls back to Your location, no coordinates in card data', async () => {
+test('device weather uses exact GPS coordinates without a reverse-geocoding request', async () => {
   storage.clear();
-  const w = await Weather.getWeather('What is the weather?', { location: { lat: 42.34, lon: -83.29 }, fetchFn: fetchFixture, now: NOW });
-  assert.equal(w.location.name, 'Your location');
-  assert.equal(Object.hasOwn(w.location, 'latitude'), false);
-  storage.clear();
+  const coordinates = { lat: 42.240917, lon: -83.269734, accuracy: 7 };
   const urls = [];
-  const fetchFn = async url => {
-     urls.push(url);
-     if (new URL(url).hostname === 'api.bigdatacloud.net') return { ok: true, json: async () => ({ city: 'Taylor', principalSubdivision: 'Michigan', countryName: 'United States of America (the)' }) };
-     return fetchFixture(url);
-  };
-  const named = await Weather.getWeather('What is the weather?', { location: { lat: 42.2409, lon: -83.2697 }, fetchFn, now: NOW });
-  assert.equal(named.location.name, 'Taylor, Michigan, United States of America (the)');
-  assert.match(urls.find(u => u.includes('bigdatacloud')), /latitude=42\.24&longitude=-83\.27/, 'coordinates rounded before leaving the device');
-  const again = await Weather.getWeather('What is the weather?', { location: { lat: 42.2409, lon: -83.2697 }, fetchFn, now: NOW + 1000 });
-  assert.equal(again.location.name, named.location.name);
-  assert.equal(urls.filter(u => u.includes('bigdatacloud')).length, 1, 'cached forecast does not repeat the reverse lookup');
-  const failing = async url => { if (new URL(url).hostname === 'api.bigdatacloud.net') throw new Error('offline'); return fetchFixture(url); };
-  storage.clear();
-  assert.equal((await Weather.getWeather('weather', { location: { lat: 42.2, lon: -83.2 }, fetchFn: failing, now: NOW })).location.name, 'Your location');
+  const w = await Weather.getWeather('What is the weather?', { location: coordinates, fetchFn: async url => { urls.push(url); return fetchFixture(url); }, now: NOW, forceRefresh: true });
+  assert.equal(w.location.name, 'Your precise device location');
+  assert.equal(w.location.accuracy, 7);
+  assert.equal(w.location.source, 'device');
+  assert.equal(Object.hasOwn(w.location, 'latitude'), false);
+  assert.equal(urls.length, 1, 'the weather API is the only service that receives device coordinates');
+  const request = new URL(urls[0]);
+  assert.equal(request.hostname, 'api.open-meteo.com');
+  assert.equal(request.searchParams.get('latitude'), String(coordinates.lat));
+  assert.equal(request.searchParams.get('longitude'), String(coordinates.lon));
 });
 test('hourly, sunrise/sunset, UV and focus render from real provider data only', async () => {
   storage.clear();
@@ -98,9 +91,11 @@ test('hourly, sunrise/sunset, UV and focus render from real provider data only',
   assert.equal(w.hourly.length, 12);
   assert.equal(w.hourly[0].time, '2026-12-01T14:00');
   assert.equal(w.hourly[0].night, false); assert.equal(w.hourly[11].night, true);
+  assert.equal(w.precipitation, 0.1);
   assert.equal(w.sunrise, '2026-12-01T07:34'); assert.equal(w.uvMax, 1.4); assert.equal(w.isDay, true);
-  const html = Weather.weatherCardHtml(w, 'C');
-  for (const re of [/Sunrise/, /7:34 AM/, /4:57 PM/, /UV index/, /1 · Low/, /Precipitation/, /HOURLY/, /weather-hour/, /is-focus/, /<svg class="wx-art wx-lg"/, /Seven-day forecast/, /Feels like/, /Humidity/, /data-weather-unit="F"/])
+  const html = Weather.weatherCardHtml(w, 'C', 4);
+  assert.match(html, /data-weather-refresh="4"/);
+  for (const re of [/Sunrise/, /7:34 AM/, /4:57 PM/, /UV index/, /1 · Low/, /Current precipitation/, /Rain probability/, /HOURLY/, /weather-hour/, /is-focus/, /<svg class="wx-art wx-lg"/, /Seven-day forecast/, /Feels like/, /Humidity/, /data-weather-unit="F"/])
      assert.match(html, re);
   assert.equal((html.match(/is-focus/g) || []).length, 1);
   assert.match(Weather.weatherCardHtml(w, 'F'), />39°</);

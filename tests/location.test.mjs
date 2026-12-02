@@ -36,11 +36,14 @@ test('corrupt or incomplete stored data is ignored, not trusted', () => {
 });
 
 test('getPosition maps browser results and errors, and says what to do', async () => {
-  const ok = { getCurrentPosition: (good) => good({ coords: { latitude: 1.5, longitude: 2.5, accuracy: 9 } }) };
+  let requested;
+  const ok = { getCurrentPosition: (good, _bad, options) => { requested = options; good({ coords: { latitude: 1.5, longitude: 2.5, accuracy: 9 } }); } };
   assert.deepEqual(await L.getPosition(ok), { lat: 1.5, lon: 2.5, accuracy: 9 });
+  assert.deepEqual(requested, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   const fail = code => ({ getCurrentPosition: (_g, bad) => bad({ code, message: 'x' }) });
   for (const [n, code] of [[1, 'denied'], [3, 'timeout'], [2, 'unavailable']]) {
     const err = await L.getPosition(fail(n)).catch(e => e); assert.equal(err.code, code);
+    assert.match(L.describeFailure(err), /retry/i);
     assert.match(L.describeFailure(err), /city or area|site settings/);
   }
   assert.equal((await L.getPosition(null).catch(e => e)).code, 'unsupported');
@@ -62,7 +65,7 @@ test('the location is saved to, and cleared from, the account with the person\'s
   assert.equal(await L.clearEverywhere('https://api.test', 'tok', down), false);
 });
 
-test('app.html tells the person first, asks the browser only after they agree, and sends the location with chats', async () => {
+test('app.html asks before location access and handles weather GPS separately from account sharing', async () => {
   const html = await read('app.html');
   const dlg = html.match(/<dialog id="locdlg"[\s\S]*?<\/dialog>/); assert.ok(dlg, 'notice dialog exists');
   assert.match(dlg[0], /administrator can see your exact location and IP address/);
@@ -74,9 +77,17 @@ test('app.html tells the person first, asks the browser only after they agree, a
   assert.ok(yes > 0 && get > yes && get - yes < 200, 'getPosition runs only inside the "Share my location" click');
   assert.ok(html.indexOf('LOC.needsLocation(text)') < html.indexOf('const selectedHumanizer'), 'the question is asked before anything is added to the chat');
   assert.match(html, /busy \|\| locAsking/, 'a second send cannot start while the notice is open');
-  assert.match(html, /asst !== 'human' && LOC\.needsLocation/, 'the Humanizer never asks');
+  assert.match(html, /asst !== 'human' && !weatherRequest && LOC\.needsLocation/, 'weather uses its separate fresh-location flow');
   assert.match(html, /location: LOC\.contextFor\(\) \}/);
   assert.match(html, /import \* as LOC from '\.\/assets\/x\/location\.js'/);
+  assert.match(dlg[0], /precise device coordinates are sent to Open-Meteo/);
+  assert.match(html, /askForLocation\(\{ weather: true \}\)/);
+  assert.match(html, /location: weatherLocation/);
+  assert.match(html, /forceRefresh: !!weatherLocation/);
+  assert.match(html, /Retry the weather request or enter a city/);
+  assert.match(html, /data-weather-refresh/);
+  const weatherGps = html.slice(html.indexOf('if (weatherRequest && !manualWeatherLocation)'), html.indexOf('const selectedHumanizer'));
+  assert.doesNotMatch(weatherGps, /LOC\.contextFor/, 'weather cannot silently reuse the stored location');
 });
 
 test('the Terms and Privacy Policy say what is collected, who sees it, and that it can go to law enforcement', async () => {

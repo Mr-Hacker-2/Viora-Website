@@ -1,6 +1,6 @@
 const CACHE_KEY = 'viora_weather_cache_v1';
-const CACHE_TTL = 15 * 60e3;
-const SCHEMA = 2;
+const CACHE_TTL = 2 * 60e3;
+const SCHEMA = 3;
 const WMO = {
    0: ['Clear sky', 'clear'], 1: ['Mainly clear', 'clear'], 2: ['Partly cloudy', 'partly'],
    3: ['Overcast', 'cloud'], 45: ['Fog', 'fog'], 48: ['Rime fog', 'fog'],
@@ -167,14 +167,16 @@ function normalizeForecast(data, location, now = Date.now()) {
   const offset = timeHasZone ? 0 : finite(data.utc_offset_seconds, 'timezone offset');
   const updatedAt = localTimestamp - offset * 1000;
   const result = {
-     v: SCHEMA, location: { name: location.name }, timezone: data.timezone,
+     v: SCHEMA, location: { name: location.name, source: location.source }, timezone: data.timezone,
      updatedAt: finite(updatedAt, 'observation time'),
      temperature: finite(current.temperature_2m, 'current temperature'),
      feelsLike: finite(current.apparent_temperature, 'feels-like temperature'),
      humidity: finite(current.relative_humidity_2m, 'humidity'),
      wind: finite(current.wind_speed_10m, 'wind speed'),
+     precipitation: finite(current.precipitation, 'current precipitation'),
      high: today.high, low: today.low, code: currentCode, ...conditions, days
   };
+  if (Number.isFinite(location.accuracy)) result.location.accuracy = location.accuracy;
   /* Optional extras are added only when the provider really returned them; nothing is filled in. */
   if (current.is_day != null && Number.isFinite(Number(current.is_day))) result.isDay = Number(current.is_day) === 1;
   const rise = daily.sunrise?.[0], set = daily.sunset?.[0];
@@ -186,25 +188,8 @@ function normalizeForecast(data, location, now = Date.now()) {
   if (hours.length) result.hourly = hours;
   return result;
 }
-function coordinateKey(lat, lon) { return Number(lat).toFixed(3) + ',' + Number(lon).toFixed(3); }
-/* Turns device coordinates into a city name. Coordinates are rounded to about 1 km first; any failure just keeps "Your location". */
-async function reverseName(lat, lon, fetchFn) {
-  let timer = 0;
-  try {
-     const params = new URLSearchParams({ latitude: Number(lat).toFixed(2), longitude: Number(lon).toFixed(2), localityLanguage: 'en' });
-     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-     if (controller) timer = setTimeout(() => controller.abort(), 4000);
-     const response = await fetchFn('https://api.bigdatacloud.net/data/reverse-geocode-client?' + params, { headers: { Accept: 'application/json' }, signal: controller?.signal });
-     if (!response.ok) return '';
-     const data = await response.json();
-     const city = String(data.city || data.locality || '').trim();
-     if (!city) return '';
-     const region = String(data.principalSubdivision || '').trim();
-     return [city, region && region !== city ? region : '', String(data.countryName || '').trim()].filter(Boolean).join(', ');
-  } catch { return ''; }
-  finally { if (timer) clearTimeout(timer); }
-}
-export async function getWeather(text, { location, fetchFn = fetch, now = Date.now() } = {}) {
+function coordinateKey(lat, lon) { return Number(lat) + ',' + Number(lon); }
+export async function getWeather(text, { location, fetchFn = fetch, now = Date.now(), forceRefresh = false } = {}) {
   const query = extractWeatherLocation(text);
   const ask = { focus: detectForecastPeriod(text), topic: detectWeatherTopic(text) };
   let place, fromDevice = false;
@@ -223,7 +208,7 @@ export async function getWeather(text, { location, fetchFn = fetch, now = Date.n
      if (location.lat < -90 || location.lat > 90 || location.lon < -180 || location.lon > 180) {
        throw new Error('The saved location is invalid. Share your location again or tell me a city.');
      }
-     place = { latitude: location.lat, longitude: location.lon, name: 'Your location', admin1: '', country: '' };
+     place = { latitude: location.lat, longitude: location.lon, accuracy: location.accuracy, name: 'Your precise device location', admin1: '', country: '', source: 'device' };
      fromDevice = true;
   } else {
      throw new Error('To get local weather, share your location or tell me a city (for example, “weather in London”).');
@@ -231,9 +216,9 @@ export async function getWeather(text, { location, fetchFn = fetch, now = Date.n
   const label = [place.name, place.admin1 && place.admin1 !== place.name ? place.admin1 : '', place.country].filter(Boolean).join(', ');
   const key = coordinateKey(place.latitude, place.longitude);
   const cache = readCache(now), cached = cache[key];
-  if (cached && now >= cached.savedAt && now - cached.savedAt < CACHE_TTL && cached.data?.days?.length === 7 && cached.data?.v === SCHEMA) {
-     const name = fromDevice ? (cached.data.location?.name || 'Your location') : (label || cached.data.location?.name || 'Your location');
-     return { ...cached.data, location: { name }, ...ask };
+  if (!forceRefresh && cached && now >= cached.savedAt && now - cached.savedAt < CACHE_TTL && cached.data?.days?.length === 7 && cached.data?.v === SCHEMA) {
+     const name = fromDevice ? (cached.data.location?.name || 'Your precise device location') : (label || cached.data.location?.name || 'Your location');
+     return { ...cached.data, location: { ...cached.data.location, name }, ...ask };
   }
   const params = new URLSearchParams({
      latitude: String(place.latitude), longitude: String(place.longitude),
@@ -242,11 +227,12 @@ export async function getWeather(text, { location, fetchFn = fetch, now = Date.n
      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max',
      forecast_days: '7', timezone: 'auto', temperature_unit: 'celsius', wind_speed_unit: 'kmh'
   });
-  const [data, cityName] = await Promise.all([
-     getJson('https://api.open-meteo.com/v1/forecast?' + params, fetchFn),
-     fromDevice ? reverseName(place.latitude, place.longitude, fetchFn) : Promise.resolve('')
-  ]);
-  const result = normalizeForecast(data, { name: (fromDevice ? cityName : label) || 'Your location' }, now);
+  const data = await getJson('https://api.open-meteo.com/v1/forecast?' + params, fetchFn);
+  const result = normalizeForecast(data, {
+     name: fromDevice ? 'Your precise device location' : (label || 'Your location'),
+     source: fromDevice ? 'device' : 'manual',
+     ...(fromDevice && Number.isFinite(place.accuracy) ? { accuracy: place.accuracy } : {})
+  }, now);
   const next = Object.fromEntries(Object.entries(cache).slice(-11));
   next[key] = { savedAt: now, data: result };
   writeCache(next);
@@ -269,7 +255,7 @@ function focusIndexes(days, focus) {
   return [];
 }
 const esc = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
-export function weatherCardHtml(weather, unit = 'C') {
+export function weatherCardHtml(weather, unit = 'C', messageIndex = null) {
   const place = String(weather?.location?.name || 'Weather forecast');
   const kind = Object.hasOwn(ICONS, weather?.kind) ? weather.kind : 'cloud';
   const night = weather?.isDay === false;
@@ -287,7 +273,7 @@ export function weatherCardHtml(weather, unit = 'C') {
   }).join('');
   let observed = 'Time unavailable', localNow = '';
   if (Number.isFinite(weather?.updatedAt)) {
-     try { observed = new Intl.DateTimeFormat(undefined, { timeZone: weather.timezone || 'UTC', hour: 'numeric', minute: '2-digit' }).format(weather.updatedAt); } catch {}
+     try { observed = new Intl.DateTimeFormat(undefined, { timeZone: weather.timezone || 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(weather.updatedAt); } catch {}
      try { localNow = new Intl.DateTimeFormat(undefined, { timeZone: weather.timezone || 'UTC', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(Date.now()); } catch {}
   }
   const items = [
@@ -295,11 +281,15 @@ export function weatherCardHtml(weather, unit = 'C') {
      ['Wind', speed(weather?.wind, unit)],
      ['Humidity', Math.round(Number(weather?.humidity)) + '%']
   ];
-  if (allDays[0]?.precipitation != null) items.push(['Precipitation', Math.round(Number(allDays[0].precipitation)) + '%']);
+  if (Number.isFinite(weather?.precipitation)) items.push(['Current precipitation', Number(weather.precipitation) + ' mm']);
+  if (Number.isFinite(weather?.location?.accuracy)) items.push(['GPS accuracy', '±' + Math.round(weather.location.accuracy) + ' m']);
+  if (allDays[0]?.precipitation != null) items.push(['Rain probability', Math.round(Number(allDays[0].precipitation)) + '%']);
   if (Number.isFinite(weather?.uvMax)) items.push(['UV index', Math.round(weather.uvMax) + ' · ' + uvLabel(weather.uvMax)]);
   if (clock(weather?.sunrise)) items.push(['Sunrise', clock(weather.sunrise)]);
   if (clock(weather?.sunset)) items.push(['Sunset', clock(weather.sunset)]);
   const details = items.map(([label, value]) => `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
+  const refresh = Number.isInteger(messageIndex) && messageIndex >= 0
+    ? `<button class="weather-refresh" type="button" data-weather-refresh="${messageIndex}">${weather?.location?.source === 'device' ? 'Refresh location &amp; weather' : 'Refresh weather'}</button>` : '';
   return `<section class="weather-card weather-${kind}${night ? ' is-night' : ''}" aria-label="Live weather for ${esc(place)}">
      <div class="weather-sky" aria-hidden="true">${svg(kind, night, 'wx-lg')}</div>
      <header class="weather-head"><div><span class="weather-kicker">VIORA WEATHER · LIVE</span><h2>${esc(place)}</h2><p>${localNow ? 'Local time ' + esc(localNow) : ''}</p></div><button class="weather-unit" type="button" data-weather-unit="${unit === 'C' ? 'F' : 'C'}" aria-label="Switch to degrees ${unit === 'C' ? 'Fahrenheit' : 'Celsius'}" title="Switch temperature units">°${unit === 'C' ? 'C' : 'F'} <span>↔</span> °${unit === 'C' ? 'F' : 'C'}</button></header>
@@ -308,14 +298,14 @@ export function weatherCardHtml(weather, unit = 'C') {
      ${hours ? `<h3 class="weather-section">HOURLY</h3><div class="weather-hours" aria-label="Hourly forecast">${hours}</div>` : ''}
      <h3 class="weather-section">7-DAY FORECAST</h3>
      <div class="weather-forecast" aria-label="Seven-day forecast">${days}</div>
-     <footer class="weather-credit">Updated ${esc(observed)} · Open-Meteo</footer>
+     <footer class="weather-credit"><span>Updated ${esc(observed)} · Open-Meteo</span>${refresh}</footer>
   </section>`;
 }
 export function explanationFacts(weather, unit = 'C') {
   const suffix = unit === 'F' ? 'F' : 'C';
   const showTemp = value => temperature(value, unit) + suffix;
   const dayLines = weather.days.map(day => `${day.day} ${day.date}: ${day.description}, high ${showTemp(day.high)}, low ${showTemp(day.low)}${day.precipitation == null ? '' : ', precipitation probability ' + day.precipitation + '%'}`).join('\n');
-  const lines = [`Verified live weather from Open-Meteo. Location: ${weather.location.name}. Local timezone: ${weather.timezone}. Observed: ${new Date(weather.updatedAt).toISOString()}. Current: ${showTemp(weather.temperature)}, feels like ${showTemp(weather.feelsLike)}, ${weather.description}, humidity ${weather.humidity}%, wind ${weather.wind} km/h. Today's high ${showTemp(weather.high)} and low ${showTemp(weather.low)}.`];
+  const lines = [`Verified live weather from Open-Meteo. Location: ${weather.location.name}. Local timezone: ${weather.timezone}. Observed: ${new Date(weather.updatedAt).toISOString()}. Current: ${showTemp(weather.temperature)}, feels like ${showTemp(weather.feelsLike)}, ${weather.description}, humidity ${weather.humidity}%, wind ${weather.wind} km/h, precipitation ${weather.precipitation} mm. Today's high ${showTemp(weather.high)} and low ${showTemp(weather.low)}.`];
   const extras = [];
   if (Number.isFinite(weather.uvMax)) extras.push(`today's maximum UV index ${Math.round(weather.uvMax)} (${uvLabel(weather.uvMax)})`);
   if (weather.sunrise && weather.sunset) extras.push(`sunrise ${clock(weather.sunrise)}, sunset ${clock(weather.sunset)} local time`);
