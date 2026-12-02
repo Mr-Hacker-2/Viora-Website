@@ -93,3 +93,16 @@ test('stable knowledge, history, code and maths stay off the web', () => {
   assert.equal(classify('Explain how cryptography works in simple terms').assistant, 'flash');
   assert.equal(shouldSearch('Explain how the Roman Republic fell', { assistant: 'search' }), false);
 });
+
+test('current-event questions and explicit research requests search while stable essays do not', () => {
+  for (const q of [
+    'Who is currently winning the Premier League?',
+    'What happened today?',
+    'Find the latest AI developments.',
+    'Who is the current president?',
+    'Research the causes of flooding.',
+    'Find reliable sources about cybersecurity.'
+  ]) assert.equal(shouldSearch(q, { assistant: 'auto' }), true, q);
+  assert.equal(shouldSearch('Write me an essay about the causes of floods.', { assistant: 'auto' }), false);
+  assert.equal(shouldSearch('Research the latest AI developments.', { assistant: 'flash', enabled: false }), false);
+});
