@@ -31,6 +31,15 @@ test('every nav button targets a real view', () => {
   for (const t of targets) assert.ok(views.has(t), `no #view-${t}`);
 });
 
+test('admin gate hides password sign-in for denied or unavailable access', () => {
+  assert.match(script, /admin-login-form'\)\.style\.display=signin\?'grid':'none'/);
+});
+
+test('admin navigation restores deep-linked views from the URL hash', () => {
+  assert.match(script, /location\.hash\.slice\(1\)/);
+  assert.match(script, /history\.replaceState\(null,'','#'\+name\)/);
+});
+
 test('admin uses the home-page theme: shared accent tokens, theme sheet, logo and toggle', () => {
   assert.match(html, /href="\.\.\/assets\/x\/accent\.css"/);
   assert.match(html, /href="viora-theme\.css"/);
