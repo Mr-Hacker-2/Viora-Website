@@ -69,7 +69,10 @@ const pause = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 /** Plain-language cause for the Render log. */
 function explainStatus(status, code) {
   if (status === 401 || status === 403) {
-    return 'Backblaze rejected the request. Check B2_KEY_ID and B2_APP_KEY, bucket permissions, and Backblaze Caps & Alerts for a reached transaction cap.';
+    const regionHint = /SignatureDoesNotMatch|AuthorizationHeaderMalformed/i.test(code)
+      ? ' Also verify B2_ENDPOINT and B2_REGION.'
+      : '';
+    return 'Backblaze rejected the request. Check B2_KEY_ID and B2_APP_KEY, bucket permissions, and Backblaze Caps & Alerts for a reached transaction cap.' + regionHint;
   }
   if (status === 404 && /NoSuchBucket/i.test(code)) {
     return 'The bucket was not found. Check B2_BUCKET and that B2_ENDPOINT matches the bucket endpoint.';
@@ -99,9 +102,18 @@ const folderOf = key => {
   return parts.length > 1 ? parts[0] + '/…' : '(root object)';
 };
 
-const xmlText = value => value
-  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-  .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+const xmlText = value => value.replace(/&amp;|&lt;|&gt;|&quot;|&apos;|&#\d+;|&#x[\da-f]+;/gi, entity => {
+  const named = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
+  if (named[entity]) return named[entity];
+  const codePoint = entity.toLowerCase().startsWith('&#x')
+    ? Number.parseInt(entity.slice(3, -1), 16)
+    : Number(entity.slice(2, -1));
+  return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+    ? String.fromCodePoint(codePoint)
+    : entity;
+});
+
+const singleLine = value => value.replace(/[\x00-\x1f\x7f\u2028\u2029]/g, ' ');
 
 function redactKey(text, key) {
   if (!key) return text;
@@ -116,8 +128,8 @@ async function logHttpFailure(method, key, response) {
     const xml = (await response.clone().text()).slice(0, 2000);
     code = (xml.match(/<Code>([\s\S]*?)<\/Code>/) || [])[1] || '';
     message = (xml.match(/<Message>([\s\S]*?)<\/Message>/) || [])[1] || '';
-    code = redactKey(xmlText(code), key).replace(/[\r\n\t]/g, ' ').slice(0, 100);
-    message = redactKey(xmlText(message), key).replace(/[\r\n\t]/g, ' ').slice(0, 160);
+    code = singleLine(redactKey(xmlText(code), key)).slice(0, 100);
+    message = singleLine(redactKey(xmlText(message), key)).slice(0, 160);
   } catch {
     // Keep the status and hint useful when the response body is unreadable.
   }
