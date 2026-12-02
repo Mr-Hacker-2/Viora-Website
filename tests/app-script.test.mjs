@@ -121,6 +121,8 @@ test('writing requests render the actual response in a document with functional 
   assert.match(html, /data-writing-submit=/);
   assert.match(html, /Please revise the writing draft above/);
   assert.match(html, /data-regen/);
+  assert.match(html, /data-regen[^`]*ic\('regen'\)/);
+  assert.doesNotMatch(html, /data-regen[^`]*ic\('undo'\)/);
   assert.match(writing, /export function isWritingRequest/);
   assert.match(html, /assets\/x\/writing\.css/);
 });

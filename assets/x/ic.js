@@ -23,6 +23,7 @@ const P = {
   download: 'M12 3v12M7 11l5 5 5-5M4 21h16',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
   undo: 'M3 7v6h6M3 13a9 9 0 105-8.5',
+  regen: 'M20 11a8 8 0 1 1-2.34-5.66L20 8M20 3v5h-5',
   plus: 'M12 5v14M5 12h14',
   layers: 'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
   stop: 'M6 6h12v12H6z',
