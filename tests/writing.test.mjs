@@ -12,6 +12,10 @@ test('recognizes writing artifacts without treating ordinary writing questions a
     'Write an introduction or conclusion for this topic.',
     'Write about the latest developments in artificial intelligence.',
     'Tell me a story about a curious fox.',
+    'I want an essay about dogs.',
+    'Can you give me a short paragraph on recycling?',
+    'I need a 500 word essay about the water cycle',
+    'Essay about friendship',
     'Please revise the writing draft above according to these changes: make the conclusion shorter.'
   ]) assert.equal(isWritingRequest(prompt), true, prompt);
 
@@ -19,7 +23,10 @@ test('recognizes writing artifacts without treating ordinary writing questions a
     'How do I write a professional email?',
     'Can you explain how to write an essay?',
     'What makes a good paragraph?',
-    'Write a binary search function in JavaScript.'
+    'Write a binary search function in JavaScript.',
+    'I need essay topics for history class',
+    'Give me an essay outline example',
+    'I want to know why my email is bouncing'
   ]) assert.equal(isWritingRequest(prompt), false, prompt);
 });
 
