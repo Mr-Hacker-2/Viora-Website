@@ -1,0 +1,112 @@
+.msg.assistant.writing-artifact{
+  display:block!important;
+  width:min(100%,900px)!important;
+  max-width:min(100%,900px)!important;
+  margin:16px auto!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.msg.assistant.writing-artifact::before,
+.msg.assistant.writing-artifact>.who{display:none!important}
+.writing-document{
+  min-width:0;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));
+  border-radius:18px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--ink-2)),var(--ink-2) 45%);
+  box-shadow:0 12px 36px color-mix(in srgb,#100b1b 18%,transparent);
+}
+.writing-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  padding:12px 16px;
+  border-bottom:1px solid color-mix(in srgb,var(--accent) 16%,var(--line));
+  background:color-mix(in srgb,var(--accent) 6%,var(--ink-2));
+}
+.writing-brand{display:flex;align-items:center;gap:8px;min-width:0;color:var(--paper);font-size:13px;font-weight:700}
+.writing-brand .i{width:16px;height:16px;color:var(--accent)}
+.writing-count{color:var(--muted);font-size:12px;white-space:nowrap}
+.writing-controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.writing-action{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:34px;
+  padding:6px 10px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:color-mix(in srgb,var(--ink-2) 70%,var(--raised));
+  color:var(--paper);
+  font:inherit;
+  font-size:12px;
+  cursor:pointer;
+  transition:border-color .15s,background .15s;
+}
+.writing-action:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--raised))}
+.writing-action:disabled{opacity:.48;cursor:not-allowed}
+.writing-action .i{width:14px;height:14px}
+.writing-selectable{min-width:0;padding:clamp(20px,4vw,40px);background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.writing-title{margin:0 0 24px;color:var(--paper);font-size:clamp(23px,3vw,34px);line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}
+.writing-content{min-width:0;margin:0;color:var(--paper);font-size:16px;line-height:1.82;overflow-wrap:anywhere}
+.writing-content p{margin:0 0 1.15em}
+.writing-content p:last-child{margin-bottom:0}
+.writing-content :is(h1,h2,h3){margin:1.5em 0 .55em;color:var(--paper);line-height:1.3}
+.writing-content h1{font-size:1.55em}
+.writing-content h2{font-size:1.3em}
+.writing-content h3{font-size:1.12em}
+.writing-content :is(ul,ol){padding-left:1.5em}
+.writing-content pre{max-width:100%;overflow:auto}
+.writing-pending{padding:18px 22px;color:var(--muted);font-size:13px}
+.writing-pending[hidden]{display:none}
+.writing-edit{
+  padding:14px;
+  border-top:1px solid var(--line);
+  background:color-mix(in srgb,var(--accent) 4%,var(--ink-2));
+}
+.writing-edit[hidden]{display:none}
+.writing-edit label{display:grid;gap:7px;color:var(--muted);font-size:12px}
+.writing-edit textarea{
+  width:100%;
+  min-height:82px;
+  max-height:220px;
+  resize:vertical;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--ink);
+  color:var(--paper);
+  font:inherit;
+  font-size:14px;
+  line-height:1.5;
+}
+.writing-edit-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px}
+.web-searching{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:max-content;
+  max-width:100%;
+  margin:8px 0;
+  padding:6px 10px;
+  border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));
+  border-radius:999px;
+  background:color-mix(in srgb,var(--accent) 7%,var(--ink-2));
+  color:var(--muted);
+  font-size:12px;
+}
+.web-searching::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 65%,transparent);animation:writing-search-pulse 1.1s ease-in-out infinite}
+@keyframes writing-search-pulse{50%{opacity:.35;transform:scale(.82)}}
+@media(max-width:600px){
+  .writing-toolbar{padding:10px 12px}
+  .writing-controls{justify-content:flex-start;padding:9px 10px}
+  .writing-action{min-height:36px;padding:6px 9px}
+  .writing-selectable{padding:20px 17px}
+  .writing-content{font-size:15px;line-height:1.75}
+}
+@media(prefers-reduced-motion:reduce){.web-searching::before{animation:none}}

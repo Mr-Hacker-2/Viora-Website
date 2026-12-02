@@ -107,3 +107,32 @@ test('response copy does not intercept code-block copy buttons and has a clipboa
   assert.match(html, /async function copyText\(text\)/);
   assert.match(html, /document\.execCommand\('copy'\)/);
 });
+
+test('writing requests render the actual response in a document with functional actions', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  const writing = await readFile(new URL('../assets/x/writing.js', import.meta.url), 'utf8');
+  assert.match(html, /import \{ isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE \}/);
+  assert.match(html, /writing: writingIntent/);
+  assert.match(html, /context\.instructions = \[context\.instructions, WRITING_GUIDANCE\]/);
+  assert.match(html, /writingPresentation\(m\.content \|\| ''\)/);
+  assert.match(html, /writingWordCount\(m\.content \|\| ''\)/);
+  assert.match(html, /data-writing-copy=/);
+  assert.match(html, /copyText\(writingCopyText\(message\)\)/);
+  assert.match(html, /## Sources consulted/);
+  assert.match(html, /data-writing-select=/);
+  assert.match(html, /range\.selectNodeContents\(target\)/);
+  assert.match(html, /data-writing-submit=/);
+  assert.match(html, /Please revise the writing draft above/);
+  assert.match(html, /data-regen/);
+  assert.match(writing, /export function isWritingRequest/);
+  assert.match(html, /assets\/x\/writing\.css/);
+});
+
+test('web-search indicator follows server search progress and keeps real sources visible', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(html, /if \(step === 'understand'\) \{\s*m\.searching = false/);
+  assert.match(html, /step === 'search'\) \{\s*m\.searching = true/);
+  assert.match(html, /m\.searching \? '<div class="web-searching" role="status">Searching the web…<\/div>'/);
+  assert.match(html, /Sources consulted/);
+  assert.match(html, /Src\.sourcesBlock\(safeSrcs/);
+});
