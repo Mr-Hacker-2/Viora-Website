@@ -1,0 +1,266 @@
+// Backblaze B2 storage through its S3-compatible API. No dependencies: requests are signed with AWS SigV4.
+//
+// Render environment variables:
+//   B2_KEY_ID    application key ID          (Backblaze: App Keys → keyID)
+//   B2_APP_KEY   application key secret
+//   B2_BUCKET    bucket name (keep the bucket PRIVATE)
+//   B2_ENDPOINT  e.g. https://s3.us-west-004.backblazeb2.com  (shown on the bucket page as "Endpoint")
+//   B2_REGION    optional; read from B2_ENDPOINT when omitted (the "us-west-004" part)
+import crypto from 'node:crypto';
+
+const { B2_KEY_ID, B2_APP_KEY, B2_BUCKET } = process.env;
+const ENDPOINT = (process.env.B2_ENDPOINT || '').replace(/\/+$/, '');
+const REGION = process.env.B2_REGION || (ENDPOINT.match(/s3\.([^.]+)\.backblazeb2\.com/) || [])[1] || '';
+
+export const b2Ready = () => Boolean(B2_KEY_ID && B2_APP_KEY && B2_BUCKET && ENDPOINT && REGION);
+
+/** Names (never values) of the settings that are missing. */
+export const b2Missing = () => [
+  !B2_KEY_ID && 'B2_KEY_ID',
+  !B2_APP_KEY && 'B2_APP_KEY',
+  !B2_BUCKET && 'B2_BUCKET',
+  !ENDPOINT && 'B2_ENDPOINT',
+  ENDPOINT && !REGION && 'B2_REGION'
+].filter(Boolean);
+
+if (!b2Ready()) console.warn('[b2] Backblaze is not configured. Missing: ' + b2Missing().join(', '));
+
+const sha256 = (d) => crypto.createHash('sha256').update(d).digest('hex');
+const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+
+const awsEncode = value => encodeURIComponent(String(value)).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+/** One signed request, no retry. */
+async function sendOnce(method, key, body, queryParams, contentType) {
+  const host = new URL(ENDPOINT).host;
+  const objectParts = key ? key.split('/') : [];
+  const path = '/' + [B2_BUCKET, ...objectParts].map(awsEncode).join('/');
+  const query = queryParams ? [...queryParams.entries()]
+    .map(([k, v]) => [awsEncode(k), awsEncode(v)])
+    .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)
+    .map(([k, v]) => k + '=' + v).join('&') : '';
+  const payload = body == null ? '' : body;
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const day = amzDate.slice(0, 8);
+  const payloadHash = sha256(payload);
+  const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+  const canonical = [
+    method, path, query,
+    'host:' + host + '\nx-amz-content-sha256:' + payloadHash + '\nx-amz-date:' + amzDate + '\n',
+    signedHeaders, payloadHash
+  ].join('\n');
+  const scope = day + '/' + REGION + '/s3/aws4_request';
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
+  const signingKey = hmac(hmac(hmac(hmac('AWS4' + B2_APP_KEY, day), REGION), 's3'), 'aws4_request');
+  const signature = crypto.createHmac('sha256', signingKey).update(toSign).digest('hex');
+  const headers = {
+    'x-amz-date': amzDate,
+    'x-amz-content-sha256': payloadHash,
+    Authorization: 'AWS4-HMAC-SHA256 Credential=' + B2_KEY_ID + '/' + scope + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature
+  };
+  if (method === 'PUT' && contentType) headers['Content-Type'] = contentType;
+  const url = ENDPOINT + path + (query ? '?' + query : '');
+  return fetch(url, { method, headers, body: method === 'PUT' ? payload : undefined, signal: AbortSignal.timeout(10000) });
+}
+
+const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const pause = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Plain-language cause for the Render log. */
+function explainStatus(status, code) {
+  if (status === 401 || status === 403) {
+    return 'Backblaze rejected the request. Check B2_KEY_ID and B2_APP_KEY, bucket permissions, and Backblaze Caps & Alerts for a reached transaction cap.';
+  }
+  if (status === 404 && /NoSuchBucket/i.test(code)) {
+    return 'The bucket was not found. Check B2_BUCKET and that B2_ENDPOINT matches the bucket endpoint.';
+  }
+  if (status === 400 || status === 301 || status === 307 || /AuthorizationHeaderMalformed|IncorrectEndpoint|PermanentRedirect/i.test(code)) {
+    return 'The endpoint or region may not match the bucket. Check B2_ENDPOINT and B2_REGION.';
+  }
+  if (status >= 500 || status === 408 || status === 429) return 'Backblaze answered with a temporary error.';
+  return 'Unexpected answer from Backblaze.';
+}
+
+function explainNetwork(error) {
+  const code = error?.cause?.code || error?.code || '';
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'ETIMEDOUT') {
+    return 'The request to Backblaze timed out.';
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+    return 'The host in B2_ENDPOINT could not be found. Check that it is spelled exactly as shown on the bucket page.';
+  }
+  if (code === 'ECONNREFUSED' || code === 'ECONNRESET') return 'The connection to Backblaze was refused or dropped.';
+  return 'Could not connect to Backblaze.';
+}
+
+const folderOf = key => {
+  if (!key) return '(bucket)';
+  const parts = String(key).split('/');
+  return parts.length > 1 ? parts[0] + '/…' : '(root object)';
+};
+
+const xmlText = value => value
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+
+function redactKey(text, key) {
+  if (!key) return text;
+  const encoded = String(key).split('/').map(awsEncode).join('/');
+  return text.replaceAll(String(key), folderOf(key)).replaceAll(encoded, folderOf(key));
+}
+
+async function logHttpFailure(method, key, response) {
+  if (response.status === 404 && key) return;
+  let code = '', message = '';
+  try {
+    const xml = (await response.clone().text()).slice(0, 2000);
+    code = (xml.match(/<Code>([\s\S]*?)<\/Code>/) || [])[1] || '';
+    message = (xml.match(/<Message>([\s\S]*?)<\/Message>/) || [])[1] || '';
+    code = redactKey(xmlText(code), key).replace(/[\r\n\t]/g, ' ').slice(0, 100);
+    message = redactKey(xmlText(message), key).replace(/[\r\n\t]/g, ' ').slice(0, 160);
+  } catch {
+    // Keep the status and hint useful when the response body is unreadable.
+  }
+  console.error(
+    '[b2] ' + method + ' ' + folderOf(key) + ' failed: HTTP ' + response.status +
+    ' Code=' + (code || '(none)') + ' Message=' + (message || '(none)') +
+    '. ' + explainStatus(response.status, code)
+  );
+}
+
+async function request(method, key, body, queryParams = null, contentType = 'application/json') {
+  if (!b2Ready()) throw new Error('Backblaze B2 is not configured');
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response;
+    try {
+      response = await sendOnce(method, key, body, queryParams, contentType);
+    } catch (error) {
+      console.error('[b2] ' + method + ' ' + folderOf(key) + ' attempt ' + attempt + ' failed: ' + explainNetwork(error));
+      if (attempt === 2) throw error;
+      await pause(600);
+      continue;
+    }
+
+    if (!response.ok) await logHttpFailure(method, key, response);
+    if (attempt === 1 && RETRY_STATUS.has(response.status)) {
+      await response.arrayBuffer().catch(() => {});
+      await pause(600);
+      continue;
+    }
+    return response;
+  }
+}
+
+/** Read a JSON object. Returns null when it does not exist yet. */
+export async function getJson(key) {
+  const r = await request('GET', key);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`B2 GET ${r.status}`);
+  return JSON.parse(await r.text());
+}
+
+/** Create or replace a JSON object. */
+export async function putJson(key, obj) {
+  const r = await request('PUT', key, JSON.stringify(obj));
+  if (!r.ok) throw new Error(`B2 PUT ${r.status}`);
+}
+
+/** Store a bounded binary object using the same private bucket and server-side key. */
+export async function putObject(key, body, contentType = 'application/octet-stream') {
+  const r = await request('PUT', key, body, null, contentType);
+  if (!r.ok) throw new Error(`B2 PUT ${r.status}`);
+}
+
+/** Read a private object. The caller must enforce per-account ownership before returning it. */
+export async function getObject(key) {
+  const r = await request('GET', key);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`B2 GET ${r.status}`);
+  return r;
+}
+
+export async function deleteObject(key) {
+  const r = await request('DELETE', key);
+  if (!r.ok && r.status !== 404) throw new Error(`B2 DELETE ${r.status}`);
+}
+
+/** One private object per account. The key is a hash, so emails never appear in file names. */
+export const userKey = email => `users/${sha256(String(email).trim().toLowerCase())}.json`;
+
+/** List object keys from the private bucket without exposing credentials to callers. */
+export async function listKeys(prefix = '', continuationToken = '', maxKeys = 1000) {
+  const params = new URLSearchParams();
+  params.set('list-type', '2');
+  params.set('max-keys', String(Math.max(1, Math.min(1000, Math.floor(maxKeys) || 1000))));
+  if (prefix) params.set('prefix', prefix);
+  if (continuationToken) params.set('continuation-token', continuationToken);
+  const r = await request('GET', '', null, params);
+  if (!r.ok) throw new Error('B2 LIST ' + r.status);
+  const xml = await r.text();
+  const unxml = value => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  const keys = [...xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)].map(match => unxml(match[1]));
+  const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/);
+  return { keys, truncated: /<IsTruncated>true<\/IsTruncated>/i.test(xml), nextToken: next ? unxml(next[1]) : '' };
+}
+
+/** List current objects with size and upload timestamp for the admin inventory. */
+export async function listObjects(prefix = '', continuationToken = '', maxKeys = 100) {
+  const params = new URLSearchParams();
+  params.set('list-type', '2');
+  params.set('max-keys', String(Math.max(1, Math.min(1000, Math.floor(maxKeys) || 100))));
+  if (prefix) params.set('prefix', prefix);
+  if (continuationToken) params.set('continuation-token', continuationToken);
+  const response = await request('GET', '', null, params);
+  if (!response.ok) throw new Error('B2 LIST OBJECTS ' + response.status);
+  const xml = await response.text();
+  const decode = value => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  const objects = [];
+  for (const match of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const block = match[1];
+    const value = tag => { const found = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>')); return found ? decode(found[1]) : ''; };
+    const key = value('Key');
+    if (!key) continue;
+    const size = Number(value('Size'));
+    objects.push({ key, size: Number.isFinite(size) && size >= 0 ? size : null, lastModified: value('LastModified') || null, etag: value('ETag') || null, storageClass: value('StorageClass') || null });
+  }
+  const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/);
+  return { objects, truncated: /<IsTruncated>true<\/IsTruncated>/i.test(xml), nextToken: next ? decode(next[1]) : '' };
+}
+
+/** Verify that the configured bucket endpoint is reachable without exposing credentials. */
+export async function getBucketInfo() {
+  if (!b2Ready()) throw new Error('Backblaze B2 is not configured');
+  const response = await request('HEAD', '');
+  if (!response.ok) throw new Error('B2 HEAD BUCKET ' + response.status);
+  return { bucket: B2_BUCKET, endpoint: new URL(ENDPOINT).host, region: REGION, reachable: true };
+}
+
+/** Enumerate every S3 object version and delete marker below a prefix. */
+export async function listObjectVersions(prefix = '', keyMarker = '', versionIdMarker = '', maxKeys = 1000) {
+  const params = new URLSearchParams();
+  params.set('versions', '');
+  params.set('max-keys', String(Math.max(1, Math.min(1000, Math.floor(maxKeys) || 1000))));
+  if (prefix) params.set('prefix', prefix);
+  if (keyMarker) params.set('key-marker', keyMarker);
+  if (versionIdMarker) params.set('version-id-marker', versionIdMarker);
+  const response = await request('GET', '', null, params);
+  if (!response.ok) throw new Error('B2 LIST VERSIONS ' + response.status);
+  const xml = await response.text();
+  const decode = value => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  const versions = [];
+  for (const match of xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)) {
+    const block = match[2];
+    const value = tag => { const found = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>')); return found ? decode(found[1]) : ''; };
+    const key = value('Key'), versionId = value('VersionId');
+    if (key && versionId) { const size = Number(value('Size')); versions.push({ key, versionId, deleteMarker: match[1] === 'DeleteMarker', isLatest: value('IsLatest') === 'true', size: Number.isFinite(size) && size >= 0 ? size : 0, lastModified: value('LastModified') || null }); }
+  }
+  const marker = tag => { const found = xml.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>')); return found ? decode(found[1]) : ''; };
+  return { versions, truncated: /<IsTruncated>true<\/IsTruncated>/i.test(xml), nextKeyMarker: marker('NextKeyMarker'), nextVersionIdMarker: marker('NextVersionIdMarker') };
+}
+
+/** Permanently remove one exact object version or delete marker. */
+export async function deleteObjectVersion(key, versionId) {
+  if (!key || !versionId) throw new Error('A key and version ID are required for version deletion.');
+  const response = await request('DELETE', key, null, new URLSearchParams({ versionId }));
+  if (!response.ok && response.status !== 404) throw new Error('B2 DELETE VERSION ' + response.status);
+}
