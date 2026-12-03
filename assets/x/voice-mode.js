@@ -71,47 +71,46 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   const key = (chatId, i) => chatId + ':' + i;
 
   /* ================= 1. dictation ================= */
-  const micBtn = $('#mic'), bar = $('#vi-bar'), barText = $('#vi-text'), barMeter = bar ? $('.vi-meter i', bar) : null, input = $('#input');
+  const micBtn = $('#mic'), bar = $('#vi-bar'), barText = $('#vi-text'), composerBox = bar ? bar.parentElement : null, input = $('#input');
   const dict = { state: 'idle', rec: null, ctl: null, undo: null, hideTimer: 0 };
-  /* Live waveform for the recording pill: one thin bar per 50 ms level sample, newest on the right. */
+  /* Live waveform for the recording panel: one thin bar per 50 ms level sample, newest on the right. */
   const wave = $('#vi-wave'), timeEl = $('#vi-time'); const levels = [];
   function drawWave() {
     if (!wave || !wave.isConnected || wave.offsetWidth === 0) return;
     const dpr = win.devicePixelRatio || 1, w = wave.clientWidth, h = wave.clientHeight;
     if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); }
     const g = wave.getContext('2d'); if (!g) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const step = 7, n = Math.max(8, Math.floor(w / step)), mid = h / 2;
+    const step = 6, n = Math.max(8, Math.floor(w / step)), mid = h / 2;
     g.fillStyle = getComputedStyle(wave).color;
-    g.globalAlpha = .16;
-    g.fillRect(0, mid - .5, w, 1);
-    g.globalAlpha = 1;
     for (let i = 0; i < n; i++) {
       const v = levels[levels.length - n + i] || 0;
-      const idle = i % 3 === 0 ? .025 : .012;
-      const half = Math.max(2, Math.min(mid - 3, (2 + Math.sqrt(Math.max(v, idle)) * (mid - 5))));
+      const half = Math.max(1.5, Math.min(mid - 1, Math.sqrt(v) * mid));
       const x = w - (n - i) * step + step / 2;
-      g.globalAlpha = v < .03 ? .38 : .92;
+      g.globalAlpha = v < .03 ? .34 : .95;
       g.beginPath();
-      g.roundRect(x - 1.15, mid - half, 2.3, half * 2, 1.15);
+      if (g.roundRect) g.roundRect(x - 1.5, mid - half, 3, half * 2, 1.5); else g.rect(x - 1.5, mid - half, 3, half * 2);
       g.fill();
     }
     g.globalAlpha = 1;
   }
 
-  const showBar = (kind, text, { done = false, cancel = false, undo = false, dismiss = false } = {}) => {
+  const showBar = (kind, text, { stop = false, done = false, cancel = false, undo = false, dismiss = false } = {}) => {
     if (!bar) return; clearTimeout(dict.hideTimer);
+    const hadFocus = bar.contains(doc.activeElement);
     bar.hidden = false; bar.dataset.kind = kind; barText.textContent = text;
-    $('#vi-done').hidden = !done; $('#vi-cancel').hidden = !cancel; $('#vi-undo').hidden = !undo; $('#vi-dismiss').hidden = !dismiss;
+    $('#vi-stop').hidden = !stop; $('#vi-done').hidden = !done; $('#vi-cancel').hidden = !cancel; $('#vi-undo').hidden = !undo; $('#vi-dismiss').hidden = !dismiss;
+    if (hadFocus && doc.activeElement && doc.activeElement.offsetParent === null) (cancel ? $('#vi-cancel') : micBtn)?.focus(); // the focused control just went away
   };
-  const hideBar = (after = 0) => { clearTimeout(dict.hideTimer); const go = () => { if (bar) { bar.hidden = true; bar.dataset.kind = ''; } }; after ? (dict.hideTimer = setTimeout(go, after)) : go(); };
+  const hideBar = (after = 0) => {
+    clearTimeout(dict.hideTimer);
+    const go = () => { if (!bar) return; const hadFocus = bar.contains(doc.activeElement); bar.hidden = true; bar.dataset.kind = ''; if (hadFocus) micBtn?.focus(); };
+    after ? (dict.hideTimer = setTimeout(go, after)) : go();
+  };
+  /* While the microphone is starting, recording or transcribing, the panel replaces the message box and its toolbar. */
   const setMicUi = (state) => {
-    dict.state = state; if (!micBtn) return;
-    micBtn.classList.toggle('rec', state === 'recording'); micBtn.classList.toggle('busy', state === 'transcribing' || state === 'starting');
-    micBtn.setAttribute('aria-pressed', String(state === 'recording'));
-    micBtn.setAttribute('aria-label', state === 'recording' ? 'Stop recording' : state === 'transcribing' ? 'Cancel transcription' : 'Dictate a message with your microphone');
-    micBtn.title = state === 'recording' ? 'Stop recording' : state === 'transcribing' ? 'Cancel' : 'Speak your message';
-    micBtn.innerHTML = state === 'recording' ? svg('stop') : svg('mic');
-    if (!state || state === 'idle') micBtn.style.removeProperty('--lvl');
+    dict.state = state;
+    composerBox?.classList.toggle('vi-active', state !== 'idle');
+    if (state !== 'recording') bar?.style.removeProperty('--lvl');
   };
   const fail = (e, where = 'dict') => {
     const msg = e instanceof VoiceInputError ? e.message : 'Voice input failed. Try again.';
@@ -123,18 +122,20 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     if (dict.state !== 'idle') return;
     tts.stop(); // a new voice interaction silences Viora
     if (!mic.ok) { showBar('error', mic.message, { dismiss: true }); return; }
-    setMicUi('starting'); showBar('info', 'Starting the microphone…', { cancel: true });
+    setMicUi('starting'); showBar('starting', 'Starting the microphone…', { cancel: true });
+    $('#vi-cancel')?.focus({ preventScroll: true });
     const rec = new Recorder({
       maxSeconds: cfg.maxSeconds || 300,
-      onLevel: l => { micBtn?.style.setProperty('--lvl', l.toFixed(3)); barMeter?.style.setProperty('--lvl', l.toFixed(3)); levels.push(l); if (levels.length > 240) levels.splice(0, levels.length - 120); drawWave(); },
-      onTick: sec => { if (dict.state === 'recording') { barText.textContent = 'Recording ' + mmss(sec) + '. Tap the mic or Done when finished'; if (timeEl) timeEl.textContent = mmss(sec); } },
+      onLevel: l => { bar?.style.setProperty('--lvl', l.toFixed(3)); levels.push(l); if (levels.length > 240) levels.splice(0, levels.length - 120); drawWave(); },
+      onTick: sec => { if (dict.state === 'recording' && timeEl) timeEl.textContent = mmss(sec); },
       onAutoStop: reason => { if (reason === 'max_length') finishDictation(); },
       onError: e => { if (dict.rec === rec) { dict.rec = null; fail(e); } }
     }, win);
     dict.rec = rec;
     try { await rec.start(); } catch (e) { if (dict.rec === rec) { dict.rec = null; if (e.code === 'cancelled') { setMicUi('idle'); hideBar(); } else fail(e); } return; }
     if (dict.rec !== rec) { rec.cancel(); return; }
-    levels.length = 0; if (timeEl) timeEl.textContent = '0:00'; setMicUi('recording'); showBar('rec', 'Recording 0:00. Tap the mic or Done when finished', { done: true, cancel: true });
+    levels.length = 0; if (timeEl) timeEl.textContent = '0:00'; setMicUi('recording'); showBar('rec', 'Listening…', { stop: true, done: true, cancel: true });
+    drawWave(); $('#vi-stop')?.focus({ preventScroll: true });
   }
   async function finishDictation() {
     const rec = dict.rec; if (!rec || dict.state !== 'recording') return;
@@ -147,12 +148,12 @@ export function initVoice(host, { win = window, doc = document } = {}) {
       const r = await transcribeAudio(out.blob, { api: host.api, token: host.token(), signal: ctl.signal });
       if (dict.ctl !== ctl) return;
       if (r.empty) { setMicUi('idle'); showBar('error', 'I did not catch any words. Try again a little closer to the microphone.', { dismiss: true }); hideBar(7000); return; }
+      setMicUi('idle'); // brings the message box back first: while hidden it cannot take focus or measure its height
       const before = input.value, merged = mergeTranscript(before, r.text, input.selectionStart ?? null, input.selectionEnd ?? null);
       input.value = merged.value; input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus(); try { input.setSelectionRange(merged.caret, merged.caret); } catch {}
-      dict.undo = before; setMicUi('idle');
-      const shown = r.text.length > 110 ? r.text.slice(0, 107) + '…' : r.text;
-      showBar('ok', 'Heard: “' + shown + '”. Edit it below if needed, then send', { undo: true, dismiss: true }); hideBar(20000);
+      dict.undo = before;
+      showBar('ok', 'Added to your message', { undo: true, dismiss: true }); hideBar(20000); // the words themselves are in the box just below
     } catch (e) {
       if (e.code === 'cancelled' || dict.ctl !== ctl) return;
       if (e.code === 'auth') { host.toast('Please sign in again.'); }
@@ -166,14 +167,15 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   }
   if (micBtn) {
     if (!mic.ok && mic.code === 'unsupported') micBtn.hidden = true; else micBtn.hidden = false;
-    setMicUi('idle');
-    micBtn.addEventListener('click', () => { if (dict.state === 'recording') finishDictation(); else if (dict.state === 'transcribing' || dict.state === 'starting') cancelDictation('Cancelled'); else startDictation(); });
+    micBtn.innerHTML = svg('mic');
+    micBtn.addEventListener('click', startDictation); // the panel's own controls take over until it closes
+    $('#vi-stop')?.addEventListener('click', finishDictation);
     $('#vi-done')?.addEventListener('click', finishDictation);
     $('#vi-cancel')?.addEventListener('click', () => cancelDictation('Cancelled'));
     $('#vi-dismiss')?.addEventListener('click', () => hideBar());
     $('#vi-undo')?.addEventListener('click', () => { if (dict.undo !== null) { input.value = dict.undo; input.dispatchEvent(new Event('input', { bubbles: true })); dict.undo = null; } hideBar(); input.focus(); });
     $('#composer')?.addEventListener('submit', () => { if (dict.state !== 'idle') cancelDictation(); else hideBar(); }, true); // sending while recording discards the recording
-    input?.addEventListener('keydown', e => { if (e.key === 'Escape' && dict.state !== 'idle') { e.preventDefault(); cancelDictation('Cancelled'); } });
+    $('#composer')?.addEventListener('keydown', e => { if (e.key === 'Escape' && dict.state !== 'idle') { e.preventDefault(); e.stopPropagation(); cancelDictation('Cancelled'); micBtn.focus(); } }); // stopPropagation: Esc here must not also stop a reply
   }
 
   /* ================= 2. Voice Mode ================= */
