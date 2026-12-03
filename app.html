@@ -830,11 +830,11 @@ import * as Src from './assets/x/sources.js';
 import { pick as pickModel } from './assets/x/caps.js';
 import { classify, shouldSearch, chain, Health, shouldFallback } from './assets/x/router.js';
 import { withPersona, normLevel, LEVELS, userProfile } from './assets/x/persona.js';
-import { cleanRewrite } from './assets/x/humanize-post.js';
-import { factCheck, signalsHtml } from './assets/x/humanize-stats.js';
+import { cleanRewrite, matchesHumanizerDraft } from './assets/x/humanize-post.js';
+import { signalsHtml } from './assets/x/humanize-stats.js';
 import { extraGuides } from './assets/x/humanize-prompt.js';
 import { isPlannerRequest, followUpTaskIds, verifyAgainstState, failedResults } from './assets/x/planner-intent.js';
-import { splitDocument, needsChunks, minWordsFor, partNote } from './assets/x/humanize-chunks.js';
+import { splitDocument, needsChunks, minWordsFor, isCompleteRewrite, partNote } from './assets/x/humanize-chunks.js';
 import { chatVoiceSample } from './assets/x/voice.js';
 import { retrieveMemory, retrieveNotes, wrapUntrusted, extractPersonalMemories, preferredName } from './assets/x/memory.js';
 import { LIMITS, fmtSize, fmtTime, sniff, IMG_OK, VID_OK, videoSampleTimes, validateVisualPayload } from './assets/x/media.js';
@@ -1146,15 +1146,15 @@ function render() {
 let hzWasActive = false;
 function hzView(v) { const g = $('#hz-form'); if (!g) return; g.dataset.view = v; for (const b of $('#hz-tabs').querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.view === v)); }
 function syncHumanizer() {
-  const c = chat(), last = c && [...c.messages].reverse().find(m => m.role === 'assistant'), out = $('#hz-output'); if (!out) return;
+  const c = chat(), last = c && [...c.messages].reverse().find(m => m.role === 'assistant'), lastUser = c && [...c.messages].reverse().find(m => m.role === 'user'), out = $('#hz-output'); if (!out) return;
   const source = $('#hz-input').value, sourceWords = source.trim().split(/\s+/).filter(Boolean).length;
   const job = hzJob && hzJob.source === source.trim() ? hzJob : null; // a long essay rewritten in sections
-  const raw = job ? job.parts.join('\n\n') : cleanRewrite(last && last.content || ''), candidateWords = raw.trim().split(/\s+/).filter(Boolean).length;
-  const facts = !job && sourceWords && candidateWords ? factCheck(source, raw) : { missing: [], added: [] };
+  const hasCurrentReply = matchesHumanizerDraft(lastUser, source);
+  const raw = job ? job.parts.join('\n\n') : hasCurrentReply ? cleanRewrite(last && last.content || '') : '';
   const minWords = minWordsFor(sourceWords, { style: $('#hz-style').value, length: $('#hz-length').value, mode: $('#hz-mode').value });
   const active = job ? job.running : (!!busy && asst === 'human');
-  const generationFailed = !!(last && (last.err || last.incomplete));
-  const incomplete = job ? (!active && !!job.error) : !active && sourceWords > 0 && (generationFailed || !candidateWords || candidateWords < minWords || facts.missing.length > 0 || facts.added.length > 0);
+  const generationFailed = !!(hasCurrentReply && last && (last.err || last.incomplete));
+  const incomplete = job ? (!active && !!job.error) : !active && sourceWords > 0 && (generationFailed || !isCompleteRewrite(raw, minWords));
   out.value = job ? (!incomplete && sourceWords ? raw : '') : (!active && !incomplete && sourceWords ? raw : '');
   const has = !!out.value.trim(), words = has ? out.value.trim().split(/\s+/).filter(Boolean).length : 0, card = out.closest('.hz-output-card'), sig = $('#hz-signals');
   if (hzWasActive && !active && has) hzView('out'); hzWasActive = active;
@@ -2080,9 +2080,8 @@ async function hzRunChunks(text, build, cfg) {
       if (job.cancelled) break;
       if (!r || r.role !== 'assistant') { why = 'Viora did not answer'; continue; }
       if (r.err || r.incomplete) { why = String(r.incomplete || 'the answer was cut off'); continue; }
-      const out = cleanRewrite(r.content || ''), f = factCheck(parts[i], out);
-      if (hzWords(out) < need) { why = 'the rewrite stopped early'; continue; }
-      if (f.missing.length || f.added.length) { why = f.missing.length ? 'details from your draft were missing' : 'it introduced numbers that are not in your draft'; continue; }
+      const out = cleanRewrite(r.content || '');
+      if (!isCompleteRewrite(out, need)) { why = 'the rewrite stopped early'; continue; }
       ok = out;
     }
     if (job.cancelled) break;
