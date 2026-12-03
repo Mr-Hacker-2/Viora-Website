@@ -48,6 +48,7 @@ const I = {
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   pause: '<path d="M8 5.5v13M16 5.5v13"/>',
   play: '<path d="M8 5.5v13l11-6.5z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
   speaker: '<path d="M11 5L6 9H2.5v6H6l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   speakerOff: '<path d="M11 5L6 9H2.5v6H6l5 4zM16 9.5l5 5M21 9.5l-5 5"/>',
   wave: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
@@ -191,6 +192,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     overlay.innerHTML =
       '<div class="vm-bg" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div>' +
       '<div class="vm-top"><span class="vm-badge">' + svg('wave', 16) + '<span>Speak with Viora</span></span><span class="vm-asst" id="vm-asst"></span>' +
+      '<button type="button" class="vm-setbtn" id="vm-setbtn" aria-expanded="false" aria-controls="vm-panel" aria-label="Voice settings">' + svg('gear', 18) + '<span>Settings</span></button>' +
       '<button type="button" class="vm-x" id="vm-close" aria-label="Exit Voice Mode">' + svg('close') + '</button></div>' +
       '<div class="vm-stage">' +
         '<button type="button" class="vm-orb" id="vm-orb" data-state="ready" aria-describedby="vm-hint"><i class="vm-glow"></i><i class="vm-ring"></i><i class="vm-ring r2"></i><i class="vm-spin"></i><span class="vm-bars" aria-hidden="true">' + bars + '</span><span class="vm-core" id="vm-core"><i class="vm-swirl"></i><span class="vm-ico" id="vm-ico">' + svg('mic', 44) + '</span></span></button>' +
@@ -198,13 +200,20 @@ export function initVoice(host, { win = window, doc = document } = {}) {
         '<p class="vm-hint" id="vm-hint"></p>' +
         '<div class="vm-caption" id="vm-caption" hidden></div>' +
       '</div>' +
-      '<div class="vm-tray" id="vm-tray" hidden role="group" aria-label="Choose Viora’s voice">' + chips + '</div>' +
+      '<div class="vm-panel" id="vm-panel" hidden role="group" aria-label="Voice settings">' +
+        '<div class="vm-panel-head"><b>Voice settings</b><button type="button" class="vm-done" id="vm-done">Done</button></div>' +
+        '<div class="vm-tray" id="vm-tray" role="group" aria-label="Choose who is talking">' + chips + '</div>' +
+        '<label class="vm-row" id="vm-device-row" hidden><span>Voice</span><select id="vm-device"></select></label>' +
+        '<label class="vm-row"><span>Speed <b id="vm-rate-v"></b></span><input type="range" id="vm-rate" min="0.7" max="1.5" step="0.05"></label>' +
+        '<label class="vm-row"><span>Replies aloud</span><input type="checkbox" id="vm-speak"></label>' +
+        '<label class="vm-row"><span>Keep listening after each reply</span><input type="checkbox" id="vm-auto"></label>' +
+        '<button type="button" class="vm-done" id="vm-test">Play sample</button>' +
+      '</div>' +
       '<div class="vm-bottom">' +
         '<button type="button" class="vm-ctl vm-micbtn" id="vm-micmute" aria-pressed="false" aria-label="Microphone on. Tap to mute">' + svg('mic') + '<span>Mic on</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-pause" hidden aria-label="Pause speech">' + svg('pause') + '<span>Pause</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-stop" hidden aria-label="Stop speaking">' + svg('stop') + '<span>Stop</span></button>' +
-        '<button type="button" class="vm-ctl" id="vm-replay" hidden aria-label="Replay the last answer">' + svg('replay') + '<span>Replay</span></button>' +
-        '<button type="button" class="vm-ctl" id="vm-voice" hidden aria-expanded="false" aria-controls="vm-tray" aria-label="Choose a voice">' + svg('wave') + '<span>Voice</span></button>' +
+        '<button type="button" class="vm-ctl" id="vm-replay" hidden aria-label="Replay the last answer">' + svg('replay') + '<span>Replay</span></button>' + svg('wave') + '<span>Voice</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-mute" aria-pressed="false" aria-label="Spoken replies on">' + svg('speaker') + '<span>Replies aloud</span></button>' +
         '<button type="button" class="vm-ctl vm-end" id="vm-end" aria-label="Exit Voice Mode">' + svg('close') + '<span>End</span></button>' +
       '</div>';
@@ -216,21 +225,45 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     $('#vm-stop', overlay).addEventListener('click', () => { if (vm.state !== 'speaking') return; vm.turn++; tts.stop(); tts.cancelPrefetch(); setVm('ready', 'Stopped. Tap to talk.', ''); });
     $('#vm-replay', overlay).addEventListener('click', replayLast);
     $('#vm-micmute', overlay).addEventListener('click', () => setMicMuted(!vm.micMuted));
-    $('#vm-voice', overlay).addEventListener('click', () => { const t = $('#vm-tray', overlay); t.hidden = !t.hidden; $('#vm-voice', overlay).setAttribute('aria-expanded', String(!t.hidden)); syncVoiceChips(); });
+    $('#vm-setbtn', overlay).addEventListener('click', () => togglePanel($('#vm-panel', overlay).hidden));
+    $('#vm-done', overlay).addEventListener('click', () => togglePanel(false));
     $('#vm-tray', overlay).addEventListener('click', e => {
       const c = e.target.closest('.vm-chip'); if (!c) return;
       settings.voiceURI = c.dataset.voice; save(); syncVoiceChips(); fillVoices();
-      if (vm.state === 'ready' || vm.state === 'error') { // a short preview, never while listening (it would be heard by the microphone)
-        const name = NEURAL_VOICES.find(v => v.voiceURI === c.dataset.voice)?.name || 'Viora';
-        tts.prime(); tts.speak('Hi, I’m ' + name + '. This is how I sound.', { id: 'preview', voiceURI: settings.voiceURI, rate: settings.rate }).then(how => { if (how === 'error') host.toast(tts.lastError || 'Could not play the voice preview.'); });
-      }
+      preview(NEURAL_VOICES.find(v => v.voiceURI === c.dataset.voice)?.name);
     });
+    $('#vm-device', overlay).addEventListener('change', e => { settings.voiceURI = e.target.value; save(); fillVoices(); preview(); });
+    $('#vm-rate', overlay).addEventListener('input', e => { settings.rate = normalizeSettings({ rate: e.target.value }).rate; syncSettingsUi(); });
+    $('#vm-rate', overlay).addEventListener('change', save);
+    $('#vm-speak', overlay).addEventListener('change', e => { settings.speak = e.target.checked; if (!settings.speak) tts.stop(); save(); syncSettingsUi(); syncOverlayControls(); });
+    $('#vm-auto', overlay).addEventListener('change', e => { settings.auto = e.target.checked; save(); syncSettingsUi(); });
+    $('#vm-test', overlay).addEventListener('click', () => preview(NEURAL_VOICES.find(v => v.voiceURI === settings.voiceURI)?.name));
     $('#vm-mute', overlay).addEventListener('click', () => { settings.speak = !settings.speak; save(); if (!settings.speak) tts.stop(); syncSettingsUi(); syncOverlayControls(); });
     overlay.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { e.preventDefault(); closeVoiceMode(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); if (panelOpen()) togglePanel(false); else closeVoiceMode(); return; }
       if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setMicMuted(!vm.micMuted); return; }
-      if (e.key === 'Tab') { const f = [...overlay.querySelectorAll('button:not([hidden])')].filter(b => b.offsetParent !== null || b === doc.activeElement); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); } }
+      if (e.key === 'Tab') { const f = [...overlay.querySelectorAll('button:not([hidden]), input:not(:disabled), select')].filter(b => b.offsetParent !== null || b === doc.activeElement); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); } }
     });
+  }
+  const panelOpen = () => !!overlay && !$('#vm-panel', overlay).hidden;
+  /* Opening the settings stops listening and talking, so the microphone never hears a voice sample. Closing goes back to listening. */
+  function togglePanel(on) {
+    if (!overlay || panelOpen() === on) return;
+    $('#vm-panel', overlay).hidden = !on; overlay.classList.toggle('vm-setting', on);
+    $('#vm-setbtn', overlay).setAttribute('aria-expanded', String(on));
+    if (on) {
+      if (vm.state === 'listening') { if (vm.rec) { vm.rec.cancel(); vm.rec = null; } vm.turn++; setVm('ready', '', ''); }
+      else if (vm.state === 'speaking') { vm.turn++; tts.stop(); tts.cancelPrefetch(); setVm('ready', '', ''); }
+      fillVoices(); syncSettingsUi(); $('#vm-done', overlay).focus();
+    } else {
+      tts.stop(); $('#vm-setbtn', overlay).focus();
+      if (vm.state === 'ready') { vm.empties = 0; listen(); }
+    }
+  }
+  /* A short sample, only when idle (never while a reply is on its way). */
+  function preview(name) {
+    if (!settings.speak || !tts.supported || (vm.state !== 'ready' && vm.state !== 'error' && vm.state !== 'muted')) return;
+    tts.prime(); tts.speak('Hi, I’m ' + (name || 'Viora') + '. This is how I sound.', { id: 'preview', voiceURI: settings.voiceURI, rate: settings.rate }).then(how => { if (how === 'error') host.toast(tts.lastError || 'Could not play the voice preview.'); });
   }
   function syncVoiceChips() {
     if (!overlay) return;
@@ -256,8 +289,8 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     $('#vm-stop', overlay).hidden = !speaking;
     $('#vm-replay', overlay).hidden = !(vm.last && settings.speak && tts.supported && (vm.state === 'ready' || vm.state === 'error' || vm.state === 'listening')); // also while listening: Viora starts listening as soon as it stops talking
     const mm = $('#vm-micmute', overlay); overlay.dataset.mic = vm.micMuted ? 'muted' : 'on'; mm.setAttribute('aria-pressed', String(vm.micMuted)); mm.innerHTML = svg(vm.micMuted ? 'micOff' : 'mic') + '<span>' + (vm.micMuted ? 'Mic muted' : 'Mic on') + '</span>'; mm.setAttribute('aria-label', vm.micMuted ? 'Microphone muted. Tap to unmute' : 'Microphone on. Tap to mute');
-    $('#vm-voice', overlay).hidden = !neural;
-    if (!neural) $('#vm-tray', overlay).hidden = true;
+    $('#vm-tray', overlay).hidden = !neural;
+    $('#vm-device-row', overlay).hidden = neural || !tts.supported;
     const paused = st.status === 'paused'; $('#vm-orb', overlay).dataset.paused = String(paused && speaking);
     p.innerHTML = svg(paused ? 'play' : 'pause') + '<span>' + (paused ? 'Resume' : 'Pause') + '</span>'; p.setAttribute('aria-label', paused ? 'Resume speech' : 'Pause speech');
     m.hidden = !tts.supported; m.setAttribute('aria-pressed', String(!settings.speak)); m.innerHTML = svg(settings.speak ? 'speaker' : 'speakerOff') + '<span>' + (settings.speak ? 'Replies aloud' : 'Replies muted') + '</span>';
@@ -281,6 +314,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   function closeVoiceMode() {
     if (!vm.open) return;
     vm.open = false; vm.turn++;
+    $('#vm-panel', overlay).hidden = true; overlay.classList.remove('vm-setting'); $('#vm-setbtn', overlay).setAttribute('aria-expanded', 'false');
     if (vm.rec) { vm.rec.cancel(); vm.rec = null; }
     if (vm.ctl) { vm.ctl.abort(); vm.ctl = null; }
     tts.stop(); tts.cancelPrefetch(); // an answer still being written finishes in the chat, silently
@@ -303,6 +337,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
 
   async function listen(note = '') {
     if (!vm.open) return;
+    if (panelOpen()) { setVm('ready', '', ''); return; } // no recording while the settings are open
     if (vm.micMuted) { if (vm.rec) { vm.rec.cancel(); vm.rec = null; } tts.stop(); vm.turn++; setVm('muted', '', note || ''); return; }
     tts.stop(); if (vm.ctl) { vm.ctl.abort(); vm.ctl = null; }
     const turn = ++vm.turn;
@@ -495,6 +530,9 @@ export function initVoice(host, { win = window, doc = document } = {}) {
   /* settings dialog */
   const sMode = $('#vs-mode'), sSpeak = $('#vs-speak'), sAuto = $('#vs-auto'), sVoice = $('#vs-voice'), sRate = $('#vs-rate'), sRateV = $('#vs-rate-v'), sTest = $('#vs-test'), sNote = $('#vs-note');
   function fillVoices() {
+    fillSelect(sVoice); fillSelect(overlay && $('#vm-device', overlay)); syncVoiceChips();
+  }
+  function fillSelect(sVoice) {
     if (!sVoice) return;
     const all = tts.voices(), esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const opt = v => '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + (neural ? '' : ' (' + esc(v.lang) + ')') + '</option>';
@@ -513,6 +551,11 @@ export function initVoice(host, { win = window, doc = document } = {}) {
     if (sRate) { sRate.value = String(settings.rate); if (sRateV) sRateV.textContent = settings.rate.toFixed(2).replace(/0$/, '') + '×'; }
     const noTts = !tts.supported; for (const el of [sSpeak, sAuto, sVoice, sRate, sTest]) if (el) el.disabled = noTts;
     if (sNote) sNote.textContent = noTts ? 'This browser cannot speak replies. Voice Mode will show answers as text.' : '';
+    if (overlay) { // the same settings, inside Voice Mode
+      $('#vm-rate', overlay).value = String(settings.rate); $('#vm-rate-v', overlay).textContent = settings.rate.toFixed(2).replace(/0$/, '') + '×';
+      $('#vm-speak', overlay).checked = settings.speak; $('#vm-auto', overlay).checked = settings.auto;
+      for (const id of ['#vm-speak', '#vm-auto', '#vm-rate', '#vm-test']) $(id, overlay).disabled = noTts;
+    }
     syncVmButton();
   }
   if (sMode) {
