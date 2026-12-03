@@ -7,6 +7,8 @@
 export const CHUNK_WORDS = 900, SINGLE_LIMIT = 1100;
 const count = t => (String(t || '').match(/\S+/g) || []).length;
 
+export const isCompleteRewrite = (text, minimum) => count(text) >= minimum;
+
 export function splitDocument(text, maxWords = CHUNK_WORDS) {
   const paras = String(text || '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
   const pieces = [];

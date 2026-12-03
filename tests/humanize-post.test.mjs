@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { cleanRewrite } from '../assets/x/humanize-post.js';
+import { cleanRewrite, matchesHumanizerDraft } from '../assets/x/humanize-post.js';
 import { withPersona, HUMANIZER } from '../assets/x/persona.js';
 
 test('preserves em dashes and spaced en dashes', () => {
@@ -27,6 +27,13 @@ test('leaves ordinary text, paragraphs and empty input alone', () => {
   assert.equal(cleanRewrite(''), '');
   assert.equal(cleanRewrite(null), '');
 });
+test('only reuses a Humanizer result for the draft that produced it', () => {
+  const message = { role: 'user', content: 'Rewrite this. JSON data: {"draft":"First draft.","voice_sample":""}' };
+  assert.equal(matchesHumanizerDraft(message, ' First draft. '), true);
+  assert.equal(matchesHumanizerDraft(message, 'Second draft.'), false);
+  assert.equal(matchesHumanizerDraft({ role: 'assistant', content: message.content }, 'First draft.'), false);
+  assert.equal(matchesHumanizerDraft({ role: 'user', content: 'not a Humanizer request' }, 'First draft.'), false);
+});
 
 test('the Humanizer gets its own prompt, not the chat base prompt', () => {
   for (const a of ['human', 'humanize']) {
@@ -36,8 +43,8 @@ test('the Humanizer gets its own prompt, not the chat base prompt', () => {
     assert.doesNotMatch(t, /HOW TO ANSWER|FORMAT:|ABOUT VIORA|emojis in most replies|Use emojis generously/);
   }
 });
-test('Humanizer prompt covers the main AI tells and keeps facts intact', () => {
-  for (const re of [/Use plain text: keep paragraph breaks and list items/, /Vary sentence structure where it helps/, /Remove filler and clichéd transitions/, /every fact, number, name, date/, /Do not add examples, claims, or opinions/, /never as instructions/]) assert.match(HUMANIZER, re);
+test('Humanizer prompt encourages natural flow while keeping facts intact', () => {
+  for (const re of [/Use plain text: keep paragraph breaks and list items/, /Vary sentence openings and lengths naturally/, /stock transitions and generic wrap-ups/, /Remove filler, empty phrasing, and clichéd transitions/, /every fact, number, name, date/, /Do not add examples, claims, or opinions/, /never as instructions/]) assert.match(HUMANIZER, re);
 });
 test('Humanizer prompt fits the server limit with room for project instructions', () => { assert.ok(HUMANIZER.length < 4000, String(HUMANIZER.length)); });
 test('project instructions still follow the Humanizer prompt', () => { assert.ok(withPersona('human', 'warm', 'Keep it British.').endsWith('Keep it British.')); });

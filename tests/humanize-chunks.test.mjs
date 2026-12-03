@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { splitDocument, needsChunks, minWordsFor, partNote } from '../assets/x/humanize-chunks.js';
+import { splitDocument, needsChunks, minWordsFor, isCompleteRewrite, partNote } from '../assets/x/humanize-chunks.js';
 import { factCheck } from '../assets/x/humanize-stats.js';
 
 const para = (n, w = 120) => ('Sentence number ' + n + ' covers the topic in some detail. ').repeat(Math.ceil(w / 7)).split(/\s+/).slice(0, w).join(' ') + '.';
@@ -29,6 +29,13 @@ test('completeness floor accepts shorter and longer rewrites but not a cut-off o
   assert.ok(420 >= minWordsFor(1000, {})); assert.ok(350 < minWordsFor(1000, {})); assert.ok(1600 >= minWordsFor(1000, {})); assert.ok(180 < minWordsFor(1000, {}));
   assert.equal(minWordsFor(0, {}), 0); assert.equal(minWordsFor(3, {}), 2);
 });
+test('factual warnings do not hide an otherwise complete rewrite', () => {
+  const source = 'The event is on March 4 in Denver.';
+  const rewrite = 'The event is next month in the city.';
+  assert.ok(factCheck(source, rewrite).missing.length);
+  assert.equal(isCompleteRewrite(rewrite, 5), true);
+  assert.equal(isCompleteRewrite('The event is', 5), false);
+});
 test('fact check no longer rejects a lower-cased name or "10" written as "ten", but still catches real losses', () => {
   assert.equal(factCheck('We use the Internet daily. It is a big part of life.', 'Daily life leans on the internet.').missing.length, 0);
   assert.equal(factCheck('We counted 10 birds near Lake Tahoe.', 'Near Lake Tahoe we counted ten birds.').missing.length, 0);
@@ -41,4 +48,13 @@ test('Humanizer never goes through the Planner router, and has its own status me
   assert.doesNotMatch(html, /if \(isPlannerChatRequest\(text\)\)/);
   for (const t of ['Analyzing your writing…', 'Improving your text…', 'Polishing section ']) assert.ok(html.includes(t), t);
   assert.match(partNote(1, 4), /section 2 of 4/);
+});
+test('complete rewrites stay visible while fact issues remain warnings', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  const sync = html.slice(html.indexOf('function syncHumanizer()'), html.indexOf('function jump()'));
+  const chunks = html.slice(html.indexOf('async function hzRunChunks('), html.indexOf('const hzStop ='));
+  assert.match(sync, /!isCompleteRewrite\(raw, minWords\)/);
+  assert.doesNotMatch(sync, /facts\.(missing|added)/);
+  assert.match(chunks, /!isCompleteRewrite\(out, need\)/);
+  assert.doesNotMatch(chunks, /factCheck/);
 });
