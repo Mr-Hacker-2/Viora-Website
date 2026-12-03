@@ -52,7 +52,7 @@ export function getPosition(geo = globalThis.navigator && globalThis.navigator.g
     geo.getCurrentPosition(
       p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
       e => no(Object.assign(new Error(e && e.message ? e.message : 'Location was not shared.'), { code: e && e.code === 1 ? 'denied' : e && e.code === 3 ? 'timeout' : 'unavailable' })),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5 * 60e3 }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
   });
 }
@@ -60,10 +60,10 @@ export function getPosition(geo = globalThis.navigator && globalThis.navigator.g
 /** Why a location could not be shared, in words for the person. */
 export function describeFailure(err) {
   const code = err && err.code;
-  if (code === 'denied') return 'Location is blocked for this site. You can allow it in your browser’s site settings, or just tell Viora which city or area you mean.';
-  if (code === 'timeout') return 'Your device took too long to find its location. Tell Viora which city or area you mean, or try again.';
-  if (code === 'unsupported') return 'This browser cannot share a location. Tell Viora which city or area you mean.';
-  return 'Your location could not be found. Tell Viora which city or area you mean.';
+  if (code === 'denied') return 'Location access was denied. Allow it in your browser’s site settings and retry, or enter a city or area.';
+  if (code === 'timeout') return 'Your device took too long to find its location. Retry, or enter a city or area.';
+  if (code === 'unsupported') return 'This browser cannot share a location. Retry in a supported browser, or enter a city or area.';
+  return 'Your device location is unavailable. Retry, or enter a city or area.';
 }
 
 const post = (api, token, body, fetchFn) => fetchFn(api + '/api/location', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });

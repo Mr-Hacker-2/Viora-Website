@@ -53,7 +53,11 @@
 .weather-day-temps{display:flex;gap:5px;font:600 11px var(--sans,system-ui);font-variant-numeric:tabular-nums}
 .weather-day-temps span{color:var(--wx-muted)}
 .weather-day-rain{font:500 10px var(--sans,system-ui);color:#9ec1ff}
-.weather-credit{margin-top:14px;text-align:right;font:500 10px var(--sans,system-ui);color:var(--wx-muted);opacity:.85}
+.weather-credit{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font:500 10px var(--sans,system-ui);color:var(--wx-muted);opacity:.9}
+.weather-refresh{padding:7px 10px;border:1px solid var(--wx-line);border-radius:10px;background:#ffffff14;color:var(--wx-ink);font:650 11px var(--sans,system-ui);cursor:pointer;transition:background .18s,transform .18s}
+.weather-refresh:hover{background:#ffffff2b;transform:translateY(-1px)}
+.weather-refresh:disabled{opacity:.6;cursor:wait;transform:none}
+.weather-refresh:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @keyframes weather-arrive{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes wx-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @media(max-width:620px){
