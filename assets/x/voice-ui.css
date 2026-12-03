@@ -233,6 +233,21 @@ body.vm-on { overflow: hidden; }
 /* voice picker */
 .vm-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 4px 0 12px; animation: vm-in .2s ease-out; }
 .vm-tray[hidden] { display: none; }
+
+/* settings button and panel: while open it takes the place of the orb */
+.vm-setbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 13.5px; color: #f5f0ff; cursor: pointer; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); }
+.vm-setbtn:hover, .vm-setbtn[aria-expanded="true"] { background: rgba(124, 58, 237, .5); }
+.vm-setbtn + .vm-x { margin-left: 0; }
+.vm.vm-setting .vm-stage, .vm.vm-setting .vm-bottom { display: none; }
+.vm-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; width: min(520px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 2px; }
+.vm-panel[hidden] { display: none; }
+.vm-panel > * { flex-shrink: 0; }
+.vm-panel-head, .vm-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vm-row { min-height: 48px; padding: 6px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); font-size: 14px; }
+.vm-row[hidden] { display: none; }
+.vm-row input { accent-color: #a78bfa; } .vm-row input[type="checkbox"] { width: 20px; height: 20px; }
+.vm-row select { max-width: 60%; font: inherit; color: #f5f0ff; background: #2a1458; border: 1px solid rgba(255, 255, 255, .15); border-radius: 10px; padding: 6px; }
+.vm-done { align-self: center; font: inherit; font-size: 13.5px; color: #f5f0ff; cursor: pointer; padding: 9px 18px; border-radius: 999px; background: rgba(124, 58, 237, .55); border: 1px solid rgba(233, 213, 255, .4); }
 .vm-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 92px; padding: 8px 14px; border-radius: 16px; font: inherit; color: #f5f0ff; cursor: pointer; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); transition: background .2s, border-color .2s, transform .2s; }
 .vm-chip b { font-size: 13.5px; font-weight: 600; } .vm-chip small { font-size: 11px; opacity: .6; }
 .vm-chip:hover { background: rgba(255, 255, 255, .13); transform: translateY(-1px); }
@@ -276,3 +291,4 @@ body.vm-on { overflow: hidden; }
 .vm[data-state="muted"] .vm-bg .a { background: radial-gradient(circle, #64748b, transparent 66%); opacity: .4; }
 .vm[data-state="muted"] .vm-status { color: #cbd5e1; }
 @media (prefers-reduced-motion: reduce) { .vm-micbtn svg { transition: none; } }
+@media (max-width: 480px) { .vm-badge { white-space: nowrap; } .vm-asst { display: none; } .vm-setbtn span { display: none; } }
