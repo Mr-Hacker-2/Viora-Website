@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { detectContext, extraGuides, TONES, LENGTHS, NATURAL_RULES, GRADE5_GUIDE } from '../assets/x/humanize-prompt.js';
+import { detectContext, extraGuides, TONES, LENGTHS, NATURAL_RULES, GRADE5_GUIDE, MIDDLE_GUIDE } from '../assets/x/humanize-prompt.js';
 import { HUMANIZER } from '../assets/x/persona.js';
 
 test('detects the kind of text', () => {
@@ -35,4 +35,9 @@ test('5th grade style asks for mistakes instead of fixing them, except in gramma
   assert.ok(g.includes(GRADE5_GUIDE));
   assert.ok(!g.includes('fix any grammar') && !g.includes(NATURAL_RULES));
   assert.ok(!extraGuides({ text: 'Some draft text.', style: 'grade5', mode: 'grammar' }).includes(GRADE5_GUIDE));
+});
+
+test('middle school style uses its own guide and skips the grammar fix', () => {
+  const g = extraGuides({ text: 'Some draft text.', style: 'middle' });
+  assert.ok(g.includes(MIDDLE_GUIDE) && !g.includes(GRADE5_GUIDE) && !g.includes('fix any grammar'));
 });
