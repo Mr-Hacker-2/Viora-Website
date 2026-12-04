@@ -41,3 +41,9 @@ test('middle school style uses its own guide and skips the grammar fix', () => {
   const g = extraGuides({ text: 'Some draft text.', style: 'middle' });
   assert.ok(g.includes(MIDDLE_GUIDE) && !g.includes(GRADE5_GUIDE) && !g.includes('fix any grammar'));
 });
+
+test('student styles drop the instructions that hold on to the original wording', () => {
+  const g = extraGuides({ text: 'Furthermore, this study presents a hypothesis.', style: 'middle', tone: 'formal' });
+  assert.ok(!g.includes('keep the original wording') && !g.includes('academic writing') && !g.includes(TONES.formal));
+  assert.ok(g.includes('Rewrite every sentence'));
+});
