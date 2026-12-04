@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { detectContext, extraGuides, TONES, LENGTHS, NATURAL_RULES } from '../assets/x/humanize-prompt.js';
+import { detectContext, extraGuides, TONES, LENGTHS, NATURAL_RULES, GRADE5_GUIDE } from '../assets/x/humanize-prompt.js';
 import { HUMANIZER } from '../assets/x/persona.js';
 
 test('detects the kind of text', () => {
@@ -28,4 +28,11 @@ test('panel exposes the new controls, they persist and feed the prompt', async (
 test('natural-writing rules apply to rewrites, not to minimal-edit modes', () => {
   assert.ok(extraGuides({ text: 'Some draft text.' }).includes(NATURAL_RULES));
   for (const mode of ['light', 'grammar', 'voice']) assert.ok(!extraGuides({ text: 'Some draft text.', mode }).includes(NATURAL_RULES));
+});
+
+test('5th grade style asks for mistakes instead of fixing them, except in grammar-only mode', () => {
+  const g = extraGuides({ text: 'Some draft text.', style: 'grade5' });
+  assert.ok(g.includes(GRADE5_GUIDE));
+  assert.ok(!g.includes('fix any grammar') && !g.includes(NATURAL_RULES));
+  assert.ok(!extraGuides({ text: 'Some draft text.', style: 'grade5', mode: 'grammar' }).includes(GRADE5_GUIDE));
 });
