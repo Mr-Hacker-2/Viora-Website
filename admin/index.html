@@ -45,7 +45,7 @@
 <link rel="stylesheet" href="labs-admin.css">
 <link rel="stylesheet" href="site-control.css">
 <link rel="stylesheet" href="viora-theme.css">
-<link rel="stylesheet" href="console.css?v=aurora1">
+<link rel="stylesheet" href="console.css?v=clean1">
 </head>
 <body>
 <div id="gate" class="gate" role="status" aria-live="polite">
@@ -72,12 +72,15 @@
       <button data-view="overview" aria-current="true"><span class="ico">◈</span>Overview</button>
       <button data-view="users"><span class="ico">♙</span>Users</button>
       <button data-view="storage"><span class="ico">▤</span>Backblaze Storage</button>
+      <div class="nav-label">AI</div>
       <button data-view="models"><span class="ico">✦</span>AI models</button>
       <button data-view="voice"><span class="ico">♪</span>Voice</button>
+      <div class="nav-label">SYSTEM</div>
       <button data-view="monitoring"><span class="ico">⌁</span>API monitoring</button>
       <button data-view="analytics"><span class="ico">▥</span>Analytics</button>
       <button data-view="health"><span class="ico">◉</span>System health</button>
       <button data-view="activity"><span class="ico">≋</span>Audit log</button>
+      <div class="nav-label">CONTENT</div>
       <button data-view="features"><span class="ico">⚙</span>Features</button>
       <button data-view="labs"><span class="ico">⚗</span>Labs Management</button>
       <button data-view="feedback"><span class="ico">✉</span>Feedback</button>
@@ -117,7 +120,7 @@
           <article class="card"><div class="card-head"><h3>Admin diagnostics</h3><span class="subtle">Client-side</span><button class="btn" id="copy-api" type="button">Copy API base</button></div><div class="card-body"><div class="health-list" id="admin-diagnostics"></div></div></article>
           <article class="card"><div class="card-head"><h3>Quick actions</h3><span class="subtle">Common admin tasks</span></div><div class="card-body"><div class="toolbar" style="margin:0"><button class="btn" data-goto="users" type="button">Manage users</button><button class="btn" data-goto="storage" type="button">Inspect storage</button><button class="btn" data-goto="health" type="button">Check health</button><button class="btn" data-goto="activity" type="button">Audit log</button><button class="btn" data-goto="labs" type="button">Labs CMS</button></div><p class="subtle" style="margin-top:12px;line-height:1.6">Use these shortcuts for the most common admin workflows. All actions still require server-verified administrator access.</p></div></article>
         </div>
-        <h3 style="font-size:13px;margin:20px 0 10px;color:#e8e0fb">Metrics the current services do not provide</h3>
+        <h3 style="font-size:13px;margin:20px 0 10px;color:var(--muted)">Metrics the current services do not provide</h3>
         <div class="grid unavailable-grid">
           <article class="card unavail"><h3>Conversations</h3><p>Chat history is stored on users’ devices, so the server cannot provide a total.</p><span class="badge">Unavailable</span></article>
           <article class="card unavail"><h3>Files and uploads</h3><p>Files are processed for a request and are not stored as an account metric.</p><span class="badge">Unavailable</span></article>
