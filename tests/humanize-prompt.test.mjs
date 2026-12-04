@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { detectContext, extraGuides, TONES, LENGTHS } from '../assets/x/humanize-prompt.js';
+import { detectContext, extraGuides, TONES, LENGTHS, NATURAL_RULES } from '../assets/x/humanize-prompt.js';
 import { HUMANIZER } from '../assets/x/persona.js';
 
 test('detects the kind of text', () => {
@@ -23,4 +23,9 @@ test('panel exposes the new controls, they persist and feed the prompt', async (
   for (const id of ['hz-tone', 'hz-length', 'hz-preserve', 'hz-grammar', 'hz-simplify', 'hz-reset', 'hz-tabs']) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(html, /value="concise"/); assert.match(html, /concise: 'Remove unnecessary words/); assert.ok(HUMANIZER.includes('concise ='));
   assert.match(html, /\+ voiceGuide \+ extras \+/); assert.match(html, /\(original ' \+ sourceWords/);
+});
+
+test('natural-writing rules apply to rewrites, not to minimal-edit modes', () => {
+  assert.ok(extraGuides({ text: 'Some draft text.' }).includes(NATURAL_RULES));
+  for (const mode of ['light', 'grammar', 'voice']) assert.ok(!extraGuides({ text: 'Some draft text.', mode }).includes(NATURAL_RULES));
 });

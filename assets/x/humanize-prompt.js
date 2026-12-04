@@ -33,8 +33,21 @@ export const LENGTHS = {
   longer: 'Length: expand it modestly (about 20 to 30 percent) by clarifying and connecting ideas that are already there; add no new facts, examples, numbers or claims.'
 };
 
+/* Habits that make a rewrite read as machine-written. Left out on purpose: adding examples or numbers (that invents facts)
+   and cutting hedges (that changes how certain the writer is). */
+export const NATURAL_RULES = [
+  'Vary sentence length: let some short sentences sit among longer ones, without chopping ideas apart.',
+  'Replace stock words such as delve, crucial, robust, seamless, leverage, tapestry and realm with the plain word the writer would use.',
+  'Drop stock transitions such as Moreover, Furthermore and Additionally when the sentences already connect.',
+  'Do not end with a recap or a closing remark that the draft does not have.',
+  'Do not default to groups of three or to "not only X but also Y" constructions.',
+  'Prefer commas and full stops to em dashes and semicolons.',
+  'Copy quoted text word for word.'
+].join(' ');
+const LIGHT_MODES = ['light', 'grammar', 'voice'];
+
 /* extraGuides -> one string appended to the Humanizer request ('' when nothing extra is on). */
-export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserve = true, grammar = true, simplify = false } = {}) {
+export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserve = true, grammar = true, simplify = false, mode = 'standard' } = {}) {
   const ctx = detectContext(text), out = [];
   if (ctx.guide) out.push('The text looks like ' + ctx.guide + '. Do not change its purpose.');
   if (TONES[tone]) out.push(TONES[tone]);
@@ -42,6 +55,7 @@ export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserv
   out.push(preserve ? 'Preserve the original meaning strictly: if a change might alter what is claimed, keep the original wording.' : 'You may reorganise ideas more freely, but never change facts.');
   out.push(grammar ? 'Also fix any grammar, spelling and punctuation errors.' : 'Leave grammar and punctuation as written unless a sentence is unclear.');
   if (simplify) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
+  if (!LIGHT_MODES.includes(mode)) out.push(NATURAL_RULES); // minimal-edit modes keep the writer's own habits
   out.push('Always return the complete rewritten text, never a summary, a partial section or an explanation.');
   return out.join(' ') + ' ';
 }
