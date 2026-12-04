@@ -44,18 +44,27 @@ export const NATURAL_RULES = [
   'Prefer commas and full stops to em dashes and semicolons.',
   'Copy quoted text word for word.'
 ].join(' ');
+/* The 5th grade style. Patterns taken from scored Grade 5 work samples (Oregon Department of Education); no student's text is copied. */
+export const GRADE5_GUIDE = [
+  'Write the way a 5th grader writes: everyday words, mostly short simple sentences, and some that run on, joined with "and" or "so".',
+  'Start several sentences the same way, such as "The", "It", "Also" or "I think", and use plain transitions such as "Then" or "In conclusion".',
+  'Include a few believable mistakes, about two or three per paragraph: a missing comma or period, a missed capital at the start of a sentence, a repeated word, or a mix-up such as "there" and "their".',
+  'Keep it readable, and keep every fact, name, number and quotation correct. These mistakes are intended, so leave them in during any final check.'
+].join(' ');
 const LIGHT_MODES = ['light', 'grammar', 'voice'];
 
 /* extraGuides -> one string appended to the Humanizer request ('' when nothing extra is on). */
-export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserve = true, grammar = true, simplify = false, mode = 'standard' } = {}) {
+export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserve = true, grammar = true, simplify = false, mode = 'standard', style = '' } = {}) {
   const ctx = detectContext(text), out = [];
   if (ctx.guide) out.push('The text looks like ' + ctx.guide + '. Do not change its purpose.');
   if (TONES[tone]) out.push(TONES[tone]);
   if (LENGTHS[length]) out.push(LENGTHS[length]);
   out.push(preserve ? 'Preserve the original meaning strictly: if a change might alter what is claimed, keep the original wording.' : 'You may reorganise ideas more freely, but never change facts.');
-  out.push(grammar ? 'Also fix any grammar, spelling and punctuation errors.' : 'Leave grammar and punctuation as written unless a sentence is unclear.');
-  if (simplify) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
-  if (!LIGHT_MODES.includes(mode)) out.push(NATURAL_RULES); // minimal-edit modes keep the writer's own habits
+  const grade5 = style === 'grade5' && mode !== 'grammar';
+  if (grade5) out.push(GRADE5_GUIDE);
+  else out.push(grammar ? 'Also fix any grammar, spelling and punctuation errors.' : 'Leave grammar and punctuation as written unless a sentence is unclear.');
+  if (simplify && !grade5) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
+  if (!grade5 && !LIGHT_MODES.includes(mode)) out.push(NATURAL_RULES); // minimal-edit modes keep the writer's own habits
   out.push('Always return the complete rewritten text, never a summary, a partial section or an explanation.');
   return out.join(' ') + ' ';
 }
