@@ -51,6 +51,15 @@ export const GRADE5_GUIDE = [
   'Include a few believable mistakes, about two or three per paragraph: a missing comma or period, a missed capital at the start of a sentence, a repeated word, or a mix-up such as "there" and "their".',
   'Keep it readable, and keep every fact, name, number and quotation correct. These mistakes are intended, so leave them in during any final check.'
 ].join(' ');
+/* The middle school style. Patterns from scored Grade 7 work samples (Oregon Department of Education); no student's text is copied. */
+export const MIDDLE_GUIDE = [
+  'Write the way a middle school student writes: clear everyday words, with a few topic words from the draft.',
+  'Mix short, plain sentences with some long ones that pack several ideas together, and let some sentences open the same way, such as "This can" or "They".',
+  'Use simple transitions such as "also", "for example" and "another example", not formal ones.',
+  'Include a few believable mistakes, about one or two per paragraph: a missing comma after an opening "If" or "When", a run-on sentence, or an occasional misspelling.',
+  'Keep every fact, name, number and quotation correct. These mistakes are intended, so leave them in during any final check.'
+].join(' ');
+const STUDENT_GUIDES = { grade5: GRADE5_GUIDE, middle: MIDDLE_GUIDE };
 const LIGHT_MODES = ['light', 'grammar', 'voice'];
 
 /* extraGuides -> one string appended to the Humanizer request ('' when nothing extra is on). */
@@ -60,11 +69,11 @@ export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserv
   if (TONES[tone]) out.push(TONES[tone]);
   if (LENGTHS[length]) out.push(LENGTHS[length]);
   out.push(preserve ? 'Preserve the original meaning strictly: if a change might alter what is claimed, keep the original wording.' : 'You may reorganise ideas more freely, but never change facts.');
-  const grade5 = style === 'grade5' && mode !== 'grammar';
-  if (grade5) out.push(GRADE5_GUIDE);
+  const student = mode === 'grammar' ? '' : STUDENT_GUIDES[style] || '';
+  if (student) out.push(student);
   else out.push(grammar ? 'Also fix any grammar, spelling and punctuation errors.' : 'Leave grammar and punctuation as written unless a sentence is unclear.');
-  if (simplify && !grade5) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
-  if (!grade5 && !LIGHT_MODES.includes(mode)) out.push(NATURAL_RULES); // minimal-edit modes keep the writer's own habits
+  if (simplify && !student) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
+  if (!student && !LIGHT_MODES.includes(mode)) out.push(NATURAL_RULES); // minimal-edit modes keep the writer's own habits
   out.push('Always return the complete rewritten text, never a summary, a partial section or an explanation.');
   return out.join(' ') + ' ';
 }
