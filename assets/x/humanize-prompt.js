@@ -65,11 +65,13 @@ const LIGHT_MODES = ['light', 'grammar', 'voice'];
 /* extraGuides -> one string appended to the Humanizer request ('' when nothing extra is on). */
 export function extraGuides({ text = '', tone = 'keep', length = 'keep', preserve = true, grammar = true, simplify = false, mode = 'standard', style = '' } = {}) {
   const ctx = detectContext(text), out = [];
-  if (ctx.guide) out.push('The text looks like ' + ctx.guide + '. Do not change its purpose.');
-  if (TONES[tone]) out.push(TONES[tone]);
-  if (LENGTHS[length]) out.push(LENGTHS[length]);
-  out.push(preserve ? 'Preserve the original meaning strictly: if a change might alter what is claimed, keep the original wording.' : 'You may reorganise ideas more freely, but never change facts.');
   const student = mode === 'grammar' ? '' : STUDENT_GUIDES[style] || '';
+  // The other guides tell the model to hold on to the draft's wording and register, which cancels a student style.
+  if (ctx.guide && !student) out.push('The text looks like ' + ctx.guide + '. Do not change its purpose.');
+  if (TONES[tone] && !student) out.push(TONES[tone]);
+  if (LENGTHS[length]) out.push(LENGTHS[length]);
+  if (student) out.push('Rewrite every sentence in the student voice. Swap grown-up words and long polished phrasing for ones the student would use, while keeping the meaning.');
+  else out.push(preserve ? 'Preserve the original meaning strictly: if a change might alter what is claimed, keep the original wording.' : 'You may reorganise ideas more freely, but never change facts.');
   if (student) out.push(student);
   else out.push(grammar ? 'Also fix any grammar, spelling and punctuation errors.' : 'Leave grammar and punctuation as written unless a sentence is unclear.');
   if (simplify && !student) out.push('Simplify: replace complicated words and long sentences with plain ones, keeping technical terms that carry meaning.');
