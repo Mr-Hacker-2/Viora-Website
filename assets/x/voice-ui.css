@@ -266,11 +266,11 @@ body.vm-on { overflow: hidden; }
 .vm button:focus-visible { outline: 2px solid var(--v-hi); outline-offset: 3px; }
 
 @media (max-height: 600px) {
-  .vm-stage { gap: 2px; } .vm-orb { --size: clamp(104px, 30vmin, 170px); margin: 18px 0 6px; } .vm-status { margin-top: 4px; font-size: 20px; } .vm-caption { max-height: 4.6em; }
+  .vm-stage { gap: 2px; } .vm-orb { --size: clamp(92px, 26vmin, 170px); margin: 22px 0 18px; } .vm-bars b::before { height: 14px; bottom: calc(var(--size) / 2 + 7px); } .vm-status { margin-top: 4px; font-size: 20px; } .vm-caption { max-height: 4.6em; }
 }
 @media (max-width: 480px) {
   .vm { padding-left: 14px; padding-right: 14px; }
-  .vm-bottom { gap: 8px; } .vm-ctl { height: 44px; padding: 0 14px; font-size: 13.5px; }
+  .vm-bottom { gap: 8px; } .vm-ctl { flex: 1 1 30%; justify-content: center; height: 44px; padding: 0 10px; font-size: 13.5px; white-space: nowrap; }
   .vm-chip { min-width: 0; flex: 1 1 28%; padding: 8px 8px; }
   .vm-caption { font-size: 14.5px; }
 }

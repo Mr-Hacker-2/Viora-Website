@@ -213,7 +213,7 @@ export function initVoice(host, { win = window, doc = document } = {}) {
         '<button type="button" class="vm-ctl vm-micbtn" id="vm-micmute" aria-pressed="false" aria-label="Microphone on. Tap to mute">' + svg('mic') + '<span>Mic on</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-pause" hidden aria-label="Pause speech">' + svg('pause') + '<span>Pause</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-stop" hidden aria-label="Stop speaking">' + svg('stop') + '<span>Stop</span></button>' +
-        '<button type="button" class="vm-ctl" id="vm-replay" hidden aria-label="Replay the last answer">' + svg('replay') + '<span>Replay</span></button>' + svg('wave') + '<span>Voice</span></button>' +
+        '<button type="button" class="vm-ctl" id="vm-replay" hidden aria-label="Replay the last answer">' + svg('replay') + '<span>Replay</span></button>' +
         '<button type="button" class="vm-ctl" id="vm-mute" aria-pressed="false" aria-label="Spoken replies on">' + svg('speaker') + '<span>Replies aloud</span></button>' +
         '<button type="button" class="vm-ctl vm-end" id="vm-end" aria-label="Exit Voice Mode">' + svg('close') + '<span>End</span></button>' +
       '</div>';
