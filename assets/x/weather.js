@@ -1,6 +1,7 @@
+import { weatherArt } from './weather-art.js';
 const CACHE_KEY = 'viora_weather_cache_v1';
 const CACHE_TTL = 2 * 60e3;
-const SCHEMA = 3;
+const SCHEMA = 4;
 const WMO = {
    0: ['Clear sky', 'clear'], 1: ['Mainly clear', 'clear'], 2: ['Partly cloudy', 'partly'],
    3: ['Overcast', 'cloud'], 45: ['Fog', 'fog'], 48: ['Rime fog', 'fog'],
@@ -14,27 +15,8 @@ const WMO = {
    95: ['Thunderstorm', 'storm'], 96: ['Thunderstorm with hail', 'storm'], 99: ['Heavy thunderstorm with hail', 'storm']
 };
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
-/* Emoji stay in the stored data for older code that reads weather.icon; the card itself draws SVG art. */
+/* Emoji stay in the stored data for older code that reads weather.icon; the card itself draws the art in weather-art.js. */
 const ICONS = { clear: '\u2600\uFE0F', partly: '\u26C5', cloud: '\u2601\uFE0F', fog: '\uD83C\uDF2B\uFE0F', rain: '\uD83C\uDF27\uFE0F', snow: '\u2744\uFE0F', storm: '\u26C8\uFE0F' };
-const CLOUD = '<path d="M20 47h25a10.5 10.5 0 0 0 1.6-20.9A15 15 0 0 0 17.8 29.500 8.700 8.700 0 0 0 20 47z" fill="#efeaff"/>';
-const SUN = '<circle cx="32" cy="32" r="11.500" fill="#ffd166"/><path d="M32 7v6M32 51v6M7 32h6M51 32h6M14.300 14.300l4.200 4.200M45.500 45.500l4.200 4.200M14.300 49.700l4.200-4.200M45.500 18.500l4.200-4.200" stroke="#ffd166" stroke-width="3.500" stroke-linecap="round"/>';
-const MOON = '<path d="M42 46A19 19 0 0 1 28 12a16 16 0 1 0 14 34z" fill="#e7e0ff"/>';
-function art(kind, night) {
-   const body = night ? MOON : SUN;
-   switch (kind) {
-     case 'clear': return body;
-     case 'partly': return `<g transform="translate(-2 -4) scale(.7)">${body}</g><g transform="translate(6 6) scale(.9)">${CLOUD}</g>`;
-     case 'rain': return `<g transform="translate(0 -7)">${CLOUD}</g><path d="M23 50l-2.500 6M33 50l-2.500 6M43 50l-2.500 6" stroke="#8ab4ff" stroke-width="3.200" stroke-linecap="round"/>`;
-     case 'snow': return `<g transform="translate(0 -7)">${CLOUD}</g><g fill="#fff"><circle cx="23" cy="52" r="2.600"/><circle cx="33" cy="56" r="2.600"/><circle cx="43" cy="52" r="2.600"/></g>`;
-     case 'storm': return `<g transform="translate(0 -9)">${CLOUD}</g><path d="M35 37l-9 13h6.500l-3 10 11-14h-6.500z" fill="#ffd166"/>`;
-     case 'fog': return `<g transform="translate(0 -6)">${CLOUD}</g><path d="M16 46h32M20 53h28" stroke="#cbc3f2" stroke-width="3.200" stroke-linecap="round"/>`;
-     default: return CLOUD;
-   }
-}
-function svg(kind, night, cls) {
-   const safe = Object.hasOwn(ICONS, kind) ? kind : 'cloud';
-   return `<svg class="wx-art ${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${art(safe, night)}</svg>`;
-}
 export function detectWeatherRequest(text) {
    const value = String(text || '').trim();
    if (!value || /\b(?:explain|write|build|create|implement|code|model|algorithm|essay|poem|define)\b/i.test(value)
@@ -125,7 +107,7 @@ function buildHours(data, current) {
      const chance = hourly.precipitation_probability?.[index];
      const { description, kind } = weatherForCode(Number(code));
      hours.push({
-       time, temperature: Number(temp), night, description, kind,
+       time, temperature: Number(temp), night, description, kind, code: Number(code),
        precipitation: chance == null || chance === '' || !Number.isFinite(Number(chance)) ? null : Number(chance)
      });
    }
@@ -264,12 +246,12 @@ export function weatherCardHtml(weather, unit = 'C', messageIndex = null) {
   const days = allDays.map((item, index) => {
      const dayKind = Object.hasOwn(ICONS, item.kind) ? item.kind : 'cloud';
      const rain = item.precipitation == null ? '' : `<span class="weather-day-rain">${Math.round(Number(item.precipitation))}%</span>`;
-     return `<div class="weather-day${index === 0 ? ' is-today' : ''}${focused.includes(index) ? ' is-focus' : ''}"><span class="weather-day-name">${esc(item.day || '')}</span><span class="weather-day-icon" role="img" aria-label="${esc(item.description || 'Weather conditions')}">${svg(dayKind, false, 'wx-sm')}</span><span class="weather-day-temps"><b>${temperature(item.high, unit)}</b><span>${temperature(item.low, unit)}</span></span>${rain}</div>`;
+     return `<div class="weather-day${index === 0 ? ' is-today' : ''}${focused.includes(index) ? ' is-focus' : ''}"><span class="weather-day-name">${esc(item.day || '')}</span><span class="weather-day-icon" role="img" aria-label="${esc(item.description || 'Weather conditions')}">${weatherArt(dayKind, item.code, false, 'wx-sm')}</span><span class="weather-day-temps"><b>${temperature(item.high, unit)}</b><span>${temperature(item.low, unit)}</span></span>${rain}</div>`;
   }).join('');
   const hours = (Array.isArray(weather?.hourly) ? weather.hourly : []).slice(0, 12).map((item, index) => {
      const hourKind = Object.hasOwn(ICONS, item?.kind) ? item.kind : 'cloud';
      const rain = item?.precipitation == null ? '' : `<i>${Math.round(Number(item.precipitation))}%</i>`;
-     return `<div class="weather-hour"><span>${index === 0 ? 'Now' : esc(hourLabel(item?.time))}</span><span role="img" aria-label="${esc(item?.description || 'Weather conditions')}">${svg(hourKind, item?.night === true, 'wx-xs')}</span><b>${temperature(item?.temperature, unit)}</b>${rain}</div>`;
+     return `<div class="weather-hour"><span>${index === 0 ? 'Now' : esc(hourLabel(item?.time))}</span><span role="img" aria-label="${esc(item?.description || 'Weather conditions')}">${weatherArt(hourKind, item?.code, item?.night === true, 'wx-xs')}</span><b>${temperature(item?.temperature, unit)}</b>${rain}</div>`;
   }).join('');
   let observed = 'Time unavailable', localNow = '';
   if (Number.isFinite(weather?.updatedAt)) {
@@ -291,7 +273,7 @@ export function weatherCardHtml(weather, unit = 'C', messageIndex = null) {
   const refresh = Number.isInteger(messageIndex) && messageIndex >= 0
     ? `<button class="weather-refresh" type="button" data-weather-refresh="${messageIndex}">${weather?.location?.source === 'device' ? 'Refresh location &amp; weather' : 'Refresh weather'}</button>` : '';
   return `<section class="weather-card weather-${kind}${night ? ' is-night' : ''}" aria-label="Live weather for ${esc(place)}">
-     <div class="weather-sky" aria-hidden="true">${svg(kind, night, 'wx-lg')}</div>
+     <div class="weather-sky" aria-hidden="true">${weatherArt(kind, weather?.code, night, 'wx-lg')}</div>
      <header class="weather-head"><div><span class="weather-kicker">VIORA WEATHER · LIVE</span><h2>${esc(place)}</h2><p>${localNow ? 'Local time ' + esc(localNow) : ''}</p></div><button class="weather-unit" type="button" data-weather-unit="${unit === 'C' ? 'F' : 'C'}" aria-label="Switch to degrees ${unit === 'C' ? 'Fahrenheit' : 'Celsius'}" title="Switch temperature units">°${unit === 'C' ? 'C' : 'F'} <span>↔</span> °${unit === 'C' ? 'F' : 'C'}</button></header>
      <div class="weather-now"><div class="weather-temperature">${temperature(weather?.temperature, unit)}</div><div class="weather-now-side"><span class="weather-condition">${esc(weather?.description || 'Weather conditions')}</span><span class="weather-high-low"><span>H:${temperature(weather?.high, unit)}</span><span>L:${temperature(weather?.low, unit)}</span></span></div></div>
      <div class="weather-details">${details}</div>

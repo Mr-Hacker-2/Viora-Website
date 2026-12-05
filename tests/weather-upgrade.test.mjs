@@ -95,7 +95,7 @@ test('hourly, sunrise/sunset, UV and focus render from real provider data only',
   assert.equal(w.sunrise, '2026-12-01T07:34'); assert.equal(w.uvMax, 1.4); assert.equal(w.isDay, true);
   const html = Weather.weatherCardHtml(w, 'C', 4);
   assert.match(html, /data-weather-refresh="4"/);
-  for (const re of [/Sunrise/, /7:34 AM/, /4:57 PM/, /UV index/, /1 · Low/, /Current precipitation/, /Rain probability/, /HOURLY/, /weather-hour/, /is-focus/, /<svg class="wx-art wx-lg"/, /Seven-day forecast/, /Feels like/, /Humidity/, /data-weather-unit="F"/])
+  for (const re of [/Sunrise/, /7:34 AM/, /4:57 PM/, /UV index/, /1 · Low/, /Current precipitation/, /Rain probability/, /HOURLY/, /weather-hour/, /is-focus/, /<img class="wx-art wx-lg" data-wx="/, /Seven-day forecast/, /Feels like/, /Humidity/, /data-weather-unit="F"/])
      assert.match(html, re);
   assert.equal((html.match(/is-focus/g) || []).length, 1);
   assert.match(Weather.weatherCardHtml(w, 'F'), />39°</);
@@ -123,4 +123,14 @@ test('escaping, errors, never fabricating', async () => {
   storage.clear();
   const noOffset = async url => { if (new URL(url).hostname === 'geocoding-api.open-meteo.com') return fetchFixture(url); const d = { ...forecast }; delete d.utc_offset_seconds; return { ok: true, json: async () => d }; };
   await assert.rejects(Weather.getWeather("weather in London", { fetchFn: noOffset, now: NOW }), /timezone offset for the observation/);
+});
+test('3D art follows the exact weather code, not just the broad group', async () => {
+  const { weatherVariant, weatherArt } = await import('../assets/x/weather-art.js');
+  assert.equal(weatherVariant('rain', 51), 'drizzle');
+  assert.equal(weatherVariant('rain', 65), 'heavy-rain');
+  assert.equal(weatherVariant('storm', 99), 'hail-storm');
+  assert.equal(weatherVariant('snow', 66), 'sleet');
+  assert.equal(weatherVariant('rain', undefined), 'rain');
+  assert.equal(weatherVariant('nonsense', null), 'cloud');
+  assert.match(weatherArt('clear', 0, true, 'wx-xs'), /data-wx="clear night"/);
 });

@@ -17,11 +17,11 @@
 .weather-fog{--wx-a:#241d3a;--wx-b:#473f68;--wx-c:#9d96bd}
 .weather-storm{--wx-a:#120c28;--wx-b:#2d1a63;--wx-c:#a94bff}
 .weather-card.is-night{--wx-a:#0d0820;--wx-b:#211250;--wx-c:#5b3fc0}
-.weather-sky{right:clamp(4px,2vw,16px);top:clamp(36px,6vw,48px);width:clamp(104px,26vw,168px);opacity:.96;pointer-events:none}
+.weather-sky{right:clamp(4px,2vw,16px);top:clamp(34px,6vw,46px);width:clamp(120px,30vw,196px);opacity:.96;pointer-events:none}
 .wx-art{display:block;width:100%;height:auto}
 .wx-lg{filter:drop-shadow(0 10px 24px #0000004d);animation:wx-float 6.5s ease-in-out infinite}
-.wx-sm{width:30px;height:30px}
-.wx-xs{width:26px;height:26px}
+.wx-sm{width:42px;height:42px}
+.wx-xs{width:38px;height:38px}
 .weather-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 .weather-kicker{font:750 10px var(--sans,system-ui);letter-spacing:.16em;color:var(--wx-muted)}
 .weather-head h2{margin:5px 0 2px;font:650 clamp(20px,3.2vw,26px)/1.2 var(--sans,system-ui);letter-spacing:-.035em;color:var(--wx-ink)}
@@ -40,7 +40,7 @@
 .weather-details b{font:650 13px var(--sans,system-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .weather-section{margin:18px 0 8px;font:750 10px var(--sans,system-ui);letter-spacing:.16em;color:var(--wx-muted)}
 .weather-hours{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 0 6px;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
-.weather-hour{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--wx-line);border-radius:16px;background:var(--wx-chip);scroll-snap-align:start;font:600 12px var(--sans,system-ui)}
+.weather-hour{flex:0 0 62px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--wx-line);border-radius:16px;background:var(--wx-chip);scroll-snap-align:start;font:600 12px var(--sans,system-ui)}
 .weather-hour>span:first-child{color:var(--wx-muted);font-size:11px}
 .weather-hour b{font-variant-numeric:tabular-nums}
 .weather-hour i{font:500 10px var(--sans,system-ui);font-style:normal;color:#9ec1ff}
@@ -65,6 +65,6 @@
   .weather-details{grid-template-columns:repeat(2,minmax(0,1fr))}
   .weather-forecast{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
   .weather-day{flex:0 0 64px;scroll-snap-align:start}
-  .weather-sky{width:96px;top:48px}
+  .weather-sky{width:118px;top:48px}
 }
 @media(prefers-reduced-motion:reduce){.weather-card,.wx-lg{animation:none}.weather-day,.weather-unit{transition:none}}
