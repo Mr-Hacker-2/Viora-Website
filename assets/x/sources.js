@@ -34,6 +34,16 @@ export function parseUrl(u) {
     return x;
   } catch { return null; }
 }
+export function firstLink(text) {
+  const matches = String(text || '').match(/(?:https?:\/\/|www\.)[^\s<>"']+|(?:^|[\s([{])(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s<>"']*)?/gi) || [];
+  for (const match of matches) {
+    const candidate = match.trim().replace(/^[([{]+|[),.!?;:]+$/g, '');
+    const url = /^(?:https?:\/\/)/i.test(candidate) ? candidate : 'https://' + candidate;
+    const parsed = parseUrl(url);
+    if (parsed) return parsed.href;
+  }
+  return '';
+}
 export const hostOf = u => { const x = parseUrl(u); return x ? x.hostname.replace(/^www\./, '').toLowerCase() : ''; };
 /** Registrable domain (heuristic, no public-suffix list): en.wikipedia.org -> wikipedia.org, a.bbc.co.uk -> bbc.co.uk */
 const HOSTING = new Set(['github.io', 'gitlab.io', 'pages.dev', 'netlify.app', 'vercel.app', 'herokuapp.com', 'blogspot.com', 'wordpress.com', 'web.app', 'firebaseapp.com', 'onrender.com', 'fly.dev', 'workers.dev']);

@@ -148,6 +148,7 @@ body.sb:after{content:"";position:fixed;inset:0;background:#11142666;z-index:100
 #input{display:block;width:100%;min-height:32px!important;max-height:168px!important;border:0!important;background:transparent!important;color:var(--paper)!important;font:15px/1.5 var(--sans)!important;resize:none;outline:none}
 #input::placeholder{color:var(--faint)}
 .composer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}
+#link-preview:not([hidden]){display:flex;align-items:center;gap:6px;margin:4px 0 0;color:var(--faint);font-size:12px;line-height:1.3}
 .research-mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 2px 8px;color:var(--muted);font-size:12px}
 .research-mode select{max-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--paper);font:inherit}
 .research-mode small{color:var(--faint)}
@@ -618,6 +619,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
         </div>
       </div>
       <textarea id="input" rows="1" aria-label="Message" autocomplete="off" spellcheck="true"></textarea>
+      <div id="link-preview" class="link-preview" role="status" aria-live="polite" hidden></div>
       <div id="research-mode-wrap" class="research-mode" hidden>
         <label for="research-mode">Research depth</label>
         <select id="research-mode" aria-label="Research depth"><option value="quick">Quick Search</option><option value="deep">Deep Research</option></select>
@@ -626,11 +628,10 @@ button:disabled{cursor:not-allowed;opacity:.55}
       <div class="composer-row">
         <div class="composer-left">
           <div class="attach-wrap">
-            <button id="attach" class="icon-btn attach-btn" type="button" title="Add" aria-label="Add a file, a web page or a mode" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+            <button id="attach" class="icon-btn attach-btn" type="button" title="Add" aria-label="Add a file or mode" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
             <section id="attach-sheet" class="sheet sheet-up" hidden aria-label="Add to the conversation">
               <p class="sheet-divider">Attach</p>
               <button type="button" id="attach-upload" class="sheet-action"><span class="sheet-action-icon" data-ic="upload"></span><span class="sheet-copy"><span class="sheet-title">Upload a file</span><span class="sheet-sub">Images, video, PDF, Word, Excel, text</span></span></button>
-              <button type="button" id="attach-link" class="sheet-action"><span class="sheet-action-icon" data-ic="link"></span><span class="sheet-copy"><span class="sheet-title">Add a web page</span><span class="sheet-sub">Read a page from its link</span></span></button>
               <p class="sheet-divider">Search</p>
               <button type="button" id="attach-web" class="sheet-action"><span class="sheet-action-icon" data-ic="globe"></span><span class="sheet-copy"><span class="sheet-title">Search the web</span><span class="sheet-sub"></span></span></button>
             </section>
@@ -1741,7 +1742,14 @@ async function generateConversationTitle(c) {
     save(); render();
   }
 }
-function grow() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px'; $('#send').disabled = !busy && !t.value.trim(); }
+function grow() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px'; $('#send').disabled = !busy && !t.value.trim(); updateLinkPreview(t.value); }
+function updateLinkPreview(text) {
+  const preview = $('#link-preview'), url = Src.firstLink(text);
+  if (!url) { preview.hidden = true; preview.replaceChildren(); return; }
+  preview.innerHTML = `${Src.iconHtml({ url }, 16)}<span>${esc(Src.hostOf(url))}</span>`;
+  preview.setAttribute('aria-label', 'Website detected: ' + Src.hostOf(url));
+  preview.hidden = false;
+}
 const newChat = () => { if (editingTurn) clearEditingTurn(true); cur = null; hide(); render(); $('#input').focus(); closeSb(); };
 /* attach a page */
 const dlg = $('#dlg');
@@ -2000,7 +2008,7 @@ $('#d-ok').onclick = async () => {
 
 /* events */
 $('#attach-upload').onclick = $('#sh-upload').onclick = () => { hide(); $('#file-input').click(); };
-$('#attach-link').onclick = $('#sh-link').onclick = () => { hide(); $('#att').click(); };
+$('#sh-link').onclick = () => { hide(); $('#att').click(); };
 $('#file-input').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 let dn = 0; const hasF = e => [...(e.dataTransfer?.types || [])].includes('Files');
 addEventListener('dragenter', e => { if (hasF(e)) { dn++; $('#dropov').hidden = false; } });

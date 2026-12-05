@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUrl, cleanSources, auditCitations, cardHtml } from '../assets/x/sources.js';
+import { parseUrl, firstLink, cleanSources, auditCitations, cardHtml } from '../assets/x/sources.js';
 
 test('source URL parser rejects unsafe, malformed, and credential-bearing URLs', () => {
   assert.equal(parseUrl('javascript:alert(1)'), null);
   assert.equal(parseUrl('not a url'), null);
   assert.equal(parseUrl('https://user:pass@example.com/path'), null);
   assert.equal(parseUrl('https://example.com/path').hostname, 'example.com');
+});
+
+test('composer link detection accepts full and bare web addresses without treating text as a link', () => {
+  assert.equal(firstLink('Look at (example.com/article), please'), 'https://example.com/article');
+  assert.equal(firstLink('https://www.example.org/page?x=1'), 'https://www.example.org/page?x=1');
+  assert.equal(firstLink('not a link or an email me@example.com'), '');
+  assert.equal(firstLink('javascript:alert(1)'), '');
 });
 
 test('cleanSources filters invalid URLs, normalizes links, and removes duplicates', () => {
