@@ -768,6 +768,26 @@ button:disabled{cursor:not-allowed;opacity:.55}
             <h5>Current session</h5><p>You are signed in to this browser. Signing out removes the local session from this device.</p>
             <button class="vs-action" type="button" data-settings-action="sign-out">Sign out</button>
           </div>
+          <div class="vs-card" id="pw-card">
+            <h5>Password and devices</h5><p>Either action signs out every other device.</p>
+            <form id="pw-change">
+              <label><small>Current password</small><input id="pw-current" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <label><small>New password (at least 8 characters)</small><input id="pw-new" class="vs-input" type="password" autocomplete="new-password" maxlength="128"></label>
+              <button class="vs-action primary" type="submit">Change password</button>
+            </form>
+            <button class="vs-action" type="button" id="pw-revoke">Sign out all other devices</button>
+            <p id="pw-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="vs-card" id="pk-card">
+            <h5>Passkeys</h5><p>Sign in with your fingerprint, face, screen lock or security key.</p>
+            <ul id="pk-list"></ul>
+            <form id="pk-form" hidden>
+              <label id="pk-password-row"><small>Current password (to add or remove)</small><input id="pk-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <label><small>Name for a new passkey (optional)</small><input id="pk-name" class="vs-input" type="text" autocomplete="off" maxlength="60"></label>
+              <button class="vs-action primary" type="submit" id="pk-add">Add a passkey</button>
+            </form>
+            <p id="pk-status" role="status" aria-live="polite"></p>
+          </div>
           <div class="vs-card" id="rc-card">
             <h5>Recovery codes</h5><p>One-time codes that let you set a new password if you forget yours.</p>
             <p id="rc-count"></p>
@@ -857,7 +877,8 @@ import { initVoice } from './assets/x/voice-mode.js';
 import { VOICE_STYLE } from './assets/x/voice-human.js';
 import { suggestFollowUps, looksCutOff, CONTINUE_PROMPT } from './assets/x/suggest.js';
 import { initSettings } from './assets/x/settings.js';
-import { initRecoverySettings } from './assets/x/recovery.js';
+import { initRecoverySettings, initSessionSettings } from './assets/x/recovery.js';
+import { initPasskeySettings } from './assets/x/passkeys.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
 import { COPY_GUIDANCE } from './assets/x/writing.js';
 (() => {
@@ -2323,6 +2344,8 @@ window.VioraVoice = initVoice({
 });
 const signOut = () => { localStorage.removeItem('viora_session'); location.href = 'index.html'; };
 initRecoverySettings({ api: API, token: () => S.token });
+initPasskeySettings({ api: API, token: () => S.token });
+initSessionSettings({ api: API, token: () => S.token, onToken: value => { S.token = value; ls.set('viora_session', S); } });
 const settings = initSettings({
   api: API, email: S.email, token: () => S.token, name: () => myName(), assistant: () => asst,
   setAssistant: value => setAsst(value),
