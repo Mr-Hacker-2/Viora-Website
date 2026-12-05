@@ -4,7 +4,7 @@
   const $ = s => document.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token = () => { try { return sessionStorage.getItem('viora_admin_session') || JSON.parse(localStorage.getItem('viora_session') || 'null')?.token || ''; } catch { return ''; } };
-  let tools = [], articles = [], editingTool = null, editingArticle = null, coverImageId = '', blocks = [], busy = false;
+  let tools = [], articles = [], editingTool = null, editingArticle = null, coverImageId = '', blocks = [], busy = false, savedTools = '[]';
   let previewUrls = [];
   const adminImageUrls = [];
   async function loadAdminImage(img, id) { try { const response=await fetch(API+'/api/admin/labs/media/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token()},cache:'no-store'}); if(!response.ok)return; const url=URL.createObjectURL(await response.blob()); adminImageUrls.push(url); img.src=url; } catch {} }
@@ -35,7 +35,7 @@
   }
   async function loadTools() {
     clearFail(); status('Loading Labs tools…');
-    const data = await api('/api/admin/labs/tools'); tools = data.tools || [];
+    const data = await api('/api/admin/labs/tools'); tools = data.tools || []; savedTools = JSON.stringify(tools);
     $('#labs-tool-count').textContent = String(tools.length); renderTools(); status('Tools loaded from private server storage.');
   }
   async function loadArticles() {
@@ -64,8 +64,10 @@
   }
   async function saveTools() {
     status('Publishing Labs tools…');
-    const data = await api('/api/admin/labs/tools',{method:'POST',body:JSON.stringify({tools})});
-    tools=data.tools; renderTools(); $('#labs-tool-count').textContent=String(tools.length); status('Labs tools published. The public Labs page will show the updated content.');
+    let data;
+    try { data = await api('/api/admin/labs/tools',{method:'POST',body:JSON.stringify({tools})}); }
+    catch (error) { tools = JSON.parse(savedTools); renderTools(); throw error; } // drop the unsaved change so a retry works
+    tools=data.tools; savedTools=JSON.stringify(tools); renderTools(); $('#labs-tool-count').textContent=String(tools.length); status('Labs tools published. The public Labs page will show the updated content.');
   }
   function toolFormData(t = {}) {
     const form=$('#labs-tool-form');
@@ -77,7 +79,7 @@
     if(t.imageId){const img=document.createElement('img');loadAdminImage(img,t.imageId);img.alt='Current tool image';preview.append(img);}else preview.textContent='No image selected';
     form.dataset.imageId=t.imageId||''; form.elements.image.value='';
     updateToolPreview();
-    form.hidden=false;form.scrollIntoView({behavior:'smooth',block:'start'});
+    status('');form.hidden=false;form.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function updateToolPreview() {
     const f=$('#labs-tool-form'), name=f.elements.name.value.trim()||'Tool name', desc=f.elements.short.value.trim()||'Your tool description will appear here.';
@@ -130,7 +132,7 @@
     for(const name of ['title','subtitle','author','category','tags','status'])f.elements[name].value=a? (name==='tags'?(a.tags||[]).join(', '):a[name]??'') : ({author:'Viora Team',category:'Technology',status:'draft'}[name]||'');
     f.elements.featured.checked=!!a?.featured;f.elements.publishedAt.value=toLocalInput(a?.publishedAt);f.elements.title.dataset.id=a?.id||'';
     const p=$('#labs-cover-preview');p.replaceChildren();if(coverImageId){const img=document.createElement('img');loadAdminImage(img,coverImageId);img.alt='Current cover image';p.append(img);}else p.textContent='No cover image selected';
-    f.elements.cover.value='';renderBlocks();$('#labs-article-form-title').textContent=a?'Edit article':'New article';f.hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'});
+    f.elements.cover.value='';renderBlocks();$('#labs-article-form-title').textContent=a?'Edit article':'New article';status('');f.hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function renderBlocks() {
     const root=$('#labs-article-blocks');root.replaceChildren();
