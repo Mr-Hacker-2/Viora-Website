@@ -70,4 +70,4 @@
 @media(prefers-reduced-motion:reduce){.weather-card,.wx-lg{animation:none}.weather-day,.weather-unit{transition:none}}
 /* App-wide heading colours must not darken text on the card. */
 :root .weather-card .weather-head h2{color:var(--wx-ink)!important}
-:root .weather-card h3.weather-section{color:var(--wx-ink)!important;opacity:.78;font-size:11px!important;letter-spacing:.14em;margin:18px 0 8px!important}
+:root:root[data-model] #thread .weather-card h3.weather-section,:root .weather-card h3.weather-section{color:var(--wx-ink)!important;opacity:.78;font-size:11px!important;letter-spacing:.14em;margin:18px 0 8px!important}
