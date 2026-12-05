@@ -84,3 +84,12 @@ input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
 }
 .btn.theme-toggle{width:38px;min-height:38px;padding:0}
 .side-foot .btn{border-color:var(--line)}
+
+/* readable in both themes: the older sheets hard-code colours meant for a dark background */
+.model-card h3{color:var(--text)}
+.state-good{color:var(--green)!important}
+.state-bad{color:var(--red)!important}
+.state-unknown{color:var(--muted)!important}
+.storage-protected-note,.storage-protected-note code{color:var(--green)!important}
+/* plain paragraphs in these cards were falling back to the large browser default */
+#storage-backups .card-body,#view-settings .card-body{font-size:13px;line-height:1.6}
