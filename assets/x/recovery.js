@@ -59,6 +59,34 @@ export function initRecoverySettings({ api, token }) {
   dialog.addEventListener('close', clear);
 }
 
+export function initSessionSettings({ api, token, onToken }) {
+  const $ = id => document.getElementById(id);
+  const form = $('pw-change');
+  if (!form) return;
+  const revoke = $('pw-revoke');
+  const say = text => { $('pw-status').textContent = text; };
+  async function send(path, body, done) {
+    const buttons = [form.querySelector('button'), revoke];
+    buttons.forEach(b => { b.disabled = true; });
+    say('Working…');
+    try {
+      const data = await request(api + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      onToken(data.token); form.reset(); say(done);
+    } catch (error) { say(error.message); }
+    finally { buttons.forEach(b => { b.disabled = false; }); }
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const currentPassword = $('pw-current').value, newPassword = $('pw-new').value;
+    if (!currentPassword || newPassword.length < 8) return say('Enter your current password and a new one of at least 8 characters.');
+    send('/api/account/password', { currentPassword, newPassword }, 'Password changed. Other devices are signed out.');
+  });
+  revoke.addEventListener('click', () => {
+    if (window.confirm('Sign out every other device?')) send('/api/account/sessions/revoke-others', {}, 'Other devices are signed out.');
+  });
+  $('sdlg').addEventListener('close', () => { form.reset(); say(''); });
+}
+
 export function initAccountRecovery({ api }) {
   const form = document.getElementById('recover-form');
   if (!form) return;
