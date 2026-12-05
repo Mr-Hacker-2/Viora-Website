@@ -43,7 +43,16 @@
         </form>
       </div>
       <p class="terms" id="auth-footnote">New here? Choose <b>Sign up</b> and we'll ask 5 quick questions so Viora can tailor its answers to you. With Google, Google handles your password; with email, it is stored only as a salted hash.</p>
-      <p class="terms auth-recovery">Forgot a Google password? <a href="https://accounts.google.com/signin/recovery" rel="noopener noreferrer">Recover your Google account</a>. Password reset for email accounts is not available yet.</p>
+      <p class="terms auth-recovery">Forgot a Google password? <a href="https://accounts.google.com/signin/recovery" rel="noopener noreferrer">Recover your Google account</a>. Forgot your Viora password? Use a recovery code below.</p>
+      <details class="auth-box"><summary>Recover account with a code</summary>
+        <form class="auth-pw" id="recover-form" novalidate>
+          <label class="auth-label" for="recover-email">Email address</label><input class="auth-email" id="recover-email" name="email" type="email" autocomplete="email" maxlength="254">
+          <label class="auth-label" for="recover-code">Recovery code</label><input class="auth-email" id="recover-code" name="code" autocomplete="off" maxlength="32" placeholder="XXXX-XXXX-XXXX-XXXX">
+          <label class="auth-label" for="recover-pass">New password</label><input class="auth-email" id="recover-pass" name="newPassword" type="password" autocomplete="new-password" maxlength="128">
+          <button class="btn btn-primary btn-block" type="submit">Set new password</button>
+          <p class="terms" id="recover-status" role="status" aria-live="polite"></p>
+        </form>
+      </details>
       <p class="hint" style="margin-top:18px">Already use the Viora extension? Open <b>Settings → Account</b> and sign in with the same Google account to sync.</p>
     </div>
   </div>
@@ -109,5 +118,6 @@
 </script>
 <script src="assets/x/onboarding.js"></script>
 <script src="assets/app.js"></script>
+<script type="module">import { initAccountRecovery } from './assets/x/recovery.js'; initAccountRecovery({ api: 'https://viora-auth-website.onrender.com' });</script>
 </body>
 </html>

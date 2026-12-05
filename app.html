@@ -768,9 +768,15 @@ button:disabled{cursor:not-allowed;opacity:.55}
             <h5>Current session</h5><p>You are signed in to this browser. Signing out removes the local session from this device.</p>
             <button class="vs-action" type="button" data-settings-action="sign-out">Sign out</button>
           </div>
-          <div class="vs-card">
-            <h5>Password and sessions</h5>
-            <p>Viora does not currently provide in-app password changes or a session-management screen. Use your sign-in provider's account recovery options if you need to change your password.</p>
+          <div class="vs-card" id="rc-card">
+            <h5>Recovery codes</h5><p>One-time codes that let you set a new password if you forget yours.</p>
+            <p id="rc-count"></p>
+            <form id="rc-form" hidden>
+              <label><small>Current password</small><input id="rc-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <button class="vs-action primary" type="submit">Generate new codes</button>
+            </form>
+            <div id="rc-result" hidden><pre id="rc-list"></pre><button class="vs-action" type="button" id="rc-copy">Copy</button> <button class="vs-action" type="button" id="rc-print">Print</button></div>
+            <p id="rc-status" role="status" aria-live="polite"></p>
           </div>
         </section>
         <section data-settings-panel="about" hidden>
@@ -851,6 +857,7 @@ import { initVoice } from './assets/x/voice-mode.js';
 import { VOICE_STYLE } from './assets/x/voice-human.js';
 import { suggestFollowUps, looksCutOff, CONTINUE_PROMPT } from './assets/x/suggest.js';
 import { initSettings } from './assets/x/settings.js';
+import { initRecoverySettings } from './assets/x/recovery.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
 import { COPY_GUIDANCE } from './assets/x/writing.js';
 (() => {
@@ -2315,6 +2322,7 @@ window.VioraVoice = initVoice({
   toast: t => toast(t)
 });
 const signOut = () => { localStorage.removeItem('viora_session'); location.href = 'index.html'; };
+initRecoverySettings({ api: API, token: () => S.token });
 const settings = initSettings({
   api: API, email: S.email, token: () => S.token, name: () => myName(), assistant: () => asst,
   setAssistant: value => setAsst(value),
