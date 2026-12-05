@@ -50,10 +50,10 @@ test('admin theme includes an elevated control-center finish', () => {
 
 test('admin uses the home-page theme: shared accent tokens, theme sheet, logo and toggle', () => {
   assert.match(html, /href="\.\.\/assets\/x\/accent\.css"/);
-  assert.match(html, /href="viora-theme\.css"/);
+  assert.match(html, /href="\/admin\/viora-theme\.css"/);
   assert.match(html, /src="\.\.\/assets\/mark\.png"/);
   assert.match(html, /id="theme-toggle"/);
-  assert.match(html, /src="theme-toggle\.js"/);
+  assert.match(html, /src="\/admin\/theme-toggle\.js"/);
   assert.match(html, /<html lang="en" data-theme="light">/);
   const css = readFileSync(new URL('../admin/viora-theme.css', import.meta.url), 'utf8');
   assert.match(css, /:root\[data-theme="dark"\]/);
@@ -68,4 +68,9 @@ test('page title is built from the nav label without its icon glyph', () => {
 
 test('overview health action uses the health view loader only once', () => {
   assert.match(script, /#run-health-from-overview'\)\.addEventListener\('click',\(\)=>showView\('health'\)\)/);
+});
+
+test('admin files load from /admin as well as /admin/', () => {
+  const refs = [...html.matchAll(/<(?:link|script)\b[^>]*?(?:href|src)="([^"]+)"/g)].map(m => m[1]);
+  for (const ref of refs) assert.match(ref, /^(\/|\.\.\/|https?:|data:)/, ref + ' would break at /admin without a final slash');
 });
