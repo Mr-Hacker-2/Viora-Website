@@ -1,0 +1,23 @@
+/* Linux activity block (read-only) and usage chip. Uses the app's accent and muted tokens. */
+.lx{margin:8px 0 10px;border:1px solid color-mix(in srgb,var(--accent,#8b5cf6) 22%,transparent);border-radius:14px;background:color-mix(in srgb,var(--accent,#8b5cf6) 5%,transparent);font-size:13px}
+.lx>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-weight:600;border-radius:14px}
+.lx>summary::-webkit-details-marker{display:none}
+.lx-ico{font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent,#8b5cf6)}
+.lx-count{margin-left:auto;font-weight:500;color:var(--muted,#8a8aa0);font-size:12px}
+.lx-list{list-style:none;margin:0;padding:0 12px 4px}
+.lx-call{padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 9%,transparent)}
+.lx-line{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.lx-label{font-weight:600}
+.lx-status{font-size:12px;color:var(--muted,#8a8aa0)}
+.lx-call[data-tone=fail] .lx-status{color:#d64560;font-weight:600}
+.lx-call[data-tone=ok] .lx-status{color:#2f9e6e}
+.lx-target{display:block;margin-top:4px;padding:5px 8px;border-radius:8px;background:color-mix(in srgb,currentColor 7%,transparent);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+.lx-out{margin:6px 0 0;padding:7px 9px;max-height:180px;overflow:auto;border-radius:8px;background:color-mix(in srgb,currentColor 5%,transparent);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.lx-err{color:#d64560}
+.lx-meta,.lx-foot,.lx-note{margin-top:5px;font-size:11.5px;color:var(--muted,#8a8aa0)}
+.lx-foot{padding:0 12px}
+.lx-note{padding:0 12px 10px;margin:6px 0 0}
+.linux-usage{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--muted,#8a8aa0);background:color-mix(in srgb,var(--accent,#8b5cf6) 9%,transparent);white-space:nowrap}
+.linux-usage[hidden]{display:none}
+.linux-usage[data-low=true]{color:#d64560}
+@media (max-width:560px){.linux-usage{display:none}}

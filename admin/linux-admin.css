@@ -1,0 +1,15 @@
+/* Linux Engine admin view — same tokens as the rest of the console. */
+#view-linux .stat[data-tone=good] .stat-value{color:var(--green)}
+#view-linux .stat[data-tone=warn] .stat-value{color:var(--amber)}
+#view-linux .stat[data-tone=bad] .stat-value{color:var(--red)}
+#view-linux .stat-value{overflow-wrap:anywhere}
+.lx-actions{margin:14px 0}.lx-actions .card-body{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lx-actions-copy b{display:block;font-size:13px}.lx-actions-copy span{display:block;margin-top:3px;font-size:11px;color:var(--muted);max-width:60ch}
+.lx-actions-btns{display:flex;gap:8px;flex-wrap:wrap}.lx-actions-btns .btn:disabled{opacity:.45;cursor:not-allowed}
+.lx-running{display:grid;gap:8px}.lx-run{display:flex;gap:10px;align-items:baseline;font-size:12px;min-width:0}.lx-run span{overflow-wrap:anywhere;color:var(--muted)}
+.lx-filter{display:flex;gap:8px;align-items:center}.lx-filter input{min-width:220px}
+.lx-cmd{display:inline-block;max-width:38ch;overflow-wrap:anywhere;white-space:pre-wrap}
+.lx-res{font-size:11px;font-weight:650;color:var(--muted)}.lx-res[data-tone=good]{color:var(--green)}.lx-res[data-tone=bad]{color:var(--red)}
+.lx-reset{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center}
+.lx-empty .card-body{padding:22px}.lx-empty p{color:var(--muted);line-height:1.6;margin:8px 0 0}
+@media (max-width:720px){.lx-reset{grid-template-columns:1fr}.lx-filter{flex-wrap:wrap}.lx-filter input{min-width:0;flex:1}}
