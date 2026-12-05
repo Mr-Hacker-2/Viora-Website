@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="assets/x/sources.css">
 <link rel="stylesheet" href="assets/x/attach.css">
 <link rel="stylesheet" href="assets/x/netperf.css">
-<link rel="stylesheet" href="assets/x/weather.css">
+<link rel="stylesheet" href="assets/x/weather.css?v=20261205-3d">
 <link rel="preconnect" href="https://viora-auth-website.onrender.com" crossorigin>
 <style>
 html,body{height:100%;margin:0}
@@ -1255,7 +1255,7 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
     body: JSON.stringify({
       assistant: 'flash', web: false, webEnabled: false, researchMode: 'quick',
-      context: { instructions: 'Answer the person’s specific weather question directly using only the verified facts supplied. For tomorrow, use the Tomorrow forecast row. For rain questions, state the relevant day names and precipitation probabilities as probabilities, never certainties. For current conditions, clearly state the current temperature and condition. Use the supplied temperature units. Never add, infer, or invent weather data; be honest about missing details. Keep the answer concise and natural, usually one to three sentences.', notes: '', memory: [], summary: '' },
+      context: { instructions: 'Answer the person’s specific weather question directly using only the verified facts supplied. Write plain text with no emoji or weather symbols. For tomorrow, use the Tomorrow forecast row. For rain questions, state the relevant day names and precipitation probabilities as probabilities, never certainties. For current conditions, clearly state the current temperature and condition. Use the supplied temperature units. Never add, infer, or invent weather data; be honest about missing details. Keep the answer concise and natural, usually one to three sentences.', notes: '', memory: [], summary: '' },
       messages: [{ role: 'user', content: `Weather request: ${text}\n\n${Weather.explanationFacts(weather, weatherUnit)}\n\nDirectly answer the weather request using the relevant facts above.` }],
       page: null, images: [], video: null, audio: null, intelligence: { review: false }, think: false
     })
