@@ -1,50 +1,47 @@
-/* Viora admin, styled like the main site, loaded last: pastel backdrop, white rounded cards, pill buttons and the
-   violet-to-orange wordmark. Colours come from assets/x/accent.css and viora-theme.css, so the chosen theme and accent apply. */
-:root,:root[data-theme="dark"],:root[data-theme="light"]{--wordmark:linear-gradient(90deg,#7a58ff,#f28a45);--soft:0 12px 32px rgba(45,36,110,.09)}
+/* Viora admin, styled like the Viora app, loaded last: floating sidebar, rounded workspace panel, line icons and soft violet
+   highlights. Colours come from assets/x/accent.css and viora-theme.css, so the chosen theme and accent apply. */
+:root,:root[data-theme="dark"],:root[data-theme="light"]{--wordmark:linear-gradient(90deg,#7a58ff,#f28a45);--soft:0 2px 10px rgba(45,36,110,.05)}
 :root[data-theme="dark"]{--soft:0 12px 32px rgba(0,0,0,.28)}
 html,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* navigation bar (a drawer on phones) */
-.side,:root[data-theme="light"] .side{background:var(--glass);color:var(--text);border:0;border-bottom:1px solid var(--line);box-shadow:var(--soft);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
-.brand{padding:0 8px;font-size:21px}
-.brand>span:last-child,.gate-brand>span:last-child{background:var(--wordmark);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:700}
-.nav .nav-label,.side>.nav-label{color:var(--faint);font-size:10px;font-weight:700;letter-spacing:.12em}
-.nav button,.nav button:hover,.nav button[aria-current=true]{min-height:36px;margin:0;padding:7px 13px;border:0;border-radius:999px;box-shadow:none;transform:none;white-space:nowrap}
-.nav button{background:none;color:var(--muted);font-weight:500}
-.nav button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text)}
-.nav button[aria-current=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
-.nav .ico{color:var(--accent)}
-.nav button[aria-current=true] .ico{color:inherit;filter:none}
-.side-foot{border-color:var(--line)}
+/* Layout copied from the Viora app: a floating rounded sidebar beside a rounded workspace panel */
+.side,:root[data-theme="light"] .side,:root[data-theme="dark"] .side{background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:var(--soft);display:flex;flex-direction:column;overflow-y:auto;padding:16px 14px}
+.brand{flex:none;padding:2px 4px 4px;font-size:19px}
+.brand>span:last-child,.gate-brand>span:last-child{background:none;-webkit-text-fill-color:var(--text);color:var(--text);font-weight:700}
+.side>.nav-label,.nav .nav-label{flex:none;margin:8px 0 2px;padding:0 10px;color:var(--faint);font-size:11px;font-weight:700;letter-spacing:.08em}
+.nav{flex:none;display:flex;flex-direction:column;gap:2px}
+.side .nav button,.side .nav button:hover,.side .nav button[aria-current=true]{position:relative;width:100%;min-height:32px;display:flex;align-items:center;gap:12px;margin:0;padding:5px 12px;border:0;border-radius:12px;box-shadow:none;transform:none;text-align:left;font-size:13.5px}
+.side .nav button{background:none;color:var(--muted);font-weight:500}
+.side .nav button:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--text)}
+.side .nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--text);font-weight:600}
+.side .nav button[aria-current=true]:before{content:"";position:absolute;left:-7px;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--accent)}
+.nav .ico{width:18px;height:18px;flex:none;display:grid;place-items:center;color:var(--muted)}
+.nav .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side .nav button[aria-current=true] .ico{color:var(--accent);filter:none}
+.side-foot{flex:none;display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:auto;padding:10px 0 0;border-top:1px solid var(--line)}
+.side-foot .btn{width:100%;padding-inline:12px;white-space:nowrap;font-size:12px}
+.admin-id{grid-column:1/-1;padding:0 6px}
+.admin-id b{display:none}
 
 @media(min-width:761px){
-  .side,:root[data-theme="light"] .side{position:static;width:auto;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 20px;padding:14px clamp(16px,3vw,36px) 12px;overflow:visible}
-  .side .brand{grid-area:1/1}
-  .side>.nav-label,.nav .nav-label,.admin-id b{display:none}
-  .side-foot{grid-area:1/2;display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0;padding:0;border:0}
-  .side-foot .btn{width:auto}
-  .admin-id{text-align:right}
-  .nav{grid-area:2/1/3/3;display:flex;flex-wrap:wrap;gap:3px}
-  .side .nav button{width:auto;flex:0 0 auto;gap:6px}
-  .side .nav .ico{width:auto}
-  .main{margin-left:0}
+  .side,:root[data-theme="light"] .side,:root[data-theme="dark"] .side{position:fixed;inset:12px auto 12px 12px;width:250px;border-radius:22px;transform:none}
+  .main{margin:12px 12px 12px 274px;min-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:22px;background:var(--glass)}
 }
 
 /* title strip and headings */
-.top{position:static;height:54px;background:none;border:0;box-shadow:none;backdrop-filter:none}
-.top h1{font-size:14px;color:var(--muted);font-weight:600}
+.top{position:static;height:60px;background:none;border:0;border-bottom:1px solid var(--line);box-shadow:none;backdrop-filter:none}
+.top h1{font-size:15px;color:var(--text);font-weight:600}
 .health-pill{min-height:32px;padding:5px 12px;border-radius:999px}
-.content{max-width:1240px;padding-top:14px}
-.view-head{margin-bottom:22px;padding:0;align-items:flex-end}
-.view-head h2{margin:6px 0 8px;padding-bottom:.08em;font-size:clamp(30px,4.5vw,46px);font-weight:700;line-height:1.08;letter-spacing:-.035em}
+.content{max-width:1240px;padding-top:24px}
+.view-head{margin-bottom:20px;padding:0;align-items:flex-end}
+.view-head h2,#view-overview .view-head h2{margin:6px 0;font-size:clamp(24px,3vw,32px);font-weight:700;line-height:1.15;letter-spacing:-.03em;background:none;color:var(--text);-webkit-text-fill-color:currentColor}
 .eyebrow,.view-head .eyebrow{display:block;color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.14em}
-#view-overview .view-head h2{background:var(--wordmark);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;width:fit-content}
 .view-head>.top-actions{padding:0;background:none;box-shadow:none;backdrop-filter:none}
 
 /* surfaces */
 .card,.kpi,.stat,.model-card,.unavail,.gate-card,.storage-category-card,.sc-stat,
-:root[data-theme="light"] .card,:root[data-theme="light"] .gate-card{border:1px solid var(--line);border-radius:22px;background:var(--glass);box-shadow:var(--soft)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .gate-card{border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:var(--soft)}
 .card:hover,.stats .stat:hover{border-color:var(--line);box-shadow:var(--soft);transform:none}
 .storage-category-card:hover,.storage-category-card.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel));transform:none}
 .card-head{min-height:52px;padding:12px 20px;border-bottom:1px solid var(--hair);background:none}
@@ -53,10 +50,10 @@ html,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Rob
 .card-body>h2{margin:0 0 6px;font-size:18px;color:var(--text)}
 .grid,.grid.stats{gap:14px}
 .grid.stats,.grid.cols{margin-bottom:14px}
-.stats .stat,.stat{min-height:122px;padding:18px 20px;border-top:1px solid var(--line)}
+.stats .stat,.stat{min-height:108px;padding:15px 18px;border-top:1px solid var(--line)}
 .stat:after,.stats .stat:before,.gate-card:before,.gate:before{display:none}
 .stat-label{font-size:12px;color:var(--muted)}
-.stat-value{margin:10px 0 6px;font-size:34px;font-weight:700;letter-spacing:-.04em;background:none;color:var(--text);-webkit-text-fill-color:currentColor}
+.stat-value{margin:8px 0 4px;font-size:28px;font-weight:700;letter-spacing:-.04em;background:none;color:var(--text);-webkit-text-fill-color:currentColor}
 .stat-note,.subtle{font-size:11px;color:var(--muted)}
 .notice{margin-bottom:16px;padding:12px 18px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:16px;box-shadow:none}
 .storage-danger-card,:root[data-theme="light"] .storage-danger-card{border-color:color-mix(in srgb,var(--red) 45%,transparent);background:var(--glass)}
@@ -77,8 +74,8 @@ input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
 .table td{height:46px;color:var(--text)}
 
 @media(max-width:760px){
-  .side,:root[data-theme="light"] .side{width:min(280px,86vw);background:var(--panel)}
-  .nav .nav-label{margin-top:12px}
+  .shell{isolation:auto} /* otherwise the dimming backdrop sits on top of the open menu */
+  .side,:root[data-theme="light"] .side,:root[data-theme="dark"] .side{width:min(280px,86vw);border-radius:0 22px 22px 0;z-index:30}
   .main{margin-left:0}
   .content{padding:14px 12px 32px}
   .view-head>.top-actions{width:100%}
