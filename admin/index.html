@@ -45,7 +45,7 @@
 <link rel="stylesheet" href="labs-admin.css">
 <link rel="stylesheet" href="site-control.css">
 <link rel="stylesheet" href="viora-theme.css">
-<link rel="stylesheet" href="console.css?v=viora-app2">
+<link rel="stylesheet" href="console.css?v=viora-app3">
 </head>
 <body>
 <div id="gate" class="gate" role="status" aria-live="polite">
@@ -608,7 +608,7 @@ $('#nav').addEventListener('click',e=>{const button=e.target.closest('[data-view
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#storage-modal').hidden){closeStorageModal();return}if(e.key==='Escape'&&document.body.classList.contains('nav-open')){document.body.classList.remove('nav-open');$('#sidebar').classList.remove('open');$('#menu').focus()}});
 })();
 </script>
-<script src="labs-admin.js" defer></script>
+<script src="labs-admin.js?v=20261205-1" defer></script>
 <script src="site-control.js" defer></script>
 <script src="theme-toggle.js" defer></script>
 </body>
