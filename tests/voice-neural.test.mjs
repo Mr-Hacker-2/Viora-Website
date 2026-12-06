@@ -49,7 +49,8 @@ test('sends short pieces to /api/speak with the session token, never a provider 
   assert.equal(c.init.headers.Authorization, 'Bearer tok123');
   assert.equal(c.body.voice, 'troy');
   assert.ok(c.body.text.length > 0 && c.body.text.length <= MAX_PIECE);
-  assert.deepEqual(Object.keys(c.body).sort(), ['text', 'voice']);
+  assert.deepEqual(Object.keys(c.body).sort(), ['replyId', 'text', 'voice'], 'only the text, the voice and a reply id for credit charging are sent');
+  assert.match(c.body.replyId, /^[A-Za-z0-9_-]{6,80}$/);
   h.cancel(); assert.equal(await h.done, 'cancel');
 });
 

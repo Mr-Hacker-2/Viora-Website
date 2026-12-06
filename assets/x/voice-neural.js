@@ -41,6 +41,7 @@ const MESSAGES = {
   blocked: 'Your browser blocked the sound. Tap the circle once, then try again.',
   network: 'Could not reach Viora’s voice. Check your connection.',
   timeout: 'Viora’s voice took too long to answer.',
+  credits: 'You are out of credits, so Viora’s voice is paused. The answer is shown as text.',
   generic: 'Viora could not speak that. The answer is shown as text.'
 };
 
@@ -79,13 +80,21 @@ export class NeuralSpeechProvider {
   }
   cancelPrefetch() { try { this.prefetchCtl?.abort(); } catch {} this.prefetchCtl = null; }
 
+  /* Pieces requested close together belong to one spoken reply. They share a replyId, so the server charges the reply
+     once (it caps one charge at 25 pieces) instead of charging every piece. */
+  _replyId() {
+    const now = Date.now();
+    if (!this.reply || now - this.reply.at > 20000) this.reply = { id: 'r' + now.toString(36) + Math.random().toString(36).slice(2, 10), at: now };
+    this.reply.at = now;
+    return this.reply.id;
+  }
   /* One request for one piece. Errors carry `retry` so only a passing server or network hiccup is tried a second time. */
   async _requestOnce(text, voice, signal) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), this.requestTimeoutMs), onAbort = () => ctl.abort();
     signal.addEventListener('abort', onAbort);
     try {
       let res;
-      try { res = await this.fetchImpl(this.api + '/api/speak', { method: 'POST', headers: { Authorization: 'Bearer ' + this.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice }), signal: ctl.signal }); }
+      try { res = await this.fetchImpl(this.api + '/api/speak', { method: 'POST', headers: { Authorization: 'Bearer ' + this.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice, replyId: this._replyId() }), signal: ctl.signal }); }
       catch (e) {
         if (signal.aborted) throw new SpeechError('cancelled', '');
         const timedOut = e?.name === 'AbortError';
@@ -98,6 +107,7 @@ export class NeuralSpeechProvider {
       }
       let body = null; try { body = await res.json(); } catch {}
       if (res.status === 401) throw new SpeechError('auth', MESSAGES.auth);
+      if (res.status === 402) throw new SpeechError('credits', MESSAGES.credits);
       const code = String(body?.code || 'generic'), msg = body && typeof body.error === 'string' ? body.error : MESSAGES.generic;
       throw Object.assign(new SpeechError(code, msg), { retry: [502, 503, 504].includes(res.status) && !['terms_required', 'not_configured', 'disabled'].includes(code) });
     } finally { clearTimeout(timer); signal.removeEventListener('abort', onAbort); }

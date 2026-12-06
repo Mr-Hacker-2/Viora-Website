@@ -73,6 +73,8 @@ const RETRY_STATUS = [408, 425, 429, 500, 502, 503, 504];
 export function describeHttpFailure(status, detail = '') {
   const suffix = detail ? ` Details: ${detail}` : '';
   if (status === 413) return `That upload is too large for the server to accept.${suffix}`;
+  if (status === 402) return `You are out of Viora credits for now. Your chat history is still available, and your allowance refills automatically. Tap the credit circle at the top to see when.${suffix}`;
+  if (status === 409 && /already received/i.test(detail)) return 'That message was already sent, so it was not charged again.';
   if (status === 429) return `Viora is rate-limited right now. Wait a moment, then try again.${suffix}`;
   if ([408, 425, 504].includes(status)) return `Viora timed out waiting for an AI provider.${suffix}`;
   if (status === 502 || status === 503) return `Viora's AI service is temporarily unavailable. Try again shortly.${suffix}`;

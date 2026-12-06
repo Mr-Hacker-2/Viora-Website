@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="assets/x/attach.css">
 <link rel="stylesheet" href="assets/x/netperf.css">
 <link rel="stylesheet" href="assets/x/weather.css?v=20261205-3d">
+<link rel="stylesheet" href="assets/x/credits.css?v=20261205-1">
 <link rel="stylesheet" href="assets/x/linux-activity.css">
 <link rel="preconnect" href="https://viora-auth-website.onrender.com" crossorigin>
 <style>
@@ -879,6 +880,7 @@ import { initVoice } from './assets/x/voice-mode.js';
 import { VOICE_STYLE } from './assets/x/voice-human.js';
 import { suggestFollowUps, looksCutOff, CONTINUE_PROMPT } from './assets/x/suggest.js';
 import { initSettings } from './assets/x/settings.js';
+import { initCredits } from './assets/x/credits.js?v=20261205-1';
 import { initRecoverySettings, initSessionSettings } from './assets/x/recovery.js';
 import { initPasskeySettings } from './assets/x/passkeys.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
@@ -890,6 +892,8 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const S = ls.get('viora_session', null);
 if (!S || !S.token) { location.replace('login.html'); return; }
+/* Credit ring in the chat header. The server is the source of truth; see assets/x/credits.js. */
+try { initCredits({ api: API, token: S.token, mount: document.querySelector('#sh-center > .bar') }); } catch (e) { console.warn('[credits]', e); }
 $$('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
 const A = {
   auto:    { n: 'Viora Auto', ic: 'auto', b: 'Picks the best assistant for each message', web: 1, ph: 'Ask me anything', s: ['What happened in tech news today?', 'Fix this Python: for i in range(5) print(i)', 'Plan a 3-day trip to Lisbon', 'Solve 3x² − 12 = 0'] },
@@ -1490,6 +1494,8 @@ async function send(text) {
   const canResearch = !humanizerOnly && web && !!A[eff].web;
   const useWeb = shouldSearch(text, { assistant: eff, enabled: canResearch, hasPage: !!c.page, hasVisual: visualFiles(c).length > 0 }), pj = D.projects.find(x => x.id === c.pid);
   const verifyAnswer = useWeb || eff === 'search' || eff === 'math' || hasTextAttachment;
+  /* One id per message: the server charges it once, even if the request is retried or falls back to another assistant after a refunded failure. */
+  const creditRequestId = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   const researchRequestId = canResearch ? 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) : '';
   const remembered = D.autoMem && eff !== 'human' ? rememberPersonalDetails(text) : 0;
   if (remembered) toast('Saved ' + remembered + (remembered === 1 ? ' detail to Memory.' : ' details to Memory.') + ' You can review or remove them in Memory.');
@@ -1553,7 +1559,7 @@ async function send(text) {
       }).catch(() => {}) : null;
       try {
         const request = NP.request(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
-          body: JSON.stringify({ assistant: a === 'human' ? 'humanize' : a, web: web2 && useWeb, webEnabled: web2, researchMode: a === 'search' ? researchDepth : 'quick', researchRequestId: web2 ? researchRequestId : undefined, context: a === eff || humanizerOnly ? context : { ...context, instructions: withPersona(a, tone, pj ? pj.instr : '', who()) }, messages: humanizerOnly ? c.messages.slice(-2, -1).map(x => ({ role: x.role, content: x.content })) : NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content })), page: selectedHumanizer ? null : pp.page, images: selectedHumanizer ? [] : pp.images, video: selectedHumanizer ? null : pp.video, audio: selectedHumanizer ? null : pp.audio, intelligence: { review: verifyAnswer }, think: thinkRequestFlag(thinkAsked, a) }) },
+          body: JSON.stringify({ assistant: a === 'human' ? 'humanize' : a, web: web2 && useWeb, webEnabled: web2, researchMode: a === 'search' ? researchDepth : 'quick', researchRequestId: web2 ? researchRequestId : undefined, creditRequestId, context: a === eff || humanizerOnly ? context : { ...context, instructions: withPersona(a, tone, pj ? pj.instr : '', who()) }, messages: humanizerOnly ? c.messages.slice(-2, -1).map(x => ({ role: x.role, content: x.content })) : NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content })), page: selectedHumanizer ? null : pp.page, images: selectedHumanizer ? [] : pp.images, video: selectedHumanizer ? null : pp.video, audio: selectedHumanizer ? null : pp.audio, intelligence: { review: verifyAnswer }, think: thinkRequestFlag(thinkAsked, a) }) },
           { signal: ctl.signal, onWait: t => { m.wait = t; T.detail(tr, 'connect', t); paint(); } });
         r = await request;
       } catch (e) {
@@ -1585,6 +1591,7 @@ async function send(text) {
               : 'Search completed, but no relevant sources were retrieved.';
         render();
       }
+      if (r.status === 402 && window.VioraCredits) throw new Error(window.VioraCredits.outOfCreditsMessage(e.error || ''));
       throw new Error(NP.describeHttpFailure(r.status, e.error || ''));
     }
     m.stage = 'Reading the response…';
