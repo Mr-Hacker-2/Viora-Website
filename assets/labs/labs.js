@@ -53,6 +53,13 @@
 <g class="lab-float"><g transform="rotate(4 372 150)"><rect x="296" y="54" width="154" height="192" rx="18" fill="url(#hzgl)" stroke="#fff" stroke-opacity=".34"/><g fill="url(#hzac)"><rect x="318" y="84" width="104" height="8" rx="4"/><rect x="318" y="106" width="110" height="8" rx="4" opacity=".85"/><rect x="318" y="128" width="84" height="8" rx="4" opacity=".9"/><rect x="318" y="150" width="108" height="8" rx="4" opacity=".8"/><rect x="318" y="172" width="64" height="8" rx="4" opacity=".7"/></g><path d="M318 208h52" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/></g></g>
 <g font-family="Georgia,serif" font-size="12" fill="#efe7ff" text-anchor="middle"><g class="lab-float"><rect x="150" y="34" width="82" height="24" rx="12" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-opacity=".3"/><text x="191" y="50">moreover</text></g><g class="lab-float2"><rect x="206" y="236" width="74" height="24" rx="12" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-opacity=".3"/><text x="243" y="252">utilize</text></g><g class="lab-float2"><rect x="20" y="28" width="82" height="24" rx="12" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".25"/><text x="61" y="44">leverage</text></g></g>`),
 
+    motion: () => svg('mo', 'A still image turning into a moving video frame strip', `
+<circle cx="380" cy="90" r="84" fill="#8b5cf6" opacity=".4" filter="url(#mobl)"/><circle cx="84" cy="240" r="58" fill="#6d28d9" opacity=".35" filter="url(#mobl)"/>
+<g transform="rotate(-6 100 150)"><rect x="40" y="82" width="120" height="136" rx="14" fill="url(#mogl)" stroke="#fff" stroke-opacity=".3"/><path d="M52 190l30-34 24 22 18-16 24 28" fill="none" stroke="#c4b5fd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><circle cx="76" cy="116" r="9" fill="#f3e8ff" opacity=".8"/></g>
+<path d="M176 150c28-22 44 22 78 0" fill="none" stroke="url(#moac)" stroke-width="4" stroke-linecap="round"/><path d="M168 176c24-14 36 14 64 0" fill="none" stroke="#c4b5fd" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>
+<g class="lab-float"><rect x="268" y="52" width="180" height="196" rx="18" fill="url(#mogl)" stroke="#fff" stroke-opacity=".34"/><g fill="#fff" opacity=".22"><rect x="280" y="62" width="10" height="7" rx="2"/><rect x="304" y="62" width="10" height="7" rx="2"/><rect x="328" y="62" width="10" height="7" rx="2"/><rect x="352" y="62" width="10" height="7" rx="2"/><rect x="376" y="62" width="10" height="7" rx="2"/><rect x="400" y="62" width="10" height="7" rx="2"/><rect x="424" y="62" width="10" height="7" rx="2"/><rect x="280" y="230" width="10" height="7" rx="2"/><rect x="304" y="230" width="10" height="7" rx="2"/><rect x="328" y="230" width="10" height="7" rx="2"/><rect x="352" y="230" width="10" height="7" rx="2"/><rect x="376" y="230" width="10" height="7" rx="2"/><rect x="400" y="230" width="10" height="7" rx="2"/><rect x="424" y="230" width="10" height="7" rx="2"/></g>
+<circle cx="358" cy="150" r="38" fill="#c4b5fd" opacity=".22"/><circle cx="358" cy="150" r="28" fill="url(#moac)"/><path d="M350 136v28l24-14z" fill="#fff"/></g>`),
+
     'pro-search': () => svg('ps', 'Connected knowledge nodes around a glowing search lens', `
 <circle cx="240" cy="146" r="96" fill="#8b5cf6" opacity=".4" filter="url(#psbl)"/>
 <g stroke="#c4b5fd" stroke-opacity=".45" stroke-width="1.5" fill="none"><path d="M240 146L84 66M240 146L150 238M240 146L392 58M240 146L424 196M240 146L330 262M240 146L52 176M84 66L52 176M392 58L424 196M150 238L330 262M424 196L330 262"/></g>
@@ -124,6 +131,17 @@
       tasks: ['Solve 3x² − 12 = 0 with steps', 'Explain what a derivative means', 'Check my factoring of x² − 5x + 6', 'Work out a percentage change'],
       when: ['You are stuck partway through a problem', 'You want to understand a method, not only get the answer', 'You want to verify your own working'],
       note: 'Double-check results you depend on. ' + SHARED_NOTE
+    },
+    {
+      id: 'motion', assistant: '', href: '/labs/motion', name: 'Viora Motion',
+      short: 'Bring a still image to life: describe the motion and generate a short AI video.',
+      caps: ['Image to video', 'Flash prompt help', 'Download MP4'],
+      long: 'Viora Motion turns a PNG, JPG or WEBP image into a short video with NVIDIA’s Cosmos3 Nano model. Describe how the scene should move, let Viora Flash sharpen your prompt, then preview and download the result.',
+      does: 'Upload an image, describe the movement you want, and Viora Motion sends both to NVIDIA’s video model. You watch real progress, preview the finished clip and download it as an MP4.',
+      list: ['Animate a PNG, JPG or WEBP image', 'Choose 2, 4 or 6 seconds at 480p or 720p', 'Improve or expand your prompt with Viora Flash', 'Get animation ideas and tips for better results', 'Preview in the browser and download the MP4'],
+      tasks: ['Slow push-in on a mountain lake with drifting mist', 'Make a portrait’s hair and scarf move in a light breeze', 'Turn a product photo into a gentle rotating hero shot', 'Let clouds roll over a city skyline at dusk'],
+      when: ['You have a still image that should feel alive', 'You want a short looping clip for a post, slide or story', 'You want Flash to write the motion prompt for you'],
+      note: 'Short clips with one clear motion work best. Generation takes a few minutes, daily limits apply, and clips carry an invisible NVIDIA watermark.'
     }
   ];
 
@@ -143,7 +161,7 @@
 <div class="labs-art">${toolArt(t)}</div>
 <div class="labs-card-body">${t.featured ? '<span class="labs-featured">Featured</span>' : ''}<h3>${esc(t.name)}</h3><p>${esc(t.short)}</p>
 <ul class="labs-caps">${(t.caps || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>
-<span class="labs-explore">${t.assistant ? 'Explore' : 'Coming soon'} ${arrow}</span></div></a>`;
+<span class="labs-explore">${t.assistant || t.href ? 'Explore' : 'Coming soon'} ${arrow}</span></div></a>`;
   const renderArticleCards = () => publishedArticles.length ? publishedArticles.slice().sort((a,b)=>Number(b.featured)-Number(a.featured)).map(a => `<a class="labs-article-card" href="/labs-article.html?slug=${encodeURIComponent(a.id)}">${a.coverImageId ? `<img src="${LABS_API}/api/labs/media/${encodeURIComponent(a.coverImageId)}" alt="" loading="lazy">` : '<div class="labs-article-art">VIORA LABS</div>'}<div class="labs-article-card-copy"><span>${esc(a.category || 'Technology')}${a.featured ? ' · Featured' : ''}</span><h4>${esc(a.title)}</h4><p>${esc(a.subtitle)}</p><small>${esc(a.author || 'Viora Team')} · ${a.publishedAt ? new Date(a.publishedAt).toLocaleDateString() : ''}</small></div></a>`).join('') : '<div class="labs-articles-empty">New research and product updates will appear here.</div>';
   const homeHtml = () => `<div class="labs-wrap labs-page">
 <header class="labs-hero">${tube('labs-hero-tube')}<h2 tabindex="-1">Viora Labs</h2><p>Explore specialized AI tools built to help you write, research, code, and solve problems.</p></header>
@@ -160,7 +178,7 @@
 <a class="labs-back" href="#labs">${back} Labs</a>
 <section class="labs-detail-hero"><div class="labs-art labs-art-big">${toolArt(t)}</div>
 <div class="labs-intro"><span class="labs-eyebrow">${tube('labs-eyebrow-tube')} Viora Labs</span><h2 tabindex="-1">${esc(t.name)}</h2><p class="labs-lead">${esc(t.long)}</p>
-<div class="labs-actions">${t.assistant ? `<button type="button" class="labs-try" data-try="${t.id}"><span class="labs-try-label">Try ${esc(t.name)}</span>${arrow}<span class="labs-spin" aria-hidden="true"></span></button>` : '<span class="labs-upcoming">Coming soon</span>'}<a class="labs-ghost" href="#labs">Back to Labs</a>${t.documentationUrl ? `<a class="labs-ghost" href="${esc(t.documentationUrl)}" target="_blank" rel="noopener noreferrer">Documentation</a>` : ''}</div>
+<div class="labs-actions">${t.href && !t.assistant ? `<a class="labs-try" href="${esc(t.href)}"><span class="labs-try-label">Open ${esc(t.name)}</span>${arrow}</a>` : t.assistant ? `<button type="button" class="labs-try" data-try="${t.id}"><span class="labs-try-label">Try ${esc(t.name)}</span>${arrow}<span class="labs-spin" aria-hidden="true"></span></button>` : '<span class="labs-upcoming">Coming soon</span>'}<a class="labs-ghost" href="#labs">Back to Labs</a>${t.documentationUrl ? `<a class="labs-ghost" href="${esc(t.documentationUrl)}" target="_blank" rel="noopener noreferrer">Documentation</a>` : ''}</div>
 <p class="labs-err" role="alert"${pendingError ? '' : ' hidden'}>${esc(pendingError)}</p>
 <p class="labs-note">${esc(t.note)}</p></div></section>
 <div class="labs-secs">${sec('What it does', `<p>${esc(t.does)}</p>`)}${sec('Main capabilities', ul(t.list))}${sec('Example tasks', ul(t.tasks))}${sec('When to use it', ul(t.when))}</div></div>`;
@@ -205,7 +223,7 @@
   }
   async function loadPublishedContent() {
     try { const response=await fetch(LABS_API+'/api/labs/content',{cache:'no-store'});if(!response.ok)return;const data=await response.json();
-      if(Array.isArray(data.tools)){const base=new Map(TOOLS.map(t=>[t.id,t]));const merged=data.tools.map(remote=>{const old=base.get(remote.id);return {...(old||{caps:[],list:[],tasks:[],when:[],note:remote.assistant?'This opens its connected Viora assistant.':'This tool is not connected to an assistant yet.'}),...remote,long:remote.description||old?.long||remote.short,does:remote.description||old?.does||remote.short,assistant:remote.assistant||'',caps:old?.caps||[remote.category||'Labs tool']};});TOOLS.splice(0,TOOLS.length,...merged);}
+      if(Array.isArray(data.tools)){const base=new Map(TOOLS.map(t=>[t.id,t]));const merged=data.tools.map(remote=>{const old=base.get(remote.id);return {...(old||{caps:[],list:[],tasks:[],when:[],note:remote.assistant?'This opens its connected Viora assistant.':remote.href?'This opens its own Viora Labs page.':'This tool is not connected to an assistant yet.'}),...remote,long:remote.description||old?.long||remote.short,does:remote.description||old?.does||remote.short,assistant:remote.assistant||'',href:remote.href||'',caps:old?.caps||[remote.category||'Labs tool']};});TOOLS.splice(0,TOOLS.length,...merged);}
       publishedArticles=Array.isArray(data.articles)?data.articles:[];if(body.classList.contains('labs-open')&&location.hash==='#labs'){const y=view.scrollTop;view.innerHTML=homeHtml();bindArticleFilters();view.scrollTop=y;}
     } catch { /* Built-in tools remain available if publishing storage is offline. */ }
   }
