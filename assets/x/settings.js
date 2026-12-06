@@ -39,7 +39,13 @@ export function initSettings(host) {
     });
     const heading = dialog.querySelector('#settings-section-title');
     const activeButton = dialog.querySelector('[data-settings-tab="' + name + '"]');
-    if (heading && activeButton) heading.textContent = activeButton.textContent.trim();
+    if (heading && activeButton) {
+      heading.textContent = activeButton.textContent.trim();
+      const icon = activeButton.querySelector('svg');
+      if (icon) heading.prepend(icon.cloneNode(true));
+    }
+    const intro = dialog.querySelector('.vs-content > .vs-intro');
+    if (intro) intro.hidden = name !== 'general';
     status('');
   }
   dialog.addEventListener('click', async event => {

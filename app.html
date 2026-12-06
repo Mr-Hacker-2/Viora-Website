@@ -542,7 +542,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
   :root[data-model] #composer{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
 }
 </style>
-<link rel="stylesheet" href="assets/x/settings.css">
+<link rel="stylesheet" href="assets/x/settings.css?v=20261206-1">
 <link rel="stylesheet" href="assets/x/writing.css">
 </head>
 <body>
@@ -678,25 +678,29 @@ button:disabled{cursor:not-allowed;opacity:.55}
 <dialog id="sdlg" class="vs-dialog">
   <div class="vs-shell">
     <header class="vs-head">
+      <span class="vs-head-ico" data-ic="gear"></span>
       <div class="vs-brand"><h3>Settings</h3><p>Manage your Viora experience, account, and data.</p></div>
       <button class="vs-close" id="s-x" type="button" aria-label="Close settings">×</button>
     </header>
     <div class="vs-layout">
       <nav class="vs-nav" aria-label="Settings sections">
-        <button type="button" data-settings-tab="general" aria-current="page">General</button>
-        <button type="button" data-settings-tab="appearance" aria-current="false">Appearance</button>
-        <button type="button" data-settings-tab="personalization" aria-current="false">Personalization</button>
-        <button type="button" data-settings-tab="account" aria-current="false">Account</button>
-        <button type="button" data-settings-tab="privacy" aria-current="false">Privacy &amp; Data</button>
-        <button type="button" data-settings-tab="security" aria-current="false">Security</button>
-        <button type="button" data-settings-tab="about" aria-current="false">About Viora</button>
+        <div class="vs-nav-group" aria-hidden="true">Preferences</div>
+        <button type="button" data-settings-tab="general" aria-current="page"><span class="vs-ico" data-ic="sliders"></span>General</button>
+        <button type="button" data-settings-tab="appearance" aria-current="false"><span class="vs-ico" data-ic="palette"></span>Appearance</button>
+        <button type="button" data-settings-tab="personalization" aria-current="false"><span class="vs-ico" data-ic="sparkle"></span>Personalization</button>
+        <div class="vs-nav-group" aria-hidden="true">Account</div>
+        <button type="button" data-settings-tab="account" aria-current="false"><span class="vs-ico" data-ic="user"></span>Account</button>
+        <button type="button" data-settings-tab="security" aria-current="false"><span class="vs-ico" data-ic="shield"></span>Security</button>
+        <button type="button" data-settings-tab="privacy" aria-current="false"><span class="vs-ico" data-ic="eye"></span>Privacy &amp; Data</button>
+        <div class="vs-nav-group" aria-hidden="true">Help</div>
+        <button type="button" data-settings-tab="about" aria-current="false"><span class="vs-ico" data-ic="info"></span>About Viora</button>
       </nav>
       <main class="vs-content">
         <h4 id="settings-section-title">General</h4>
         <p class="vs-intro">Your preferences are saved automatically on this device.</p>
         <section data-settings-panel="general">
           <div class="vs-card">
-            <h5>Chat preferences</h5>
+            <h5><span class="vs-ico" data-ic="chat"></span>Chat preferences</h5>
             <p>Choose how the chat workspace behaves.</p>
             <label class="vs-setting"><span>Default AI model<small>Choose which assistant opens for a new chat.</small></span><select class="vs-select" data-setting="defaultModel" aria-label="Default AI model"><option value="auto">Viora Auto</option><option value="flash">Viora Flash</option><option value="search">Pro Search</option><option value="math">Math &amp; Code</option></select></label>
             <label class="vs-setting"><span>Enter to send<small>Turn off to use Enter for a new line. Use the Send button when you are ready.</small></span><input type="checkbox" data-setting="enterToSend"></label>
@@ -704,11 +708,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
             <label class="vs-setting"><span>Animations<small>Use subtle interface motion and transitions.</small></span><input type="checkbox" data-setting="animations"></label>
           </div>
           <div class="vs-card">
-            <h5>Speed &amp; reliability</h5><p>Control connection waits, retries, and conversation context.</p>
-            <div id="np-mount"></div>
-          </div>
-          <div class="vs-card">
-            <h5>Voice</h5><p>Set up hands-free conversations and spoken replies.</p>
+            <h5><span class="vs-ico" data-ic="mic"></span>Voice</h5><p>Set up hands-free conversations and spoken replies.</p>
             <label class="vs-row"><span>Voice Mode<small>Show the hands-free Voice Mode button beside the microphone.</small></span><input type="checkbox" id="vs-mode" aria-label="Voice Mode"></label>
             <label class="vs-row"><span>Speak replies aloud<small>In Voice Mode, Viora reads its answers out loud.</small></span><input type="checkbox" id="vs-speak" aria-label="Speak replies aloud"></label>
             <label class="vs-row"><span>Keep listening after a reply<small>Start listening again as soon as Viora finishes speaking.</small></span><input type="checkbox" id="vs-auto" aria-label="Keep listening after a reply"></label>
@@ -718,7 +718,11 @@ button:disabled{cursor:not-allowed;opacity:.55}
             <p class="vs-note" id="vs-note" role="status"></p>
           </div>
           <div class="vs-card">
-            <h5>Install Viora</h5><p>Add Viora to this device so it opens like an app.</p>
+            <h5><span class="vs-ico" data-ic="bolt"></span>Speed &amp; reliability</h5><p>Control connection waits, retries, and conversation context.</p>
+            <div id="np-mount"></div>
+          </div>
+          <div class="vs-card">
+            <h5><span class="vs-ico" data-ic="download"></span>Install Viora</h5><p>Add Viora to this device so it opens like an app.</p>
             <div class="vs-row pwa-row" data-pwa-row><span>Viora on this device</span><button class="vs-action" id="pwa-install" type="button" data-ic="download">Install</button></div>
           </div>
         </section>
@@ -729,86 +733,86 @@ button:disabled{cursor:not-allowed;opacity:.55}
         <section data-settings-panel="personalization" hidden>
           <p class="vs-intro">Give Viora helpful context about how you like responses. Avoid adding passwords or other secrets.</p>
           <div class="vs-card">
-            <h5>Reply personality</h5><p>Choose how expressive Viora sounds. Writing and rewrite tools may use their own style rules.</p>
+            <h5><span class="vs-ico" data-ic="sparkle"></span>Reply personality</h5><p>Choose how expressive Viora sounds. Writing and rewrite tools may use their own style rules.</p>
             <label class="vs-setting"><span>Response tone</span><select id="tone-sel" class="vs-select" aria-label="Reply personality"></select></label>
           </div>
           <div class="vs-card">
-            <h5>Custom instructions</h5><p>These instructions are included with your personalization context when supported.</p>
+            <h5><span class="vs-ico" data-ic="edit"></span>Custom instructions</h5><p>These instructions are included with your personalization context when supported.</p>
             <textarea class="vs-textarea" data-setting="customInstructions" maxlength="2000" placeholder="For example: explain technical topics step by step, define unfamiliar terms, and use examples."></textarea>
           </div>
         </section>
         <section data-settings-panel="account" hidden>
           <p class="vs-intro">Review your profile and current Viora plan.</p>
           <div class="vs-card">
-            <h5>Profile</h5>
+            <h5><span class="vs-ico" data-ic="user"></span>Profile</h5>
             <label class="vs-setting"><span>Display name<small>This name appears in your Viora account.</small></span><input id="settings-display-name" class="vs-input" maxlength="80" autocomplete="name"></label>
             <div class="vs-setting"><span>Email address<small>Your sign-in email. Email changes are not currently supported here.</small></span><b id="settings-email"></b></div>
             <div class="vs-meta"><div><small>Current plan</small><b id="settings-plan">Loading…</b></div><div><small>Account created</small><b id="settings-created">Loading…</b></div></div>
-            <button class="vs-action primary" type="button" data-settings-action="save-profile">Save display name</button>
+            <button class="vs-action primary" type="button" data-settings-action="save-profile" data-ic="check">Save display name</button>
+          </div>
+        </section>
+        <section data-settings-panel="security" hidden>
+          <p class="vs-intro">Protect access to your Viora account.</p>
+          <div class="vs-card" id="pw-card">
+            <h5><span class="vs-ico" data-ic="lock"></span>Password and devices</h5><p>Either action signs out every other device.</p>
+            <form id="pw-change">
+              <label><small>Current password</small><input id="pw-current" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <label><small>New password (at least 8 characters)</small><input id="pw-new" class="vs-input" type="password" autocomplete="new-password" maxlength="128"></label>
+              <button class="vs-action primary" type="submit" data-ic="lock">Change password</button>
+            </form>
+            <button class="vs-action" type="button" id="pw-revoke" data-ic="logout">Sign out all other devices</button>
+            <p id="pw-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="vs-card" id="pk-card">
+            <h5><span class="vs-ico" data-ic="key"></span>Passkeys</h5><p>Sign in with your fingerprint, face, screen lock or security key.</p>
+            <ul id="pk-list"></ul>
+            <form id="pk-form" hidden>
+              <label id="pk-password-row"><small>Current password (to add or remove)</small><input id="pk-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <label><small>Name for a new passkey (optional)</small><input id="pk-name" class="vs-input" type="text" autocomplete="off" maxlength="60"></label>
+              <button class="vs-action primary" type="submit" id="pk-add" data-ic="plus">Add a passkey</button>
+            </form>
+            <p id="pk-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="vs-card" id="rc-card">
+            <h5><span class="vs-ico" data-ic="clipboard"></span>Recovery codes</h5><p>One-time codes that let you set a new password if you forget yours.</p>
+            <p id="rc-count"></p>
+            <form id="rc-form" hidden>
+              <label><small>Current password</small><input id="rc-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
+              <button class="vs-action primary" type="submit" data-ic="regen">Generate new codes</button>
+            </form>
+            <div id="rc-result" hidden><pre id="rc-list"></pre><button class="vs-action" type="button" id="rc-copy" data-ic="copy">Copy</button> <button class="vs-action" type="button" id="rc-print" data-ic="note">Print</button></div>
+            <p id="rc-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="vs-card">
+            <h5><span class="vs-ico" data-ic="logout"></span>Current session</h5><p>You are signed in to this browser. Signing out removes the local session from this device.</p>
+            <button class="vs-action" type="button" data-settings-action="sign-out" data-ic="logout">Sign out</button>
           </div>
         </section>
         <section data-settings-panel="privacy" hidden>
           <p class="vs-intro">You control the conversations and personal information stored in this browser and in Viora's account services.</p>
           <div class="vs-card">
-            <h5>Your data</h5><p>Manage the Viora data available in this browser or clear your chat history.</p>
-            <div class="vs-row"><span>Clear chat history<small>Delete saved conversations from this browser. This does not delete your account.</small></span><button class="vs-action" type="button" data-settings-action="clear-chats">Clear chats</button></div>
-            <div class="vs-row"><span>Manage Memory<small>Review or delete the personal context saved by Viora.</small></span><button class="vs-action" type="button" data-settings-action="open-memory">Open Memory</button></div>
+            <h5><span class="vs-ico" data-ic="database"></span>Your data</h5><p>Manage the Viora data available in this browser or clear your chat history.</p>
+            <div class="vs-row"><span>Clear chat history<small>Delete saved conversations from this browser. This does not delete your account.</small></span><button class="vs-action" type="button" data-settings-action="clear-chats" data-ic="trash">Clear chats</button></div>
+            <div class="vs-row"><span>Manage Memory<small>Review or delete the personal context saved by Viora.</small></span><button class="vs-action" type="button" data-settings-action="open-memory" data-ic="book">Open Memory</button></div>
           </div>
           <div class="vs-card vs-danger-zone">
-            <h5>Delete account</h5>
+            <h5><span class="vs-ico" data-ic="trash"></span>Delete account</h5>
             <p>Permanent deletion removes your account and account-owned server data, including Planner files, and stored file versions. Browser-stored chats and settings on this device are cleared after the server confirms deletion. Old sessions are invalidated. You can sign up again with the same email as a completely new account. This action cannot be undone.</p>
             <div class="vs-delete-grid">
               <label><small>Confirm your account email</small><input id="settings-delete-email" class="vs-input" type="email" autocomplete="off" placeholder="you@example.com"></label>
               <label><small>Type DELETE to confirm</small><input id="settings-delete-word" class="vs-input" type="text" autocomplete="off" placeholder="DELETE"></label>
             </div>
-            <button class="vs-action danger" type="button" data-settings-action="delete-account" style="margin-top:14px">Permanently delete account</button>
-          </div>
-        </section>
-        <section data-settings-panel="security" hidden>
-          <p class="vs-intro">Protect access to your Viora account.</p>
-          <div class="vs-card">
-            <h5>Current session</h5><p>You are signed in to this browser. Signing out removes the local session from this device.</p>
-            <button class="vs-action" type="button" data-settings-action="sign-out">Sign out</button>
-          </div>
-          <div class="vs-card" id="pw-card">
-            <h5>Password and devices</h5><p>Either action signs out every other device.</p>
-            <form id="pw-change">
-              <label><small>Current password</small><input id="pw-current" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
-              <label><small>New password (at least 8 characters)</small><input id="pw-new" class="vs-input" type="password" autocomplete="new-password" maxlength="128"></label>
-              <button class="vs-action primary" type="submit">Change password</button>
-            </form>
-            <button class="vs-action" type="button" id="pw-revoke">Sign out all other devices</button>
-            <p id="pw-status" role="status" aria-live="polite"></p>
-          </div>
-          <div class="vs-card" id="pk-card">
-            <h5>Passkeys</h5><p>Sign in with your fingerprint, face, screen lock or security key.</p>
-            <ul id="pk-list"></ul>
-            <form id="pk-form" hidden>
-              <label id="pk-password-row"><small>Current password (to add or remove)</small><input id="pk-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
-              <label><small>Name for a new passkey (optional)</small><input id="pk-name" class="vs-input" type="text" autocomplete="off" maxlength="60"></label>
-              <button class="vs-action primary" type="submit" id="pk-add">Add a passkey</button>
-            </form>
-            <p id="pk-status" role="status" aria-live="polite"></p>
-          </div>
-          <div class="vs-card" id="rc-card">
-            <h5>Recovery codes</h5><p>One-time codes that let you set a new password if you forget yours.</p>
-            <p id="rc-count"></p>
-            <form id="rc-form" hidden>
-              <label><small>Current password</small><input id="rc-password" class="vs-input" type="password" autocomplete="current-password" maxlength="128"></label>
-              <button class="vs-action primary" type="submit">Generate new codes</button>
-            </form>
-            <div id="rc-result" hidden><pre id="rc-list"></pre><button class="vs-action" type="button" id="rc-copy">Copy</button> <button class="vs-action" type="button" id="rc-print">Print</button></div>
-            <p id="rc-status" role="status" aria-live="polite"></p>
+            <button class="vs-action danger" type="button" data-settings-action="delete-account" style="margin-top:14px" data-ic="trash">Permanently delete account</button>
           </div>
         </section>
         <section data-settings-panel="about" hidden>
           <p class="vs-intro">A little information about your Viora workspace.</p>
           <div class="vs-card">
-            <h5>Viora AI</h5><p>Your AI workspace for research, writing, coding, and everyday questions.</p>
-            <div class="vs-row"><span>Website</span><a href="https://viora-website.onrender.com" target="_blank" rel="noopener">viora-website.onrender.com</a></div>
-            <div class="vs-row"><span>GitHub</span><a href="https://github.com/Mr-Hacker-2/Viora-Website" target="_blank" rel="noopener">Viora Website repository</a></div>
-            <div class="vs-row"><span>Terms of Service</span><a href="terms.html" target="_blank" rel="noopener">Read terms</a></div>
-            <div class="vs-row"><span>Privacy Policy</span><a href="privacy.html" target="_blank" rel="noopener">Read privacy policy</a></div>
+            <h5><span class="vs-ico" data-ic="bot"></span>Viora AI</h5><p>Your AI workspace for research, writing, coding, and everyday questions.</p>
+            <div class="vs-row"><span class="vs-label"><span class="vs-ico" data-ic="globe"></span>Website</span><a href="https://viora-website.onrender.com" target="_blank" rel="noopener">viora-website.onrender.com</a></div>
+            <div class="vs-row"><span class="vs-label"><span class="vs-ico" data-ic="terminal"></span>GitHub</span><a href="https://github.com/Mr-Hacker-2/Viora-Website" target="_blank" rel="noopener">Viora Website repository</a></div>
+            <div class="vs-row"><span class="vs-label"><span class="vs-ico" data-ic="note"></span>Terms of Service</span><a href="terms.html" target="_blank" rel="noopener">Read terms</a></div>
+            <div class="vs-row"><span class="vs-label"><span class="vs-ico" data-ic="shield"></span>Privacy Policy</span><a href="privacy.html" target="_blank" rel="noopener">Read privacy policy</a></div>
           </div>
         </section>
         <p id="settings-status" role="status" aria-live="polite"></p>
