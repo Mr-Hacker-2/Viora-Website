@@ -626,7 +626,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
       <div id="link-preview" class="link-preview" role="status" aria-live="polite" hidden></div>
       <div id="research-mode-wrap" class="research-mode" hidden>
         <label for="research-mode">Research depth</label>
-        <select id="research-mode" aria-label="Research depth"><option value="quick">Quick Search</option><option value="deep">Deep Research</option></select>
+        <select id="research-mode" aria-label="Research depth"><option value="quick">Quick Search</option><option value="deep">Deep Search</option></select>
         <small id="research-mode-hint">One search pass · faster</small>
         <a class="research-open" href="research.html">Open Deep Research workspace →</a>
       </div>
@@ -999,6 +999,30 @@ const thinkSync = (idx, m, live) => { const el = document.getElementById('t' + i
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Burning the midnight oil' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 function mdx(t, srcs) { const safe = Src.cleanSources(srcs || []); if (safe.length) t = t.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((seg, i) => i % 2 ? seg : seg.replace(/\[(\d{1,2})\](?!\()/g, (x, n) => safe[n - 1] ? `[${n}](${safe[n - 1].url})` : x)).join(''); return renderMarkdown(t); }
 function paintBody(el, m) { const content = m.writing ? writingPresentation(m.content).body : m.content; el.innerHTML = content ? mdx(content, m.src) : ''; bindCodeCopy(el); Src.decorateCitations(el, m.src); Src.decorateLinks(el); }
+/* Deep Search -> Notebooks: file the cited report as a document, in the same place Deep Research puts its reports. */
+async function saveToNotebooks(btn) {
+  const c = chat(), i = Number(btn.dataset.nbsave), m = c && c.messages[i]; if (!m) return;
+  if (m.nbDoc) { location.href = 'notebooks.html#/n/' + m.nbDoc.book + '/d/' + m.nbDoc.id; return; }
+  const md = researchReport(c, i); if (!md || btn.disabled) return;
+  btn.disabled = true; setStatus('Saving to Notebooks…');
+  const call = async (path, method, body) => {
+    const r = await fetch(API + path, { method, headers: { Authorization: 'Bearer ' + S.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { localStorage.removeItem('viora_session'); location.replace('login.html'); throw new Error('Signed out'); }
+    if (!r.ok) throw new Error(j.error || 'Could not save to Notebooks. Please try again.');
+    return j;
+  };
+  try {
+    const { notebooks = [] } = await call('/api/notebooks', 'GET');
+    const home = notebooks.find(n => n.system === 'research') || notebooks[0] || await call('/api/notebooks', 'POST', { title: 'Research Reports' });
+    let q = ''; for (let j = i - 1; j >= 0; j--) if (c.messages[j].role === 'user') { q = c.messages[j].content || ''; break; }
+    const title = String((c.title && c.title !== 'New chat' ? c.title : q) || 'Viora research report').replace(/\s+/g, ' ').trim().slice(0, 120);
+    let d = await call('/api/notebooks/' + home.id + '/documents', 'POST', { title, content: md });
+    m.nbDoc = { book: home.id, id: d.id }; save();
+    if (d.content !== md) { try { await call('/api/documents/' + d.id, 'PUT', { title, content: md, expectedUpdatedAt: d.updatedAt }); } catch { setStatus('Saved to Notebooks, but the report text could not be added. Open it there to paste it in.'); render(); return; } }
+    setStatus('Saved to Notebooks. Select the notebook icon again to open it.'); render();
+  } catch (e) { setStatus(e.message || 'Could not save to Notebooks.'); btn.disabled = false; }
+}
 function researchReport(c, index) {
   const m = c && c.messages[index]; if (!m) return '';
   let question = '';
@@ -1028,7 +1052,7 @@ function researchReport(c, index) {
       if (s.pageExcerpt) lines.push('   > Retrieved page excerpt: ' + String(s.pageExcerpt).replace(/\s+/g, ' ').trim());
     });
   }
-  if (m.research) lines.push('', '## Research details', 'Mode: ' + (m.research.mode === 'deep' ? 'Deep Research' : 'Quick Search'),
+  if (m.research) lines.push('', '## Research details', 'Mode: ' + (m.research.mode === 'deep' ? 'Deep Search' : 'Quick Search'),
     'Search queries: ' + (Number.isFinite(m.research.queryCount) ? m.research.queryCount : 'not reported'),
     'Pages attempted: ' + (Number.isFinite(m.research.pagesAttempted) ? m.research.pagesAttempted : 0),
     'Pages retrieved: ' + (Number.isFinite(m.research.fetchedPages) ? m.research.fetchedPages : 0),
@@ -1091,7 +1115,7 @@ function msgHtml(m, i, last, enter, live, editable = false) {
     : (citationAudit.missingResearchSources
       ? '<div class="switch-note" role="status">This research-style reply included numbered citations, but no valid source links were provided. The citations could not be checked.</div>'
       : '');
-  const researchNote = m.research ? `${m.research.mode === 'deep' ? 'Deep Research' : 'Quick Search'} · ${m.research.outcome === 'sources_retrieved' ? `search succeeded · ${m.research.relevantSources} relevant source${m.research.relevantSources === 1 ? '' : 's'} retrieved` : m.research.outcome === 'no_relevant_sources' ? 'search completed · no relevant sources found' : m.research.outcome === 'not_executed' ? 'no search query was available' : m.research.outcome === 'failed' ? `search failed${m.research.error ? ': ' + m.research.error : ''}` : 'search status unavailable'} · analysis ${m.research.sourceAnalysisStatus || 'pending'} · read ${m.research.fetchedPages || 0} of ${m.research.pagesAttempted || 0} attempted pages · claim support not independently verified.` : '';
+  const researchNote = m.research ? `${m.research.mode === 'deep' ? 'Deep Search' : 'Quick Search'} · ${m.research.outcome === 'sources_retrieved' ? `search succeeded · ${m.research.relevantSources} relevant source${m.research.relevantSources === 1 ? '' : 's'} retrieved` : m.research.outcome === 'no_relevant_sources' ? 'search completed · no relevant sources found' : m.research.outcome === 'not_executed' ? 'no search query was available' : m.research.outcome === 'failed' ? `search failed${m.research.error ? ': ' + m.research.error : ''}` : 'search status unavailable'} · analysis ${m.research.sourceAnalysisStatus || 'pending'} · read ${m.research.fetchedPages || 0} of ${m.research.pagesAttempted || 0} attempted pages · claim support not independently verified.` : '';
   const note = [m.mode ? 'Auto chose ' + A[m.mode].n : '', m.model ? 'Model ' + m.model : '', researchNote, m.note || ''].filter(Boolean).join(' · ');
   const timingParts = m.timing ? [['Search', m.timing.searchMs], ['Page fetch', m.timing.sourceFetchMs], ['Model headers', m.timing.modelHeaderMs], ['Browser first text', m.timing.firstTokenMs], ['Server first chunk', m.timing.firstStreamChunkMs], ['Server total', m.timing.totalServerMs], ['Browser total', m.timing.totalMs]]
     .filter(([, ms]) => Number.isFinite(ms)).map(([label, ms]) => `${label} ${(ms / 1000).toFixed(1)}s`) : [];
@@ -1164,6 +1188,12 @@ function render() {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'msg-act';
       button.dataset.export = String(i); button.title = 'Export research report'; button.setAttribute('aria-label', 'Export research report');
       button.innerHTML = ic('download'); cp.after(button);
+    }
+    if (actions && m.content && !actions.querySelector('[data-nbsave="' + i + '"]')) {
+      const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'msg-act'; nb.dataset.nbsave = String(i);
+      const label = m.nbDoc ? 'Open saved report in Notebooks' : 'Save report to Notebooks';
+      nb.title = label; nb.setAttribute('aria-label', label); nb.setAttribute('aria-pressed', String(!!m.nbDoc));
+      nb.innerHTML = ic('notebooks'); (actions.querySelector('[data-export="' + i + '"]') || cp).after(nb);
     }
   });
   /* One shared 1 s timer keeps the elapsed time moving, only while a reply is live and a panel is on screen. */
@@ -2358,6 +2388,7 @@ $('#thread').onclick = async e => {
     return;
   }
   const sg = e.target.closest('.suggestion'); if (sg) { send(sg.querySelector('.suggestion-text')?.textContent || sg.textContent); return; }
+  const nbs = e.target.closest('[data-nbsave]'); if (nbs) { saveToNotebooks(nbs); return; }
   const ex = e.target.closest('[data-export]'); if (ex) { const c = chat(), md = researchReport(c, +ex.dataset.export); if (!md) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' })); a.download = 'viora-research-report.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return; }
   const cp = e.target.closest('.msg-act[data-copy]'); if (cp) { const c = chat(), i = Number(cp.dataset.copy), m = c?.messages[i]; if (!m) return; const value = m.research ? researchReport(c, i) : m.content; if (await copyText(value)) { cp.innerHTML = ic('check'); setTimeout(() => { cp.innerHTML = ic('copy'); }, 1200); } else toast('Could not copy automatically. Select the response and copy it.'); return; } const rm = e.target.closest('[data-remember]'); if (rm) { if (!D.memOn) { toast('Turn on Memory in the Memory panel before saving context.'); return; } const c = chat(), at = +rm.dataset.remember; let u = null; for (let j = at - 1; j >= 0; j--) if (c.messages[j].role === 'user') { u = c.messages[j]; break; } if (!u || !u.content.trim()) { toast('There is no question to save for this reply.'); return; } const t = ('Context: ' + u.content.trim()).slice(0, 300); if (D.memory.some(x => x.t.toLowerCase() === t.toLowerCase() && (x.pid || null) === (c.pid || null))) { toast('That context is already saved in Memory.'); return; } D.memory.unshift({ id: 'm' + Date.now(), t, pid: c.pid || null }); saveD(); toast(c.pid ? 'Saved to this project’s Memory.' : 'Saved to Memory for future chats.'); return; }
   const ar = e.target.closest('[data-art]'); if (ar) { const mm = /```(\w*)\n?([\s\S]*?)(```|$)/.exec(chat().messages[+ar.dataset.art].content); if (mm) openArt(mm[2].replace(/\n$/, ''), mm[1] || 'text'); return; }
