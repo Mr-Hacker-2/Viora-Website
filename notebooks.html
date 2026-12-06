@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0b15">
+<meta name="theme-color" content="#f6f8fe">
 <meta name="robots" content="noindex,nofollow">
 <title>Notebooks — Viora</title>
 <link rel="icon" href="assets/icon-128.png">
+<script src="assets/x/prefs.js"></script>
+<link rel="stylesheet" href="assets/x/accent.css">
+<link rel="stylesheet" href="assets/x/viora-pages.css">
 <link rel="stylesheet" href="notebooks.css">
 <script type="module" src="notebooks.js"></script>
 </head>
@@ -22,6 +25,7 @@
       <a href="research.html"><span class="ico" data-svg="search"></span>Deep Research</a>
       <a href="notebooks.html" aria-current="page"><span class="ico" data-book></span>Notebooks</a>
     </nav>
+    <div class="nav-foot"><button id="theme-toggle" class="btn ghost block" type="button"></button></div>
   </aside>
   <div id="scrim" class="scrim" hidden></div>
   <div class="content">
@@ -82,5 +86,6 @@
   </div>
 </div>
 <dialog id="dlg" class="dlg"><form method="dialog" id="dlg-form"><h2 id="dlg-title"></h2><p id="dlg-text" class="muted"></p><div id="dlg-fields"></div><div class="dlg-actions"><button type="button" id="dlg-cancel" class="btn ghost">Cancel</button><button id="dlg-ok" class="btn primary" value="ok"></button></div></form></dialog>
+<script src="assets/x/page-chrome.js"></script>
 </body>
 </html>
