@@ -361,3 +361,5 @@ details.q .ans{padding:0 20px 20px;color:var(--muted);font-size:15.5px}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--sky);outline-offset:3px;border-radius:8px}
 @media(max-width:560px){.chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip-a{flex:none}.c-bar{flex-wrap:nowrap}.hero h1{font-size:clamp(30px,9vw,40px)}}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1!important;transform:none!important;transition:none!important}*{animation-duration:.01ms!important}}
+
+.research-open{display:inline-block;margin-left:10px;font-size:.85rem;color:#a78bff;text-decoration:underline}

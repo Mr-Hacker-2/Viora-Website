@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b15">
+<meta name="robots" content="noindex,nofollow">
+<title>Deep Research — Viora</title>
+<link rel="icon" href="assets/icon-128.png">
+<link rel="stylesheet" href="research.css">
+<script type="module" src="research.js"></script>
+</head>
+<body>
+<div id="gate" class="gate" hidden><div class="card gate-card"><a class="brand" href="index.html"><span class="orb"></span>Viora</a><h1>Sign in to use Deep Research</h1><p class="muted">Research and Notebooks are private to your Viora account.</p><a class="btn primary" href="login.html">Sign in</a></div></div>
+<div id="app" class="shell" hidden>
+  <header class="top">
+    <a class="brand" href="app.html"><span class="orb"></span>Viora</a>
+    <nav class="tabs" role="tablist" aria-label="Deep Research sections">
+      <button role="tab" data-tab="research" aria-selected="true">Research</button>
+      <button role="tab" data-tab="sources" aria-selected="false">Sources <span id="src-count" class="pill">0</span></button>
+      <button role="tab" data-tab="notebooks" aria-selected="false">Notebooks</button>
+    </nav>
+    <a class="btn ghost" href="app.html">Back to chat</a>
+  </header>
+  <main>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section id="tab-research" class="tab">
+      <div id="editor" class="card">
+        <p class="eyebrow">DEEP RESEARCH</p>
+        <h1>What should Viora research?</h1>
+        <label for="topic">Research question</label>
+        <textarea id="topic" rows="3" maxlength="600" placeholder="e.g. The rise of AI coding assistants in 2026"></textarea>
+        <details id="more" open>
+          <summary>Instructions, structure and sources</summary>
+          <label for="instructions">Research instructions</label>
+          <textarea id="instructions" rows="4" maxlength="4000" placeholder="Compare GitHub Copilot, Gemini Code Assist and Amazon Q Developer: capabilities, recent developments, limitations, trends."></textarea>
+          <div class="two">
+            <div><label for="structure">Preferred report structure</label><textarea id="structure" rows="3" maxlength="1500" placeholder="Executive summary, comparison table, risks, conclusion"></textarea></div>
+            <div><label for="prefs">Source preferences</label><textarea id="prefs" rows="3" maxlength="1500" placeholder="Official documentation, research papers, reputable news"></textarea></div>
+          </div>
+          <label for="manual-urls">Specific pages to include (one URL per line, optional)</label>
+          <textarea id="manual-urls" rows="2" placeholder="https://…"></textarea>
+        </details>
+        <div class="row"><button id="make-plan" class="btn">Generate research plan</button><span id="plan-status" class="muted" aria-live="polite"></span></div>
+        <div id="plan-box" hidden>
+          <label for="plan">Research plan — edit it before approving</label>
+          <textarea id="plan" rows="12" maxlength="8000"></textarea>
+          <p class="muted small">Starting uses Deep Research credits if credits are enabled for your account; they are returned if the research does not finish.</p>
+          <div class="row"><button id="start" class="btn primary">Approve plan and start research</button></div>
+        </div>
+      </div>
+
+      <div id="progress" class="card" hidden>
+        <div class="row between"><div><p class="eyebrow" id="stage">Planning research</p><p id="activity" class="muted"></p></div><button id="cancel" class="btn ghost">Cancel</button></div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Research progress (approximate)"><span id="bar-fill"></span></div>
+        <p class="muted small"><span id="pct">0%</span> complete (approximate, based on finished steps) · <span id="elapsed">0:00</span> elapsed<span id="eta"></span></p>
+        <dl class="stats"><div><dt>Sources discovered</dt><dd id="s-found">0</dd></div><div><dt>Sources analyzed</dt><dd id="s-read">0</dd></div><div><dt>Questions answered</dt><dd id="s-q">0/0</dd></div></dl>
+        <ol id="stages" class="stages"></ol>
+        <ul id="warnings" class="warn"></ul>
+        <div id="job-actions" class="row" hidden><button id="retry" class="btn">Retry</button><button id="new-research" class="btn ghost">Edit and start over</button><a id="open-report" class="btn primary" href="#" hidden>Open report</a></div>
+      </div>
+    </section>
+
+    <section id="tab-sources" class="tab" hidden>
+      <div class="card"><div class="row between"><h2>Sources</h2><form id="add-source" class="row"><input id="new-url" type="url" placeholder="Add a URL" aria-label="Add a source URL"><button class="btn">Add</button></form></div>
+        <p class="muted small">Sources are only marked analyzed after their page was opened and read. Add or remove sources while the research is running.</p>
+        <div id="source-list" class="sources"></div></div>
+    </section>
+
+    <section id="tab-notebooks" class="tab" hidden>
+      <div id="nb-list-view" class="card"><div class="row between"><h2>Notebooks</h2><input id="nb-search" type="search" placeholder="Search notebooks" aria-label="Search notebooks"></div><div id="nb-list" class="nb-list"></div></div>
+      <div id="nb-doc" class="doc" hidden>
+        <div class="card doc-main">
+          <div class="row between wrap"><button id="nb-back" class="btn ghost">← All notebooks</button><span id="save-state" class="muted small" aria-live="polite">Saved</span></div>
+          <input id="nb-title" class="doc-title" aria-label="Document title" maxlength="120">
+          <div class="row wrap tools"><button id="nb-undo" class="btn ghost">Undo</button><button id="nb-redo" class="btn ghost">Redo</button><button id="nb-preview" class="btn ghost" aria-pressed="false">Preview</button><button id="nb-copy" class="btn ghost">Copy</button><button id="nb-export" class="btn ghost">Export .md</button><button id="nb-continue" class="btn ghost">Continue research</button><button id="nb-delete" class="btn danger">Delete</button></div>
+          <textarea id="nb-body" class="doc-body" aria-label="Report (Markdown)" spellcheck="true"></textarea>
+          <article id="nb-rendered" class="rendered" hidden></article>
+          <details class="meta"><summary>Original prompt and approved plan (read-only)</summary><pre id="nb-prompt"></pre><pre id="nb-plan"></pre><p class="muted small" id="nb-dates"></p></details>
+        </div>
+        <aside class="card doc-side"><h3>Sources</h3><div id="nb-sources" class="sources"></div></aside>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
