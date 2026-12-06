@@ -31,3 +31,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2);border-r
 .gate{min-height:100vh;display:grid;place-items:center;padding:20px}.gate-card{max-width:420px;text-align:center}
 @media(max-width:800px){.two,.doc{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.top{position:static}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+select{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;color:var(--text)}
+.tablink{padding:8px 14px;border-radius:10px;color:var(--muted);min-height:40px;display:inline-flex;align-items:center}.tablink:hover{color:var(--text)}

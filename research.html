@@ -18,7 +18,7 @@
     <nav class="tabs" role="tablist" aria-label="Deep Research sections">
       <button role="tab" data-tab="research" aria-selected="true">Research</button>
       <button role="tab" data-tab="sources" aria-selected="false">Sources <span id="src-count" class="pill">0</span></button>
-      <button role="tab" data-tab="notebooks" aria-selected="false">Notebooks</button>
+      <a class="tablink" href="notebooks.html">Notebooks</a>
     </nav>
     <a class="btn ghost" href="app.html">Back to chat</a>
   </header>
@@ -39,6 +39,8 @@
             <div><label for="structure">Preferred report structure</label><textarea id="structure" rows="3" maxlength="1500" placeholder="Executive summary, comparison table, risks, conclusion"></textarea></div>
             <div><label for="prefs">Source preferences</label><textarea id="prefs" rows="3" maxlength="1500" placeholder="Official documentation, research papers, reputable news"></textarea></div>
           </div>
+          <label for="book">Save the report in notebook</label>
+          <select id="book"><option value="">Research Reports (default)</option></select>
           <label for="manual-urls">Specific pages to include (one URL per line, optional)</label>
           <textarea id="manual-urls" rows="2" placeholder="https://…"></textarea>
         </details>
@@ -68,20 +70,6 @@
         <div id="source-list" class="sources"></div></div>
     </section>
 
-    <section id="tab-notebooks" class="tab" hidden>
-      <div id="nb-list-view" class="card"><div class="row between"><h2>Notebooks</h2><input id="nb-search" type="search" placeholder="Search notebooks" aria-label="Search notebooks"></div><div id="nb-list" class="nb-list"></div></div>
-      <div id="nb-doc" class="doc" hidden>
-        <div class="card doc-main">
-          <div class="row between wrap"><button id="nb-back" class="btn ghost">← All notebooks</button><span id="save-state" class="muted small" aria-live="polite">Saved</span></div>
-          <input id="nb-title" class="doc-title" aria-label="Document title" maxlength="120">
-          <div class="row wrap tools"><button id="nb-undo" class="btn ghost">Undo</button><button id="nb-redo" class="btn ghost">Redo</button><button id="nb-preview" class="btn ghost" aria-pressed="false">Preview</button><button id="nb-copy" class="btn ghost">Copy</button><button id="nb-export" class="btn ghost">Export .md</button><button id="nb-continue" class="btn ghost">Continue research</button><button id="nb-delete" class="btn danger">Delete</button></div>
-          <textarea id="nb-body" class="doc-body" aria-label="Report (Markdown)" spellcheck="true"></textarea>
-          <article id="nb-rendered" class="rendered" hidden></article>
-          <details class="meta"><summary>Original prompt and approved plan (read-only)</summary><pre id="nb-prompt"></pre><pre id="nb-plan"></pre><p class="muted small" id="nb-dates"></p></details>
-        </div>
-        <aside class="card doc-side"><h3>Sources</h3><div id="nb-sources" class="sources"></div></aside>
-      </div>
-    </section>
   </main>
 </div>
 </body>

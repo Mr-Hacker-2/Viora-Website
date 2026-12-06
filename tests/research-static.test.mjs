@@ -13,14 +13,14 @@ test('every element id used by research.js exists in research.html', () => {
 });
 test('no API keys, and no innerHTML without escaping helpers', () => {
   assert.doesNotMatch(js, /nvapi|api[_-]?key|sk-/i);
-  assert.match(js, /const esc = /);
+  assert.match(js, /import \{ esc, safeUrl \} from '.\/md.js'/);
 });
 test('uses the private authenticated endpoints and mobile layout', () => {
   for (const p of ['/api/research/plan', '/api/research/jobs', '/api/notebooks']) assert.ok(js.includes(p));
   assert.match(css, /@media\(max-width:800px\)/); assert.match(css, /overflow-x:hidden/);
 });
-test('chat links to the workspace and the report is separate from the prompt', () => {
+test('chat links to the workspace and the report is separate from the prompt', async () => {
   assert.match(app, /href="research\.html"/);
-  assert.match(js, /expectedUpdatedAt/); assert.match(js, /body: \{ \.\.\.fields/);
-  assert.doesNotMatch(js, /prompt:\s*\$\('#nb-body'/);
+  const nb = await readFile(new URL('../notebooks.js', import.meta.url), 'utf8');
+  assert.match(nb, /expectedUpdatedAt/); assert.match(nb, /\/api\/documents\//);
 });

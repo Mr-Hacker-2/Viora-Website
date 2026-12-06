@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b15">
+<meta name="robots" content="noindex,nofollow">
+<title>Notebooks — Viora</title>
+<link rel="icon" href="assets/icon-128.png">
+<link rel="stylesheet" href="notebooks.css">
+<script type="module" src="notebooks.js"></script>
+</head>
+<body>
+<div id="gate" class="gate" hidden><div class="gate-card"><span class="bk-badge" data-book></span><h1>Sign in to open your Notebooks</h1><p class="muted">Notebooks are private to your Viora account.</p><a class="btn primary" href="login.html">Sign in</a></div></div>
+<div id="app" class="layout" hidden>
+  <aside id="nav" class="nav" aria-label="Viora navigation">
+    <a class="logo" href="app.html"><img src="assets/mark.png" alt="" width="26" height="26"><span>Viora AI</span></a>
+    <h6>FEATURES</h6>
+    <nav class="nav-links">
+      <a href="app.html"><span class="ico" data-svg="chat"></span>AI Chat</a>
+      <a href="planner.html"><span class="ico" data-svg="planner"></span>Planner</a>
+      <a href="research.html"><span class="ico" data-svg="search"></span>Deep Research</a>
+      <a href="notebooks.html" aria-current="page"><span class="ico" data-book></span>Notebooks</a>
+    </nav>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <div class="content">
+    <header class="mobile-bar"><button id="open-nav" class="icon-btn" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><span class="mb-title"><span class="ico" data-book></span>Notebooks</span></header>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <main id="library" class="view">
+      <section class="hero">
+        <div class="hero-text">
+          <span class="bk-badge" data-book></span>
+          <div><h1>Notebooks</h1><p class="muted">Your research, ideas, and documents — all in one place.</p></div>
+        </div>
+        <button id="new-book" class="btn primary">＋ New Notebook</button>
+      </section>
+      <div class="search"><input id="lib-search" type="search" placeholder="Search notebooks and documents" aria-label="Search notebooks and documents" autocomplete="off"></div>
+      <div id="lib-body" aria-live="polite"></div>
+    </main>
+
+    <main id="workspace" class="view ws" hidden>
+      <header class="ws-head">
+        <button id="back" class="btn ghost">← Notebooks</button>
+        <div class="ws-title">
+          <input id="book-title" aria-label="Notebook title" maxlength="120">
+          <input id="book-desc" aria-label="Notebook description" maxlength="400" placeholder="Add a description">
+        </div>
+        <div class="ws-actions"><button id="book-pin" class="btn ghost" aria-pressed="false">☆ Favorite</button><button id="book-del" class="btn danger">Delete notebook</button></div>
+      </header>
+      <div class="ws-grid">
+        <aside id="doc-nav" class="doc-nav" aria-label="Documents">
+          <button id="new-doc" class="btn primary block">＋ New document</button>
+          <input id="doc-search" type="search" placeholder="Search this notebook" aria-label="Search within this notebook" autocomplete="off">
+          <ul id="doc-list" class="doc-list"></ul>
+        </aside>
+        <section class="editor" aria-live="polite">
+          <button id="toggle-docs" class="btn ghost only-mobile" aria-controls="doc-nav" aria-expanded="false">☰ Documents</button>
+          <div id="doc-empty" class="empty" hidden></div>
+          <article id="doc" hidden>
+            <div class="doc-bar">
+              <span id="status" class="chip"></span><span id="save-state" class="muted small" aria-live="polite">Saved</span>
+              <span class="spacer"></span>
+              <div class="seg" role="group" aria-label="View mode"><button id="mode-read" aria-pressed="true">Read</button><button id="mode-edit" aria-pressed="false">Edit</button></div>
+              <button id="undo" class="btn ghost" hidden>Undo</button><button id="redo" class="btn ghost" hidden>Redo</button>
+              <button id="doc-pin" class="btn ghost" aria-pressed="false">☆ Favorite</button>
+              <button id="doc-copy" class="btn ghost">Copy</button><button id="doc-export" class="btn ghost">Export .md</button>
+              <button id="doc-continue" class="btn ghost" hidden>Continue research</button><button id="doc-del" class="btn danger">Delete</button>
+            </div>
+            <div class="paper">
+              <header id="cover" class="cover"><p class="eyebrow" id="cover-kind"></p><textarea id="doc-title" class="doc-title" rows="1" aria-label="Document title" maxlength="120"></textarea><div id="cover-meta" class="cover-meta"></div></header>
+              <div id="reader" class="prose"></div>
+              <textarea id="editor-text" class="edit-area" aria-label="Document text (Markdown)" spellcheck="true" hidden></textarea>
+              <details id="prompt-box" class="prompt-box" hidden><summary>Original prompt and approved plan (read-only)</summary><pre id="prompt-text"></pre><pre id="plan-text"></pre></details>
+            </div>
+          </article>
+        </section>
+        <aside id="src-panel" class="src-panel" hidden><details id="src-details" open><summary>Sources <span id="src-count" class="chip"></span></summary><div id="src-list" class="srcs"></div></details></aside>
+      </div>
+    </main>
+  </div>
+</div>
+<dialog id="dlg" class="dlg"><form method="dialog" id="dlg-form"><h2 id="dlg-title"></h2><p id="dlg-text" class="muted"></p><div id="dlg-fields"></div><div class="dlg-actions"><button type="button" id="dlg-cancel" class="btn ghost">Cancel</button><button id="dlg-ok" class="btn primary" value="ok"></button></div></form></dialog>
+</body>
+</html>
