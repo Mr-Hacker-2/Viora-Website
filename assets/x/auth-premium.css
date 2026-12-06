@@ -43,6 +43,12 @@ body[data-page="login"] .auth-top .btn{border-color:#ffffff15;color:#dcd4e9}
 .auth-pw .btn{margin-top:10px}
 .auth-pw [hidden]{display:none!important}
 body[data-page="login"] .btn-google{margin-top:0}
+/* Passkey button: same size and shape as the Google button, in the dark glass style of the page. */
+body[data-page="login"] .btn-passkey{margin-top:10px;min-height:54px;gap:11px;border:1px solid #ffffff24;border-radius:14px;background:#ffffff0d;color:#f1ebfc;font-weight:700;box-shadow:none;transition:transform .18s,background .18s,border-color .18s}
+body[data-page="login"] .btn-passkey svg{width:22px;height:22px;flex:none;color:#c2a9ff}
+body[data-page="login"] .btn-passkey:hover{background:#ffffff16;border-color:#9a70ff80;transform:translateY(-1px)}
+body[data-page="login"] .btn-passkey:focus-visible{outline:2px solid #9a70ff;outline-offset:3px}
+body[data-page="login"] .btn-passkey:disabled{opacity:.55;cursor:wait;transform:none}
 /* Email + password live in their own box, fully independent of the Google button above. */
 body[data-page="login"] .auth-box{padding:clamp(16px,4vw,22px);border:1px solid #ffffff14;border-radius:16px;background:#ffffff06}
 body[data-page="login"] .auth-pw .auth-label:not(:first-child){margin-top:8px}
