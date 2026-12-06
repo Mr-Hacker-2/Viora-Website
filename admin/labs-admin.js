@@ -55,7 +55,7 @@
       const title = document.createElement('b'); title.textContent = t.name;
       const desc = document.createElement('p'); desc.textContent = t.short;
       const meta = document.createElement('div'); meta.className = 'labs-row-meta';
-      for (const [label, cls] of [[t.active?'Active':'Hidden',t.active?'live':''],[t.assistant?'Connected':'Upcoming',t.assistant?'live':''],[t.category,''],[t.featured?'Featured':'','']]) if(label) { const pill=document.createElement('span');pill.className='labs-pill '+cls;pill.textContent=label;meta.append(pill); }
+      for (const [label, cls] of [[t.active?'Active':'Hidden',t.active?'live':''],[t.assistant?'Connected':t.href?'Opens page':'Upcoming',t.assistant||t.href?'live':''],[t.category,''],[t.featured?'Featured':'','']]) if(label) { const pill=document.createElement('span');pill.className='labs-pill '+cls;pill.textContent=label;meta.append(pill); }
       copy.append(title,desc,meta);
       const actions=document.createElement('div');actions.className='labs-row-actions';
       for (const [label,action] of [['↑','up'],['↓','down'],['Edit','edit'],['Delete','delete']]) { const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.dataset.toolAction=action;b.dataset.id=t.id;actions.append(b); }
@@ -71,9 +71,10 @@
   }
   function toolFormData(t = {}) {
     const form=$('#labs-tool-form');
-    for(const name of ['name','id','short','description','category','icon','order','assistant','documentationUrl']) form.elements[name].value=t[name] ?? ({category:'General',icon:'✦',order:tools.length+1,assistant:'',documentationUrl:''}[name] ?? '');
+    for(const name of ['name','id','short','description','category','icon','order','assistant','href','documentationUrl']) form.elements[name].value=t[name] ?? ({category:'General',icon:'✦',order:tools.length+1,assistant:'',href:'',documentationUrl:''}[name] ?? '');
+    form.elements.href.readOnly=t.id==='motion';
     form.elements.featured.checked=!!t.featured;form.elements.active.checked=t.active!==false;
-    form.elements.id.disabled=!!t.id && ['humanizer','pro-search','code','math'].includes(t.id);
+    form.elements.id.disabled=!!t.id && ['humanizer','pro-search','code','math','motion'].includes(t.id);
     $('#labs-tool-form-title').textContent=t.id?'Edit '+t.name:'New Labs tool';
     const preview=$('#labs-tool-image-preview');preview.replaceChildren();
     if(t.imageId){const img=document.createElement('img');loadAdminImage(img,t.imageId);img.alt='Current tool image';preview.append(img);}else preview.textContent='No image selected';
@@ -105,7 +106,7 @@
       const id=old?.id || slug(form.elements.id.value || form.elements.name.value);
       const item={id,name:form.elements.name.value.trim(),short:form.elements.short.value.trim(),description:form.elements.description.value.trim(),
         category:form.elements.category.value.trim()||'General',icon:form.elements.icon.value.trim()||'✦',order:Number(form.elements.order.value),
-        assistant:form.elements.assistant.value,imageId,featured:form.elements.featured.checked,active:form.elements.active.checked,documentationUrl:form.elements.documentationUrl.value.trim()};
+        assistant:form.elements.assistant.value,href:form.elements.href.value.trim(),imageId,featured:form.elements.featured.checked,active:form.elements.active.checked,documentationUrl:form.elements.documentationUrl.value.trim()};
       if(!item.name||!item.short||!item.id)throw new Error('Enter a tool name, short description, and valid URL slug.');
       const next=old?tools.map(t=>t.id===old.id?item:t):[...tools,item];
       if(next.some((t,i)=>next.findIndex(x=>x.id===t.id)!==i))throw new Error('That URL slug is already in use.');

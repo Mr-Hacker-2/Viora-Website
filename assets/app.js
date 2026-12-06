@@ -208,6 +208,9 @@ if (page === 'login') {
     return false;
   };
 
+  // Where to go once signed in: the app, or a Labs page the visitor was sent here from (same-site /labs/<page> paths only).
+  const afterLogin = () => { try { const n = sessionStorage.getItem('viora_next'); sessionStorage.removeItem('viora_next'); if (n && /^\/labs\/[a-z0-9-]+\/?$/.test(n)) return n; } catch {} return 'app.html'; };
+
   // After Google: accounts that have not answered the 5 questions yet see the popup. Answers are saved to Backblaze by the auth server.
   async function finishLogin(sess) {
     btn.disabled = true; btn.dataset.busy = 'true'; btn.lastChild.textContent = 'Setting up your account…';
@@ -215,7 +218,7 @@ if (page === 'login') {
     try { p = await Auth.profile(sess.token); }
     catch (ex) {
       if (ex.status === 401) { Auth.signOut(); return fail('Your sign-in expired. Please sign in again.'); }
-      if (ex.status === 503) return location.replace('app.html'); // the server has no Backblaze keys yet, so there is nowhere to save answers
+      if (ex.status === 503) return location.replace(afterLogin()); // the server has no Backblaze keys yet, so there is nowhere to save answers
       return fail(ex.message);
     }
     /* Only ask when the server actually sent questions. An unexpected profile response must never leave the button stuck on
@@ -224,7 +227,7 @@ if (page === 'login') {
       try { await window.VioraOnboarding.ask(p.questions, a => Auth.profile(sess.token, a)); }
       catch (ex) { console.warn('Sign-up questions could not be shown:', ex && ex.message || ex); }
     }
-    location.replace('app.html');
+    location.replace(afterLogin());
   }
 
   (async () => {

@@ -7,7 +7,7 @@ const src = await readFile(new URL('../assets/app.js', import.meta.url), 'utf8')
 test('sign-in only opens the sign-up questions when the server sent some, and never blocks on them', () => {
   const at = src.indexOf('async function finishLogin');
   assert.ok(at > 0, 'finishLogin should exist');
-  const body = src.slice(at, src.indexOf("location.replace('app.html');", src.indexOf('VioraOnboarding', at)) + 40);
+  const body = src.slice(at, src.indexOf("location.replace(afterLogin());", src.indexOf('VioraOnboarding', at)) + 40);
   assert.match(body, /Array\.isArray\(p\.questions\)\s*&&\s*p\.questions\.length/, 'must check that questions is a non-empty array');
   assert.match(body, /try\s*\{[^}]*VioraOnboarding\.ask[\s\S]*?\}\s*catch/, 'a failure in the questions popup must not stop sign-in');
 });
@@ -50,4 +50,13 @@ test('the session token travels in the Authorization header, never in a URL', as
     assert.doesNotMatch(src, /\/api\/verify\?token=/, file + ' must not put the token in the query string');
     assert.match(src, /\/api\/verify', \{ headers: \{ Authorization: 'Bearer ' \+/, file + ' verifies with the header');
   }
+});
+
+test('after sign-in a visitor is returned only to a same-site Labs page they came from, never to an arbitrary address', () => {
+  const at = src.indexOf('const afterLogin');
+  assert.ok(at > 0, 'afterLogin should exist');
+  const fn = new Function('sessionStorage', 'return ' + src.slice(src.indexOf('() =>', at), src.indexOf('\n', at)).replace(/;\s*$/, ''));
+  const run = value => { const store = { viora_next: value }; return fn({ getItem: k => store[k] ?? null, removeItem: k => { delete store[k]; } })(); };
+  assert.equal(run('/labs/motion'), '/labs/motion');
+  for (const bad of ['https://evil.example/labs/motion', '//evil.example', '/labs/../app.html', 'javascript:alert(1)', '/app.html', null]) assert.equal(run(bad), 'app.html', String(bad));
 });
