@@ -5,6 +5,7 @@ try { token = JSON.parse(localStorage.getItem('viora_session') || 'null')?.token
 const STAGES = ['planning', 'searching', 'reading', 'crosschecking', 'writing', 'checking', 'saving'];
 const STAGE_LABEL = { planning: 'Planning research', searching: 'Searching the web', reading: 'Reading and analyzing sources', crosschecking: 'Cross-checking information', writing: 'Writing the report', checking: 'Checking citations', saving: 'Saving to Notebooks' };
 import { esc, safeUrl } from './md.js';
+import { ic } from './assets/x/ic.js';
 let job = null, abort = null, poll = 0, prefillBook = '';
 
 async function api(path, { method = 'GET', body, signal } = {}) {
@@ -113,6 +114,10 @@ try {
 
 /* ---------- boot ---------- */
 (async () => {
+  $$('[data-svg]').forEach(e => e.insertAdjacentHTML('afterbegin', ic(e.dataset.svg)));
+  $$('[data-book]').forEach(e => e.insertAdjacentHTML('afterbegin', ic('notebooks')));
+  const setNav = open => { $('#nav').classList.toggle('open', open); $('#scrim').hidden = !open; $('#open-nav').setAttribute('aria-expanded', open); };
+  $('#open-nav').onclick = () => setNav(true); $('#scrim').onclick = () => setNav(false);
   if (!token) { $('#gate').hidden = false; return; }
   $('#app').hidden = false;
   await loadBooks(); if (prefillBook && [...$('#book').options].some(o => o.value === prefillBook)) $('#book').value = prefillBook;

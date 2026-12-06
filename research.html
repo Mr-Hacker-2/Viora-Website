@@ -1,33 +1,52 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-model="search">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0b15">
+<meta name="theme-color" content="#f6f8fe">
 <meta name="robots" content="noindex,nofollow">
 <title>Deep Research — Viora</title>
 <link rel="icon" href="assets/icon-128.png">
+<script src="assets/x/prefs.js"></script>
+<link rel="stylesheet" href="assets/x/accent.css">
+<link rel="stylesheet" href="assets/x/viora-pages.css">
 <link rel="stylesheet" href="research.css">
 <script type="module" src="research.js"></script>
 </head>
 <body>
-<div id="gate" class="gate" hidden><div class="card gate-card"><a class="brand" href="index.html"><span class="orb"></span>Viora</a><h1>Sign in to use Deep Research</h1><p class="muted">Research and Notebooks are private to your Viora account.</p><a class="btn primary" href="login.html">Sign in</a></div></div>
-<div id="app" class="shell" hidden>
-  <header class="top">
-    <a class="brand" href="app.html"><span class="orb"></span>Viora</a>
-    <nav class="tabs" role="tablist" aria-label="Deep Research sections">
-      <button role="tab" data-tab="research" aria-selected="true">Research</button>
-      <button role="tab" data-tab="sources" aria-selected="false">Sources <span id="src-count" class="pill">0</span></button>
-      <a class="tablink" href="notebooks.html">Notebooks</a>
+<div id="gate" class="gate" hidden><div class="gate-card"><a class="logo" href="index.html"><img src="assets/mark.png" alt="" width="26" height="26"><span>Viora AI</span></a><h1>Sign in to use Deep Research</h1><p class="muted">Research and Notebooks are private to your Viora account.</p><a class="btn primary" href="login.html">Sign in</a></div></div>
+<div id="app" class="layout" hidden>
+  <aside id="nav" class="nav" aria-label="Viora navigation">
+    <a class="logo" href="app.html"><img src="assets/mark.png" alt="" width="26" height="26"><span>Viora AI</span></a>
+    <h6>FEATURES</h6>
+    <nav class="nav-links">
+      <a href="app.html"><span class="ico" data-svg="chat"></span>AI Chat</a>
+      <a href="planner.html"><span class="ico" data-svg="planner"></span>Planner</a>
+      <a href="research.html" aria-current="page"><span class="ico" data-svg="search"></span>Deep Research</a>
+      <a href="notebooks.html"><span class="ico" data-book></span>Notebooks</a>
     </nav>
-    <a class="btn ghost" href="app.html">Back to chat</a>
-  </header>
-  <main>
+    <div class="nav-foot"><button id="theme-toggle" class="btn ghost block" type="button"></button></div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <div class="content">
+    <header class="mobile-bar"><button id="open-nav" class="icon-btn" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><span class="mb-title"><span class="ico" data-svg="search"></span>Deep Research</span></header>
+    <div class="page">
+    <section class="hero">
+      <div class="hero-text">
+        <span class="bk-badge" data-svg="search"></span>
+        <div><h1>Deep Research</h1><p class="muted">Plan it, approve it, and get a cited report saved to your Notebooks.</p></div>
+      </div>
+      <nav class="seg tabs" role="tablist" aria-label="Deep Research sections">
+        <button role="tab" data-tab="research" aria-selected="true">Research</button>
+        <button role="tab" data-tab="sources" aria-selected="false">Sources <span id="src-count" class="pill">0</span></button>
+      </nav>
+    </section>
+    <main>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
     <section id="tab-research" class="tab">
       <div id="editor" class="card">
-        <p class="eyebrow">DEEP RESEARCH</p>
+        <p class="eyebrow">NEW RESEARCH</p>
         <h1>What should Viora research?</h1>
         <label for="topic">Research question</label>
         <textarea id="topic" rows="3" maxlength="600" placeholder="e.g. The rise of AI coding assistants in 2026"></textarea>
@@ -71,6 +90,9 @@
     </section>
 
   </main>
+    </div>
+  </div>
 </div>
+<script src="assets/x/page-chrome.js"></script>
 </body>
 </html>
