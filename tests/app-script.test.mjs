@@ -17,6 +17,15 @@ test('the app inline module parses before the chat UI can initialize', async () 
   assert.doesNotThrow(() => new AsyncFunction(body.slice(iife)));
 });
 
+test('composer shows detected website favicons and the plus menu omits page attachment', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(html, /id="link-preview"/);
+  assert.match(html, /updateLinkPreview\(t\.value\)/);
+  assert.match(html, /Src\.iconHtml\(\{ url \}, 16\)/);
+  const addMenu = html.slice(html.indexOf('id="attach-sheet"'), html.indexOf('</section>', html.indexOf('id="attach-sheet"')));
+  assert.doesNotMatch(addMenu, /Add a web page|attach-link/);
+});
+
 test('planner commands use the authenticated Planner service', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /function isPlannerChatRequest\(text\)/);
