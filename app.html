@@ -1017,9 +1017,11 @@ async function saveToNotebooks(btn) {
     const home = notebooks.find(n => n.system === 'research') || notebooks[0] || await call('/api/notebooks', 'POST', { title: 'Research Reports' });
     let q = ''; for (let j = i - 1; j >= 0; j--) if (c.messages[j].role === 'user') { q = c.messages[j].content || ''; break; }
     const title = String((c.title && c.title !== 'New chat' ? c.title : q) || 'Viora research report').replace(/\s+/g, ' ').trim().slice(0, 120);
-    let d = await call('/api/notebooks/' + home.id + '/documents', 'POST', { title, content: md });
+    /* The create call only takes a short body (a title); the report text goes in the update call, which takes up to 500 KB. */
+    const d = await call('/api/notebooks/' + home.id + '/documents', 'POST', { title });
     m.nbDoc = { book: home.id, id: d.id }; save();
-    if (d.content !== md) { try { await call('/api/documents/' + d.id, 'PUT', { title, content: md, expectedUpdatedAt: d.updatedAt }); } catch { setStatus('Saved to Notebooks, but the report text could not be added. Open it there to paste it in.'); render(); return; } }
+    try { await call('/api/documents/' + d.id, 'PUT', { title, content: md, expectedUpdatedAt: d.updatedAt }); }
+    catch { setStatus('Saved to Notebooks, but the report text could not be added. Open it there to paste it in.'); render(); return; }
     setStatus('Saved to Notebooks. Select the notebook icon again to open it.'); render();
   } catch (e) { setStatus(e.message || 'Could not save to Notebooks.'); btn.disabled = false; }
 }
@@ -1720,7 +1722,7 @@ async function send(text) {
       } catch {}
     };
     for (;;) {
-      const { done, value, stalled } = await NP.readChunk(rd); if (stalled) { m.incomplete = 'The connection went quiet before the answer completed. Use Regenerate to try again.'; T.end(tr, 'write', 'The connection went quiet before completion'); render(); break; } if (done) break;
+      const { done, value, stalled } = await NP.readChunk(rd); if (stalled) { if (!m.content.trim() || humanizerOnly) m.incomplete = 'The connection went quiet before the answer completed. Use Regenerate to try again.'; T.end(tr, 'write', 'The connection went quiet before completion'); render(); break; } if (done) break;
       const split = NP.splitStreamLines(buf + dec.decode(value, { stream: true })); buf = split.rest;
       split.lines.forEach(handleLine);
       if (streamEnded) { try { rd.cancel(); } catch {} break; }
@@ -1730,11 +1732,19 @@ async function send(text) {
     NP.splitStreamLines(buf + dec.decode(), true).lines.forEach(handleLine);
     /* A provider that stops on its length limit ends the reply mid-sentence yet reports a normal finish.
        Ask the same assistant to carry on from where it stopped, up to three times, and join the pieces. */
-    if (!humanizerOnly && NP.isTruncatedFinish(finishReason) && !m.incomplete && !m.providerError) {
+    /* The connection can also drop, or the server can end the stream early, before the provider says it is done.
+       The text that arrived is real, so keep it and ask for the rest instead of showing an error. */
+    let needMore = false, droppedMsg = '';
+    if (!humanizerOnly && !streamEnded && !streamMalformed && !m.providerError && m.content.trim().length > 40 && !ctl.signal.aborted) {
+      needMore = true; droppedMsg = 'The connection dropped before the answer finished. Press Continue to get the rest.'; m.incomplete = '';
+    }
+    if (!humanizerOnly && (NP.isTruncatedFinish(finishReason) || needMore) && !m.incomplete && !m.providerError) {
       const askAssistant = m.eff || eff;
-      for (let k = 0; k < 3 && NP.isTruncatedFinish(finishReason) && !ctl.signal.aborted; k++) {
-        finishReason = ''; streamEnded = false; streamMalformed = false;
-        m.stage = 'Finishing the answer…'; T.begin(tr, 'continue', 'Finishing the answer', 'The model reached its length limit, so Viora is asking it to continue'); paint();
+      for (let k = 0; k < 3 && (needMore || NP.isTruncatedFinish(finishReason)) && !ctl.signal.aborted; k++) {
+        const before = m.content.length;
+        const why = needMore ? 'The connection dropped, so Viora is asking the model to pick up where it stopped' : 'The model reached its length limit, so Viora is asking it to continue';
+        needMore = false; finishReason = ''; streamEnded = false; streamMalformed = false;
+        m.stage = 'Finishing the answer…'; T.begin(tr, 'continue', 'Finishing the answer', why); paint();
         let more;
         try {
           const history = NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content }));
@@ -1754,10 +1764,13 @@ async function send(text) {
         }
         if (ctl.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
         NP.splitStreamLines(buf2 + dec.decode(), true).lines.forEach(handleLine);
+        if (m.content.length === before) break; /* nothing new arrived, so stop asking */
+        needMore = !streamEnded && !streamMalformed && !m.providerError;
       }
-      T.end(tr, 'continue', NP.isTruncatedFinish(finishReason) ? 'Still hit the length limit' : 'Answer completed');
+      const unrecovered = !streamEnded && droppedMsg;
+      T.end(tr, 'continue', unrecovered ? 'Could not finish the answer' : NP.isTruncatedFinish(finishReason) ? 'Still hit the length limit' : 'Answer completed');
       if (NP.isTruncatedFinish(finishReason)) m.note = [m.note, 'This answer hit the model’s length limit and may end early. Ask “continue” to get the rest.'].filter(Boolean).join(' · ');
-      streamEnded = true; streamMalformed = false;
+      if (unrecovered) m.incomplete = droppedMsg; else { streamEnded = true; streamMalformed = false; }
     }
     m.incomplete = NP.streamFinalizationError({ terminal: streamEnded, malformed: streamMalformed, incomplete: m.incomplete });
     if (m.incomplete) { outcome = 'failed'; m.err = true; health.fail(m.eff || eff); throw new Error(m.incomplete); }

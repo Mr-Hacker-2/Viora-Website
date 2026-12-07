@@ -26,3 +26,8 @@ summary:hover{color:var(--paper)}
 .nb:hover{border-color:var(--accent)}
 .nb small{color:var(--muted)}
 @media(max-width:800px){.two{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#topic{font-size:1.05rem;min-height:96px}
+#start-now{min-width:160px}
+#more{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}

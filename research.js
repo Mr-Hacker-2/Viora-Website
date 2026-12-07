@@ -27,22 +27,70 @@ $$('.tabs [role=tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 
 /* ---------- plan + start ---------- */
 const brief = () => ({ topic: $('#topic').value.trim(), instructions: $('#instructions').value.trim(), structure: $('#structure').value.trim(), sourcePreferences: $('#prefs').value.trim() });
-$('#make-plan').onclick = async () => {
-  const b = $('#make-plan'); notice('');
-  if (brief().topic.length < 6) return notice('Write a research question first.');
-  b.disabled = true; $('#plan-status').textContent = 'Generating a plan…';
-  try { $('#plan').value = (await api('/api/research/plan', { method: 'POST', body: brief() })).plan; $('#plan-box').hidden = false; $('#plan-status').textContent = 'Review and edit the plan below.'; }
+
+/* A short answer from the chat model (the same flash assistant that titles chats), read from its event stream. */
+async function aiText(system, user, maxTokens) {
+  const r = await fetch(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ assistant: 'flash', web: false, max_tokens: maxTokens, temperature: 0.3, context: { instructions: system }, messages: [{ role: 'user', content: user }] }), signal: AbortSignal.timeout(30000) });
+  if (r.status === 401) { location.href = 'login.html'; throw new Error('signed out'); }
+  if (!r.ok || !r.body) throw new Error('The writing helper is busy right now.');
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', done = false;
+  const line = l => { if (!l.startsWith('data:')) return; const d = l.slice(5).trim(); if (d === '[DONE]') { done = true; return; } try { out += JSON.parse(d).choices?.[0]?.delta?.content || ''; } catch {} };
+  while (!done) { const x = await rd.read(); if (x.done) break; const parts = (buf + dec.decode(x.value, { stream: true })).split(/\r?\n/); buf = parts.pop(); parts.forEach(line); }
+  buf.split(/\r?\n/).forEach(line);
+  return out.trim();
+}
+const DRAFT_RULES = 'You help someone set up a web research task about ANY subject (science, health, money, history, products, news, tech, daily life, decisions). Reply with ONLY a JSON object, no markdown, with these string keys: "instructions" (2 to 4 plain sentences telling a careful research analyst exactly what to find out, what to compare, what time period or place matters, and to note disagreement or missing evidence), "structure" (a short comma-separated list of report sections that fit this subject, such as a summary, key findings, then a comparison or timeline only if it helps), "sourcePreferences" (one short sentence naming the most reliable kinds of sources for this subject). Do not invent facts, names or numbers. Do not answer the question yourself.';
+/* Fill the optional boxes from the question. Only empty boxes are written, unless the person asked to rewrite them. */
+async function draftInstructions(force = false) {
+  const topic = $('#topic').value.trim(); if (!topic) return false;
+  const box = { instructions: $('#instructions'), structure: $('#structure'), sourcePreferences: $('#prefs') };
+  if (!force && Object.values(box).every(b => b.value.trim())) return true;
+  const raw = await aiText(DRAFT_RULES, 'Research question: ' + topic, 600);
+  const a = raw.indexOf('{'), z = raw.lastIndexOf('}'); let j = null;
+  if (a >= 0 && z > a) { try { j = JSON.parse(raw.slice(a, z + 1)); } catch {} }
+  if (!j) throw new Error('Could not write the instructions.');
+  for (const [k, b] of Object.entries(box)) { const v = String(j[k] || '').replace(/\s+/g, ' ').trim().slice(0, +b.maxLength || 1500); if (v && (force || !b.value.trim())) b.value = v; }
+  return true;
+}
+const needTopic = () => { if (brief().topic.length < 6) { notice('Type your question first, a few words is enough.'); $('#topic').focus(); return false; } return true; };
+const busy = on => { for (const id of ['#start-now', '#make-plan', '#gen-instr', '#start']) $(id).disabled = on; };
+/* Never block on the helper: if the instructions cannot be written, the plan is made from the question alone. */
+async function ensureBrief(say) {
+  try { say('Writing the instructions…'); await draftInstructions(false); } catch {}
+}
+async function makePlan() { return (await api('/api/research/plan', { method: 'POST', body: brief() })).plan; }
+async function startJob(plan) {
+  const urls = $('#manual-urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+  job = await api('/api/research/jobs', { method: 'POST', body: { ...brief(), plan, manualUrls: urls, bookId: $('#book').value || undefined, requestId: crypto.randomUUID() } });
+  localStorage.setItem('viora_research_job', job.id); $('#plan-status').textContent = ''; showJob(); follow(job.id);
+}
+$('#gen-instr').onclick = async () => {
+  notice(''); if (!needTopic()) return; busy(true); $('#plan-status').textContent = 'Writing the instructions…';
+  try { await draftInstructions(true); $('#more').open = true; $('#plan-status').textContent = 'Written. Change anything you like.'; }
   catch (e) { $('#plan-status').textContent = ''; notice(e.message); }
-  b.disabled = false;
+  busy(false);
+};
+/* One click: write the instructions, plan, and start. */
+$('#start-now').onclick = async () => {
+  notice(''); if (!needTopic()) return; busy(true); const say = t => { $('#plan-status').textContent = t; };
+  try { await ensureBrief(say); say('Planning the research…'); const plan = await makePlan(); $('#plan').value = plan; say('Starting…'); await startJob(plan); }
+  catch (e) { say(''); notice(e.message); }
+  busy(false);
+};
+/* Or look at the plan first and edit it. */
+$('#make-plan').onclick = async () => {
+  notice(''); if (!needTopic()) return; busy(true); const say = t => { $('#plan-status').textContent = t; };
+  try { await ensureBrief(say); say('Planning the research…'); $('#plan').value = await makePlan(); $('#plan-box').hidden = false; say('Review the plan, change it if you like, then approve.'); $('#plan-box').scrollIntoView({ block: 'nearest' }); }
+  catch (e) { say(''); notice(e.message); }
+  busy(false);
 };
 $('#start').onclick = async () => {
   notice(''); const plan = $('#plan').value.trim();
-  if (!plan) return notice('Approve a plan before starting.');
-  const urls = $('#manual-urls').value.split('\n').map(s => s.trim()).filter(Boolean);
-  $('#start').disabled = true;
-  try { job = await api('/api/research/jobs', { method: 'POST', body: { ...brief(), plan, manualUrls: urls, bookId: $('#book').value || undefined, requestId: crypto.randomUUID() } }); localStorage.setItem('viora_research_job', job.id); showJob(); follow(job.id); }
-  catch (e) { notice(e.message); }
-  $('#start').disabled = false;
+  if (!plan) return notice('Add a plan first, or press Research this.');
+  busy(true);
+  try { await startJob(plan); } catch (e) { notice(e.message); }
+  busy(false);
 };
 $('#cancel').onclick = async () => { if (job) { try { showJob(await api(`/api/research/jobs/${job.id}/cancel`, { method: 'POST' })); } catch (e) { notice(e.message); } } };
 $('#retry').onclick = async () => { try { job = await api(`/api/research/jobs/${job.id}/retry`, { method: 'POST' }); showJob(); follow(job.id); } catch (e) { notice(e.message); } };
