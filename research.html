@@ -48,26 +48,27 @@
       <div id="editor" class="card">
         <p class="eyebrow">NEW RESEARCH</p>
         <h1>What should Viora research?</h1>
-        <label for="topic">Research question</label>
-        <textarea id="topic" rows="3" maxlength="600" placeholder="e.g. The rise of AI coding assistants in 2026"></textarea>
-        <details id="more" open>
-          <summary>Instructions, structure and sources</summary>
-          <label for="instructions">Research instructions</label>
-          <textarea id="instructions" rows="4" maxlength="4000" placeholder="Compare GitHub Copilot, Gemini Code Assist and Amazon Q Developer: capabilities, recent developments, limitations, trends."></textarea>
+        <p class="muted">Ask about anything. Viora writes the instructions, finds sources and gives you a cited report.</p>
+        <label for="topic" class="sr-only">Research question</label>
+        <textarea id="topic" rows="3" maxlength="600" placeholder="e.g. Is intermittent fasting worth trying? · How did the Roman Empire fall? · Best laptop for video editing under $1500"></textarea>
+        <div class="row"><button id="start-now" class="btn primary">Research this</button><button id="make-plan" class="btn ghost">Preview the plan first</button><span id="plan-status" class="muted" aria-live="polite"></span></div>
+        <details id="more">
+          <summary>Options (optional) — Viora fills these in for you</summary>
+          <div class="row between wrap"><label for="instructions">Research instructions</label><button id="gen-instr" class="btn ghost" type="button">✨ Write for me</button></div>
+          <textarea id="instructions" rows="4" maxlength="4000" placeholder="Leave empty and Viora writes this from your question."></textarea>
           <div class="two">
-            <div><label for="structure">Preferred report structure</label><textarea id="structure" rows="3" maxlength="1500" placeholder="Executive summary, comparison table, risks, conclusion"></textarea></div>
-            <div><label for="prefs">Source preferences</label><textarea id="prefs" rows="3" maxlength="1500" placeholder="Official documentation, research papers, reputable news"></textarea></div>
+            <div><label for="structure">Report structure</label><textarea id="structure" rows="3" maxlength="1500" placeholder="Left empty, Viora picks a structure that fits."></textarea></div>
+            <div><label for="prefs">Source preferences</label><textarea id="prefs" rows="3" maxlength="1500" placeholder="Left empty, Viora prefers reliable sources."></textarea></div>
           </div>
           <label for="book">Save the report in notebook</label>
           <select id="book"><option value="">Research Reports (default)</option></select>
-          <label for="manual-urls">Specific pages to include (one URL per line, optional)</label>
+          <label for="manual-urls">Specific pages to include (one URL per line)</label>
           <textarea id="manual-urls" rows="2" placeholder="https://…"></textarea>
         </details>
-        <div class="row"><button id="make-plan" class="btn">Generate research plan</button><span id="plan-status" class="muted" aria-live="polite"></span></div>
         <div id="plan-box" hidden>
-          <label for="plan">Research plan — edit it before approving</label>
+          <label for="plan">Research plan (edit it if you like, then approve)</label>
           <textarea id="plan" rows="12" maxlength="8000"></textarea>
-          <p class="muted small">Starting uses Deep Research credits if credits are enabled for your account; they are returned if the research does not finish.</p>
+          <p class="muted small">Starting uses Deep Search credits if credits are enabled for your account; they are returned if the research does not finish.</p>
           <div class="row"><button id="start" class="btn primary">Approve plan and start research</button></div>
         </div>
       </div>
