@@ -6,6 +6,7 @@ const STAGES = ['planning', 'searching', 'reading', 'crosschecking', 'writing', 
 const STAGE_LABEL = { planning: 'Planning research', searching: 'Searching the web', reading: 'Reading and analyzing sources', crosschecking: 'Cross-checking information', writing: 'Writing the report', checking: 'Checking citations', saving: 'Saving to Notebooks' };
 import { esc, safeUrl } from './md.js';
 import { ic } from './assets/x/ic.js';
+import * as Notify from './assets/x/notify.js';
 let job = null, abort = null, poll = 0, prefillBook = '';
 
 async function api(path, { method = 'GET', body, signal } = {}) {
@@ -73,7 +74,7 @@ $('#gen-instr').onclick = async () => {
 };
 /* One click: write the instructions, plan, and start. */
 $('#start-now').onclick = async () => {
-  notice(''); if (!needTopic()) return; busy(true); const say = t => { $('#plan-status').textContent = t; };
+  Notify.askOnce(); notice(''); if (!needTopic()) return; busy(true); const say = t => { $('#plan-status').textContent = t; };
   try { await ensureBrief(say); say('Planning the research…'); const plan = await makePlan(); $('#plan').value = plan; say('Starting…'); await startJob(plan); }
   catch (e) { say(''); notice(e.message); }
   busy(false);
@@ -136,6 +137,13 @@ function showJob(j) {
   renderSources(job.sources || [], $('#source-list'), active);
   $('#src-count').textContent = (job.sources || []).filter(s => !s.removed).length;
   if (!active) localStorage.removeItem('viora_research_job');
+  /* tell the person when a job they watched start has ended, but only if they are away (never for an old job opened later) */
+  if (active) showJob.live = job.id;
+  else if (showJob.live === job.id && showJob.told !== job.id) {
+    showJob.told = job.id;
+    const ok = job.status === 'completed';
+    if (ok || job.status === 'failed' || job.status === 'interrupted') void Notify.done({ title: ok ? 'Your research is ready' : 'Your research stopped', body: ok ? 'Open Viora to read the report.' : 'Open Viora to see what happened or retry.', tag: 'viora-research', url: ok && job.documentId ? `notebooks.html#/n/${job.bookId}/d/${job.documentId}` : 'research.html' });
+  }
   if (job.status === 'completed' && job.documentId && !showJob.done) { showJob.done = job.id; notice('Report saved to your Notebooks.', true); }
 }
 function renderSources(list, el, canEdit, onRemove) {

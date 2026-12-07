@@ -1,4 +1,4 @@
-const CACHE = 'viora-shell-v13';
+const CACHE = 'viora-shell-v14';
 const SHELL = ['/','/index.html','/app.html','/mobile.html','/labs-article.html','/manifest.json','/assets/x/icon32.png','/assets/mark.png','/assets/pwa-icon.svg','/assets/x/studio-polish.css','/assets/x/app-polish.css','/assets/x/viora-theme.css','/assets/x/chat-surface.css','/assets/x/pwa.js','/assets/x/mobile-first.css','/assets/x/mobile-viewport.js'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -30,4 +30,14 @@ self.addEventListener('fetch', event => {
     if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(cache => cache.put(req, copy)); }
     return res;
   })));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || 'app.html', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const same = list.find(c => c.url.split('#')[0] === target.split('#')[0]) || list[0];
+    if (same && 'focus' in same) { return same.focus().then(c => { if (c && 'navigate' in c && c.url !== target) return c.navigate(target); }); }
+    return self.clients.openWindow(target);
+  }));
 });
