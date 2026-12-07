@@ -1,7 +1,9 @@
+import * as Notify from './notify.js';
 const DEFAULTS = {
   enterToSend: true,
   compactChat: false,
   animations: true,
+  notifyDone: true,
   customInstructions: ''
 };
 
@@ -108,6 +110,9 @@ export function initSettings(host) {
       const field = target.dataset.setting;
       state[field] = target.type === 'checkbox' ? target.checked : target.value;
       save();
+      if (field === 'notifyDone' && target.checked) {
+        Notify.ask().then(p => status(p === 'granted' ? 'You will get a notification when Viora finishes while you are away.' : p === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then turn this on again.' : p === 'unsupported' ? 'This browser cannot show notifications. The tab title will still show a check mark.' : '', p === 'denied'));
+      }
       if (field === 'defaultModel' && host.setAssistant) host.setAssistant(target.value);
     }
   });
@@ -125,11 +130,13 @@ export function initSettings(host) {
   const enter = dialog.querySelector('[data-setting="enterToSend"]');
   const compact = dialog.querySelector('[data-setting="compactChat"]');
   const animations = dialog.querySelector('[data-setting="animations"]');
+  const notifyDone = dialog.querySelector('[data-setting="notifyDone"]');
   const instructions = dialog.querySelector('[data-setting="customInstructions"]');
   const model = dialog.querySelector('[data-setting="defaultModel"]');
   if (enter) enter.checked = state.enterToSend !== false;
   if (compact) compact.checked = !!state.compactChat;
   if (animations) animations.checked = state.animations !== false;
+  if (notifyDone) notifyDone.checked = state.notifyDone !== false;
   if (instructions) instructions.value = state.customInstructions || '';
   if (model) model.value = host.assistant() || 'auto';
   apply();
@@ -158,6 +165,7 @@ export function initSettings(host) {
       if (enter) enter.checked = state.enterToSend !== false;
       if (compact) compact.checked = !!state.compactChat;
       if (animations) animations.checked = state.animations !== false;
+      if (notifyDone) notifyDone.checked = state.notifyDone !== false;
       if (instructions) instructions.value = state.customInstructions || '';
       if (model) model.value = host.assistant() || 'auto';
       apply();
