@@ -46,7 +46,7 @@ test('login offers Google (which verifies the email) and email + password', asyn
 test('Pro Search exposes real Quick and Deep modes and streams server activity into progress', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /id="research-mode"[^>]*aria-label="Research depth"/);
-  assert.match(html, /<option value="quick">Quick Search<\/option><option value="deep">Deep Research<\/option>/);
+  assert.match(html, /<option value="quick">Quick Search<\/option><option value="deep">Deep Search<\/option>/);
   assert.match(html, /researchMode: a === 'search' \? researchDepth : 'quick'/);
   assert.match(html, /researchRequestId: web2 \? researchRequestId : undefined/);
   assert.match(html, /API \+ '\/api\/progress\?id='/);

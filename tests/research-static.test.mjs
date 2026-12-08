@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const js = await readFile(new URL('../research.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../research.html', import.meta.url), 'utf8');
-const css = await readFile(new URL('../research.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../research.css', import.meta.url), 'utf8') + await readFile(new URL('../assets/x/viora-pages.css', import.meta.url), 'utf8');
 const app = await readFile(new URL('../app.html', import.meta.url), 'utf8');
 
 test('every element id used by research.js exists in research.html', () => {
