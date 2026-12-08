@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const rd = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
-const [js, html, css, icons, app, md] = await Promise.all(['notebooks.js', 'notebooks.html', 'notebooks.css', 'assets/x/ic.js', 'app.html', 'md.js'].map(rd));
+const [js, html, css0, icons, app, md, shared, sidebar] = await Promise.all(['notebooks.js', 'notebooks.html', 'notebooks.css', 'assets/x/ic.js', 'app.html', 'md.js', 'assets/x/viora-pages.css', 'assets/x/sidebar.css'].map(rd));
+const css = css0 + shared;
 
 test('every element id used by notebooks.js exists in notebooks.html', () => {
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
@@ -12,7 +13,7 @@ test('every element id used by notebooks.js exists in notebooks.html', () => {
 test('sidebar uses the Lucide book-open icon, linked from chat, with a selected state', () => {
   assert.match(icons, /notebooks: 'M12 7v14/);
   assert.match(app, /href="notebooks\.html" data-ic="notebooks"/);
-  assert.match(html, /aria-current="page"/); assert.match(css, /aria-current=page\]/);
+  assert.match(html, /aria-current="page"/); assert.match(sidebar, /aria-current="page"/);
 });
 test('library has heading, description, New Notebook, search, recent, empty/loading/error states', () => {
   assert.match(html, /Your research, ideas, and documents — all in one place\./);
