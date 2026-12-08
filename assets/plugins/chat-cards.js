@@ -5,7 +5,13 @@
   const API = 'https://viora-auth-website.onrender.com';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
-  const done = new Map(); // confirmation token -> { ok, data, error }
+  // Confirmation outcomes survive a reload, so an answered request never offers Confirm again.
+  const STORE = 'viora_plugin_confirmations';
+  const done = new Map((() => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } })()); // confirmation token -> { ok, data, error, cancelled }
+  const remember = (t, result) => {
+    done.set(t, result);
+    try { localStorage.setItem(STORE, JSON.stringify([...done].slice(-30))); } catch { /* storage blocked or full */ }
+  };
   const token = () => { try { return JSON.parse(localStorage.getItem('viora_session') || 'null')?.token || ''; } catch { return ''; } };
   const link = (u, t) => /^https:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t);
 
@@ -49,7 +55,7 @@
     if (c.status === 'not_connected') return `<div class="plc"><header><span>${esc(c.pluginName)}</span><small class="plc-warn">${c.reconnect ? 'needs reconnecting' : 'not connected'}</small></header><div class="plc-act"><button class="plc-btn p" type="button" data-plc-connect="${esc(c.plugin)}">${c.reconnect ? 'Reconnect' : 'Connect'} ${esc(c.pluginName)}</button><a class="plc-btn" href="plugins/" style="text-decoration:none;display:inline-flex;align-items:center">All plugins</a></div></div>`;
     if (c.status === 'needs_confirmation') {
       const t = c.confirmation.token, r = done.get(t);
-      if (r) return `<div class="plc"><header><span>${head}</span><small class="${r.ok ? 'plc-ok' : 'plc-bad'}">${r.ok ? '✓ done' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
+      if (r) return `<div class="plc"><header><span>${head}</span><small class="${r.ok ? 'plc-ok' : r.cancelled ? 'plc-warn' : 'plc-bad'}">${r.ok ? '✓ done' : r.cancelled ? 'cancelled' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
       const expired = c.at && Date.now() - c.at > 9.5 * 60e3;
       return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b></div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `<button class="plc-btn p" type="button" data-plc-confirm="${esc(t)}">Confirm</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
     }
@@ -75,14 +81,14 @@
     }
     const ok = e.target.closest?.('[data-plc-confirm]'), no = e.target.closest?.('[data-plc-cancel]');
     const wrap = (ok || no)?.closest('.plc');
-    if (no) { done.set(no.dataset.plcCancel, { ok: false, error: { message: 'Cancelled. Nothing was changed.' } }); wrap.querySelector('.plc-act')?.replaceChildren(); wrap.querySelector('header small').textContent = 'cancelled'; return; }
+    if (no) { remember(no.dataset.plcCancel, { ok: false, cancelled: true, error: { message: 'Cancelled. Nothing was changed.' } }); wrap.querySelector('.plc-act')?.replaceChildren(); wrap.querySelector('header small').textContent = 'cancelled'; return; }
     if (ok) {
       const t = ok.dataset.plcConfirm; wrap.querySelectorAll('.plc-btn').forEach(b => { b.disabled = true; });
       let out;
       try { const r = await fetch(`${API}/api/plugins/confirm`, { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) }); out = await r.json().catch(() => ({})); }
-      catch { out = { ok: false, error: { message: 'Could not reach Viora. Nothing was confirmed; try again.' } }; }
+      catch { out = { ok: false, unreachable: true, error: { message: 'Could not reach Viora. Nothing was confirmed; try again.' } }; }
       const result = out.ok ? { ok: true, data: out.data } : { ok: false, error: out.error || { message: out.message || 'That failed.' } };
-      if (out.ok || out.error?.code !== 'rate_limited') done.set(t, result);
+      if (out.ok || (!out.unreachable && out.error?.code !== 'rate_limited')) remember(t, result);
       const holder = document.createElement('div'); holder.innerHTML = `<div class="plc"><div class="plc-body">${result.ok ? dataHtml(result.data) : `<span class="plc-bad">${esc(result.error.message)}</span>`}</div></div>`;
       wrap.querySelector('.plc-act')?.replaceChildren(); wrap.querySelector('header small').textContent = result.ok ? '✓ done' : '✕ failed';
       wrap.querySelector('header small').className = result.ok ? 'plc-ok' : 'plc-bad'; wrap.append(holder.firstChild.firstChild);
