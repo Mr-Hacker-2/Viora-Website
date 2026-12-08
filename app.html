@@ -235,6 +235,17 @@ body{letter-spacing:-.008em;-webkit-font-smoothing:antialiased}
 .sheet-action{border-radius:10px!important;transition:background .15s}
 .sheet-action:hover{background:var(--raised)!important}
 #status{font-size:12px;opacity:.9}
+/* "+" menu: solid Viora panel, roomy rows, accent hover */
+:root #attach-sheet.sheet{background:var(--raised)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid var(--accent-line,var(--line))!important;border-radius:18px!important;padding:8px!important;min-width:min(300px,calc(100vw - 32px));box-shadow:var(--shadow-lg)!important}
+:root :is(#attach-sheet) .sheet-divider{padding:10px 10px 4px;font-size:11px;letter-spacing:.08em;font-weight:600;color:var(--muted)}
+:root :is(#attach-sheet) .sheet-divider:first-child{padding-top:4px}
+:root #attach-sheet .sheet-action{gap:12px;padding:10px;min-height:52px;border-radius:12px!important;align-items:center}
+:root #attach-sheet .sheet-action:hover,:root #attach-sheet .sheet-action:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent)!important;outline:0}
+:root #attach-sheet .sheet-action-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-ink,var(--accent))}
+:root #attach-sheet .sheet-action-icon svg{width:18px;height:18px}
+:root #attach-sheet .sheet-title{font-size:14px;font-weight:600;color:var(--paper)}
+:root #attach-sheet .sheet-sub{font-size:12px;color:var(--muted);line-height:1.3}
+:root #attach-sheet .sheet-sub:empty{display:none}
 dialog{box-shadow:0 24px 80px #00000035}
 dialog input:focus,dialog textarea:focus{box-shadow:0 0 0 3px var(--viora-glow)}
 button,a,input,textarea,select{outline-offset:3px}
