@@ -208,8 +208,8 @@ if (page === 'login') {
     return false;
   };
 
-  // Where to go once signed in: the app, or a Labs page the visitor was sent here from (same-site /labs/<page> paths only).
-  const afterLogin = () => { try { const n = sessionStorage.getItem('viora_next'); sessionStorage.removeItem('viora_next'); if (n && /^\/labs\/[a-z0-9-]+\/?$/.test(n)) return n; } catch {} return 'app.html'; };
+  // Where to go once signed in: the app, or the Labs or Plugins page the visitor was sent here from (those same-site paths only).
+  const afterLogin = () => { try { const n = sessionStorage.getItem('viora_next'); sessionStorage.removeItem('viora_next'); if (n && /^\/(?:labs\/[a-z0-9-]+|plugins(?:\/[a-z0-9-]+)?)\/?$/.test(n)) return n; } catch {} return 'app.html'; };
 
   // After Google: accounts that have not answered the 5 questions yet see the popup. Answers are saved to Backblaze by the auth server.
   async function finishLogin(sess) {

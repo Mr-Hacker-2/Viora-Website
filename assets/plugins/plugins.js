@@ -8,6 +8,8 @@ const root = $('#pl-root');
 const session = () => { try { const s = JSON.parse(localStorage.getItem('viora_session') || 'null'); return s && s.token ? s : null; } catch { return null; } };
 const state = { token: session()?.token || '', catalog: null };
 
+/* replaceChildren would print null and arrays as text ("null", "[object HTMLDivElement]"), so flatten and drop empties first. */
+const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
 /* ---------- tiny DOM builder ---------- */
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -64,11 +66,12 @@ async function api(path, { method = 'GET', body } = {}) {
   try { res = await fetch(API + path, { method, headers: { Authorization: 'Bearer ' + state.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(45000) }); }
   catch { return { status: 0, body: { error: 'Viora could not be reached. Check your connection and try again.' } }; }
   const data = await res.json().catch(() => null);
-  if (res.status === 401 && !(data && data.code)) { try { localStorage.removeItem('viora_session'); } catch { /* ignore */ } gate('Please sign in again.'); throw new Error('auth'); }
+  // A coded 401 is about the plugin, not the Viora session.
+  if (res.status === 401 && !(data?.code || data?.error?.code)) { try { localStorage.removeItem('viora_session'); } catch { /* ignore */ } gate('Please sign in again.'); throw new Error('auth'); }
   return { status: res.status, body: data || {} };
 }
 function gate(message) {
-  root.replaceChildren(h('section', { class: 'pl-panel' }, h('h2', { text: 'Sign in to use plugins' }), h('p', { text: message || 'Plugins connect to your own accounts, so you need to be signed in to Viora.' }),
+  put(root, h('section', { class: 'pl-panel' }, h('h2', { text: 'Sign in to use plugins' }), h('p', { text: message || 'Plugins connect to your own accounts, so you need to be signed in to Viora.' }),
     h('button', { class: 'pl-btn primary', type: 'button', text: 'Sign in', onclick: () => { try { sessionStorage.setItem('viora_next', location.pathname); } catch { /* storage blocked */ } location.href = '/login.html'; } })));
 }
 
@@ -127,7 +130,7 @@ function marketplace() {
   const all = state.catalog.plugins, byId = id => all.find(p => p.id === id);
   const featured = state.catalog.featured.map(byId).filter(Boolean), popular = state.catalog.popular.map(byId).filter(Boolean);
   const shown = new Set([...featured, ...popular].map(p => p.id));
-  root.replaceChildren(hero('Plugins', 'Connect your apps and let Viora work with them directly in chat. You choose what each plugin can see, and Viora asks before it changes anything.'), tabs('marketplace'), setupNote(),
+  put(root, hero('Plugins', 'Connect your apps and let Viora work with them directly in chat. You choose what each plugin can see, and Viora asks before it changes anything.'), tabs('marketplace'), setupNote(),
     featured.length ? [h('h2', { class: 'pl-h', text: 'Featured' }), grid(featured)] : null,
     popular.length ? [h('h2', { class: 'pl-h', text: 'Popular' }), grid(popular)] : null,
     ...state.catalog.categories.map(c => { const list = all.filter(p => p.category === c.id && !shown.has(p.id)); return list.length ? [h('h2', { class: 'pl-h', text: c.name }), grid(list)] : null; }));
@@ -140,24 +143,24 @@ function discover() {
   const paint = () => {
     const q = f.q.trim().toLowerCase();
     const list = state.catalog.plugins.filter(p => (!f.cat || p.category === f.cat) && (!q || `${p.name} ${p.description} ${catName(p.category)}`.toLowerCase().includes(q)));
-    out.replaceChildren(h('p', { class: 'pl-cat', role: 'status', text: `${list.length} plugin${list.length === 1 ? '' : 's'}` }), grid(list));
-    chips.replaceChildren(...[{ id: '', name: 'All' }, ...state.catalog.categories].map(c => h('button', { class: 'pl-chip', type: 'button', text: c.name, 'aria-pressed': String(f.cat === c.id), onclick: () => { f.cat = c.id; paint(); } })));
+    put(out, h('p', { class: 'pl-cat', role: 'status', text: `${list.length} plugin${list.length === 1 ? '' : 's'}` }), grid(list));
+    put(chips, ...[{ id: '', name: 'All' }, ...state.catalog.categories].map(c => h('button', { class: 'pl-chip', type: 'button', text: c.name, 'aria-pressed': String(f.cat === c.id), onclick: () => { f.cat = c.id; paint(); } })));
     const next = new URLSearchParams(); if (f.q) next.set('q', f.q); if (f.cat) next.set('cat', f.cat);
     history.replaceState(null, '', location.pathname + (next.size ? '?' + next : ''));
   };
   input.addEventListener('input', () => { f.q = input.value; paint(); });
-  root.replaceChildren(hero('Discover plugins', 'Search every available integration, or browse by category.'), tabs('discover'), setupNote(),
+  put(root, hero('Discover plugins', 'Search every available integration, or browse by category.'), tabs('discover'), setupNote(),
     h('div', { class: 'pl-tools' }, h('div', { class: 'pl-search' }, h('label', { class: 'pl-sr', for: 'pl-q', text: 'Search plugins' }), input), chips), out);
   paint();
 }
 async function connected() {
   const mine = state.catalog.plugins.filter(p => p.connected);
-  root.replaceChildren(hero('Connected plugins', 'The apps Viora can use for you right now. Disconnect any of them at any time.'), tabs('connected'), setupNote(),
+  put(root, hero('Connected plugins', 'The apps Viora can use for you right now. Disconnect any of them at any time.'), tabs('connected'), setupNote(),
     mine.length ? grid(mine) : h('div', { class: 'pl-empty' }, h('p', { text: 'Nothing is connected yet.' }), h('a', { class: 'pl-btn primary', href: '/plugins/discover/', text: 'Discover plugins' })),
     h('h2', { class: 'pl-h', text: 'Recent activity' }), h('div', { id: 'pl-hist' }, h('div', { class: 'pl-skel', style: 'height:60px' })));
   const r = await api('/api/plugins/history');
   const list = r.body.history || [];
-  $('#pl-hist').replaceChildren(list.length ? h('div', { class: 'pl-table-wrap' }, h('table', { class: 'pl-table' },
+  put($('#pl-hist'), list.length ? h('div', { class: 'pl-table-wrap' }, h('table', { class: 'pl-table' },
     h('thead', null, h('tr', null, ['When', 'Plugin', 'Action', 'Target', 'Result'].map(t => h('th', { scope: 'col', text: t })))),
     h('tbody', null, list.slice(0, 30).map(x => h('tr', null, h('td', { text: new Date(x.at).toLocaleString() }), h('td', { text: x.plugin }), h('td', { text: x.action.replace(/_/g, ' ') + (x.risk === 'write' ? ' (write)' : '') }), h('td', { text: x.target || '' }),
       h('td', null, h('span', { class: 'pl-badge ' + (x.ok ? 'ok' : 'bad'), text: x.ok ? 'Done' : (x.message || x.code || 'Failed') }))))))) : h('div', { class: 'pl-empty', text: 'No activity yet.' }));
@@ -166,10 +169,11 @@ async function connected() {
 async function detail() {
   const id = document.body.dataset.plugin || new URLSearchParams(location.search).get('id') || '';
   const r = await api('/api/plugins/' + encodeURIComponent(id));
-  if (r.status !== 200) { root.replaceChildren(hero('Plugin not found', r.body.error || 'That plugin does not exist.'), h('a', { class: 'pl-btn', href: '/plugins/', text: 'Back to plugins' })); return; }
+  if (r.status !== 200) { put(root, hero('Plugin not found', r.body.error || 'That plugin does not exist.'), h('a', { class: 'pl-btn', href: '/plugins/', text: 'Back to plugins' })); return; }
   const p = r.body;
   const st = p.connected && p.availability === 'available' ? await api(`/api/plugins/${encodeURIComponent(id)}/status`) : { body: {} };
   const s = st.body || {};
+  if (s.detailsError?.code === 'reauthorization_required') s.needsReconnect = true;
   document.title = p.name + ' · Viora Plugins';
   const writes = p.actions.filter(a => a.risk === 'write').length;
   const statusPanel = p.availability === 'planned'
@@ -177,7 +181,7 @@ async function detail() {
     : [s.needsReconnect ? h('div', { class: 'pl-note bad', role: 'alert', text: `${p.name} needs to be reconnected (the saved authorization expired or was revoked).` }) : null,
        p.connected ? h('dl', { class: 'pl-kv' }, h('dt', { text: 'Account' }), h('dd', { text: s.account?.login || 'Connected' }), h('dt', { text: 'Connected' }), h('dd', { text: s.connectedAt ? new Date(s.connectedAt).toLocaleString() : '' })) : h('p', { text: `Connect ${p.name} to let Viora use it in chat.` }),
        s.detailsError ? h('div', { class: 'pl-note', text: s.detailsError.message }) : null];
-  root.replaceChildren(
+  put(root, 
     h('a', { class: 'pl-cat', href: '/plugins/', text: '← All plugins' }),
     h('div', { class: 'pl-detail-head' }, icon(p.icon, true), h('div', null, h('h1', { text: p.name }), h('p', { class: 'pl-cat', text: `${catName(p.category)} · version ${p.version}` }), h('div', null, ...badges(p)))),
     h('p', { style: 'color:var(--muted);max-width:70ch', text: p.longDescription || p.description }),
@@ -203,6 +207,7 @@ function githubAccess(s) {
       : h('div', { class: 'pl-note', text: 'The Viora app is not installed on any account yet, so Viora cannot see any repositories.' }),
     safeUrl(d.install_url) ? h('div', { class: 'pl-actions' }, h('a', { class: 'pl-btn', href: d.install_url, target: '_blank', rel: 'noopener noreferrer', text: (d.installations || []).length ? 'Add another account or repositories' : 'Choose repositories on GitHub' })) : null);
 }
+const asError = (error, fallback) => typeof error === 'string' ? { message: error } : error || { message: fallback };
 const gh = {
   repo: null, tab: 'files', path: '', file: null,
   async run(action, input) {
@@ -212,10 +217,10 @@ const gh = {
       const yes = await ask({ title: 'Confirm this change', text: c.summary, confirm: 'Confirm and send', detail: undefined });
       if (!yes) return { cancelled: true };
       const done = await api('/api/plugins/confirm', { method: 'POST', body: { token: c.token } });
-      return done.body.ok ? { data: done.body.data } : { error: done.body.error || { message: 'That failed.' } };
+      return done.body.ok ? { data: done.body.data } : { error: asError(done.body.error, 'That failed.') };
     }
     if (r.body.ok) return { data: r.body.data };
-    return { error: r.body.error || { message: r.body.error?.message || 'Request failed.' } };
+    return { error: asError(r.body.error, 'Request failed.') };
   }
 };
 function githubBrowser() {
@@ -229,14 +234,14 @@ async function ghRepos() {
   gh.repo = null;
   const q = h('input', { type: 'search', placeholder: 'Filter repositories', 'aria-label': 'Filter repositories', autocomplete: 'off' });
   const list = h('div', { class: 'pl-repos' });
-  ghBox().replaceChildren(h('div', { class: 'pl-tools' }, h('div', { class: 'pl-search' }, q)), list);
+  put(ghBox(), h('div', { class: 'pl-tools' }, h('div', { class: 'pl-search' }, q)), list);
   const load = async () => {
-    list.replaceChildren(h('div', { class: 'pl-skel', style: 'height:60px' }));
+    put(list, h('div', { class: 'pl-skel', style: 'height:60px' }));
     const r = await gh.run('list_repositories', { query: q.value.trim() || undefined, limit: 50 });
-    if (r.error) return list.replaceChildren(fail(r.error));
+    if (r.error) return put(list, fail(r.error));
     const d = r.data;
-    if (d.needs_install) return list.replaceChildren(h('div', { class: 'pl-note', text: d.note }), safeUrl(d.install_url) ? h('a', { class: 'pl-btn primary', href: d.install_url, target: '_blank', rel: 'noopener noreferrer', text: 'Install on GitHub' }) : null);
-    list.replaceChildren(...(d.repositories.length ? d.repositories.map(repo => h('button', { class: 'pl-repo', type: 'button', onclick: () => ghOpen(repo.full_name) },
+    if (d.needs_install) return put(list, h('div', { class: 'pl-note', text: d.note }), safeUrl(d.install_url) ? h('a', { class: 'pl-btn primary', href: d.install_url, target: '_blank', rel: 'noopener noreferrer', text: 'Install on GitHub' }) : null);
+    put(list, ...(d.repositories.length ? d.repositories.map(repo => h('button', { class: 'pl-repo', type: 'button', onclick: () => ghOpen(repo.full_name) },
       h('span', null, h('b', { text: repo.full_name }), h('small', { text: repo.description || 'No description' })), h('span', { class: 'pl-badge', text: repo.private ? 'Private' : 'Public' }))) : [h('div', { class: 'pl-empty', text: 'No repositories match.' })]));
   };
   let t; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 300); });
@@ -247,27 +252,27 @@ function ghView() {
   const { owner, repo, full } = gh.repo, base = { owner, repo };
   const body = h('div');
   const tabBtn = (id, label) => h('button', { class: 'pl-chip', type: 'button', text: label, 'aria-pressed': String(gh.tab === id), onclick: () => { gh.tab = id; gh.path = ''; ghView(); } });
-  ghBox().replaceChildren(
+  put(ghBox(), 
     h('div', { class: 'pl-actions', style: 'margin:0 0 10px' }, h('button', { class: 'pl-btn sm', type: 'button', text: '← Repositories', onclick: ghRepos }), h('b', { text: full })),
     h('div', { class: 'pl-sub-tabs', role: 'group', 'aria-label': 'Repository sections' }, tabBtn('files', 'Files'), tabBtn('commits', 'Commits'), tabBtn('issues', 'Issues'), tabBtn('pulls', 'Pull requests')), body);
-  const loading = () => body.replaceChildren(h('div', { class: 'pl-skel', style: 'height:70px' }));
+  const loading = () => put(body, h('div', { class: 'pl-skel', style: 'height:70px' }));
   const row = (title, sub, href) => h('li', null, h('b', null, href ? extLink(href, title) : title), h('span', { text: sub }));
   if (gh.tab === 'files') (async () => {
     loading();
     const crumbs = h('div', { class: 'pl-crumbs' }, h('button', { type: 'button', text: repo, onclick: () => { gh.path = ''; ghView(); } }),
       ...gh.path.split('/').filter(Boolean).flatMap((seg, i, arr) => ['/', h('button', { type: 'button', text: seg, onclick: () => { gh.path = arr.slice(0, i + 1).join('/'); ghView(); } })]));
     const r = await gh.run('list_files', { ...base, path: gh.path || undefined });
-    if (r.error) return body.replaceChildren(crumbs, fail(r.error));
+    if (r.error) return put(body, crumbs, fail(r.error));
     const entries = [...r.data.entries].sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
     const viewer = h('div');
-    body.replaceChildren(crumbs, h('div', null, entries.map(e => h('button', { class: 'pl-file', type: 'button', onclick: async () => {
+    put(body, crumbs, h('div', null, entries.map(e => h('button', { class: 'pl-file', type: 'button', onclick: async () => {
       if (e.type === 'dir') { gh.path = e.path; return ghView(); }
-      viewer.replaceChildren(h('div', { class: 'pl-skel', style: 'height:60px' }));
+      put(viewer, h('div', { class: 'pl-skel', style: 'height:60px' }));
       const f = await gh.run('read_file', { ...base, path: e.path });
-      viewer.replaceChildren(f.error ? fail(f.error) : h('div', null, h('p', { class: 'pl-cat', text: `${e.path} · ${f.data.size} bytes${f.data.truncated ? ' · shortened' : ''}` }), h('pre', { class: 'pl-code', text: f.data.content })));
+      put(viewer, f.error ? fail(f.error) : h('div', null, h('p', { class: 'pl-cat', text: `${e.path} · ${f.data.size} bytes${f.data.truncated ? ' · shortened' : ''}` }), h('pre', { class: 'pl-code', text: f.data.content })));
     } }, e.type === 'dir' ? '📁' : '📄', e.name))), viewer);
   })();
-  if (gh.tab === 'commits') (async () => { loading(); const r = await gh.run('list_commits', { ...base, limit: 20 }); body.replaceChildren(r.error ? fail(r.error) : r.data.commits.length ? h('ul', { class: 'pl-list' }, r.data.commits.map(c => row(c.message, `${c.sha} · ${c.author} · ${c.date ? new Date(c.date).toLocaleDateString() : ''}`, c.url))) : h('div', { class: 'pl-empty', text: 'No commits.' })); })();
+  if (gh.tab === 'commits') (async () => { loading(); const r = await gh.run('list_commits', { ...base, limit: 20 }); put(body, r.error ? fail(r.error) : r.data.commits.length ? h('ul', { class: 'pl-list' }, r.data.commits.map(c => row(c.message, `${c.sha} · ${c.author} · ${c.date ? new Date(c.date).toLocaleDateString() : ''}`, c.url))) : h('div', { class: 'pl-empty', text: 'No commits.' })); })();
   if (gh.tab === 'issues') (async () => {
     loading();
     const r = await gh.run('list_issues', { ...base, limit: 25 });
@@ -279,17 +284,17 @@ function ghView() {
       if (out.error) return toast(out.error.message, 'bad');
       toast(`Issue #${out.data.number} created.`, 'ok'); ghView();
     } }, h('label', { for: 'pl-it' }, 'Title', title), h('label', { for: 'pl-ib' }, 'Description (optional)', text), h('div', { class: 'pl-actions', style: 'margin:0' }, h('button', { class: 'pl-btn primary', type: 'submit', text: 'Review and create issue' })));
-    body.replaceChildren(r.error ? fail(r.error) : r.data.issues.length ? h('ul', { class: 'pl-list' }, r.data.issues.map(i => row(`#${i.number} ${i.title}`, `${i.state} · ${i.author?.login || ''} · ${i.comments} comments`, i.url))) : h('div', { class: 'pl-empty', text: 'No open issues.' }), h('h3', { text: 'New issue' }), form);
+    put(body, r.error ? fail(r.error) : r.data.issues.length ? h('ul', { class: 'pl-list' }, r.data.issues.map(i => row(`#${i.number} ${i.title}`, `${i.state} · ${i.author?.login || ''} · ${i.comments} comments`, i.url))) : h('div', { class: 'pl-empty', text: 'No open issues.' }), h('h3', { text: 'New issue' }), form);
   })();
   if (gh.tab === 'pulls') (async () => {
     loading();
     const r = await gh.run('list_pull_requests', { ...base, state: 'open', limit: 25 });
     const out = h('div');
-    body.replaceChildren(r.error ? fail(r.error) : r.data.pull_requests.length ? h('ul', { class: 'pl-list' }, r.data.pull_requests.map(p => h('li', null, h('b', null, extLink(p.url, `#${p.number} ${p.title}`)), h('span', { text: `${p.head} → ${p.base} · ${p.author?.login || ''}${p.draft ? ' · draft' : ''} ` }),
+    put(body, r.error ? fail(r.error) : r.data.pull_requests.length ? h('ul', { class: 'pl-list' }, r.data.pull_requests.map(p => h('li', null, h('b', null, extLink(p.url, `#${p.number} ${p.title}`)), h('span', { text: `${p.head} → ${p.base} · ${p.author?.login || ''}${p.draft ? ' · draft' : ''} ` }),
       h('button', { class: 'pl-btn sm', type: 'button', text: 'Show details', style: 'margin-top:8px', onclick: async () => {
-        out.replaceChildren(h('div', { class: 'pl-skel', style: 'height:60px' }));
+        put(out, h('div', { class: 'pl-skel', style: 'height:60px' }));
         const d = await gh.run('get_pull_request', { ...base, number: p.number });
-        out.replaceChildren(d.error ? fail(d.error) : h('div', { class: 'pl-panel' }, h('h3', { text: `#${d.data.number} ${d.data.title}` }), h('p', { class: 'pl-cat', text: `+${d.data.additions} −${d.data.deletions} in ${d.data.changed_files} files · ${d.data.commits} commits` }), h('pre', { class: 'pl-code', text: d.data.body || 'No description.' }), h('p', { class: 'pl-cat', text: 'To get a written summary, ask Viora in chat: “Summarize pull request #' + d.data.number + ' in ' + full + '”.' })));
+        put(out, d.error ? fail(d.error) : h('div', { class: 'pl-panel' }, h('h3', { text: `#${d.data.number} ${d.data.title}` }), h('p', { class: 'pl-cat', text: `+${d.data.additions} −${d.data.deletions} in ${d.data.changed_files} files · ${d.data.commits} commits` }), h('pre', { class: 'pl-code', text: d.data.body || 'No description.' }), h('p', { class: 'pl-cat', text: 'To get a written summary, ask Viora in chat: “Summarize pull request #' + d.data.number + ' in ' + full + '”.' })));
       } })))) : h('div', { class: 'pl-empty', text: 'No open pull requests.' }), out);
   })();
 }
@@ -310,11 +315,12 @@ function render() {
   try {
     await load();
     if (params.has('connected')) toast('Connected. Viora can now use it in chat.', 'ok');
+    else if (params.has('installed')) toast('Repository access updated on GitHub.', 'ok');
     else if (params.has('error')) {
       const e = params.get('error');
       toast({ access_denied: 'You cancelled the connection.', invalid_state: 'That sign-in link expired or was already used. Please try again.', plugin_misconfigured: 'This plugin is not configured on the server yet.' }[e] || 'The connection did not complete. Please try again.', 'bad');
     }
-    if (params.has('connected') || params.has('error')) history.replaceState(null, '', location.pathname);
+    if (['connected', 'installed', 'error'].some(k => params.has(k))) history.replaceState(null, '', location.pathname);
     await render();
-  } catch (e) { if (e.message !== 'auth') root.replaceChildren(h('div', { class: 'pl-note bad', role: 'alert', text: e.message || 'Plugins could not load.' }), h('button', { class: 'pl-btn', type: 'button', text: 'Try again', onclick: () => location.reload() })); }
+  } catch (e) { if (e.message !== 'auth') put(root, h('div', { class: 'pl-note bad', role: 'alert', text: e.message || 'Plugins could not load.' }), h('button', { class: 'pl-btn', type: 'button', text: 'Try again', onclick: () => location.reload() })); }
 })();

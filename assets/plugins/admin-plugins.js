@@ -6,6 +6,8 @@ const root = $('#pl-root');
 const token = () => { try { return sessionStorage.getItem('viora_admin_session') || JSON.parse(localStorage.getItem('viora_session') || 'null')?.token || ''; } catch { return ''; } };
 let data = null, logs = [], health = {}, logFilter = { plugin: '', ok: '' };
 
+/* replaceChildren would print null and arrays as text ("null", "[object HTMLDivElement]"), so flatten and drop empties first. */
+const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -43,8 +45,8 @@ const catName = id => data.categories.find(c => c.id === id)?.name || id;
 
 async function load() {
   const r = await api('/api/admin/plugins');
-  if (r.status === 401 || r.status === 403) { root.replaceChildren(h('section', { class: 'pl-panel' }, h('h2', { text: 'Administrator access required' }), h('p', { text: r.body.error || 'Sign in with an administrator account.' }), h('a', { class: 'pl-btn primary', href: '/admin/', text: 'Go to admin sign-in' }))); return false; }
-  if (r.status !== 200) { root.replaceChildren(h('div', { class: 'pl-note bad', role: 'alert', text: r.body.error || 'Could not load plugins.' })); return false; }
+  if (r.status === 401 || r.status === 403) { put(root, h('section', { class: 'pl-panel' }, h('h2', { text: 'Administrator access required' }), h('p', { text: r.body.error || 'Sign in with an administrator account.' }), h('a', { class: 'pl-btn primary', href: '/admin/', text: 'Go to admin sign-in' }))); return false; }
+  if (r.status !== 200) { put(root, h('div', { class: 'pl-note bad', role: 'alert', text: r.body.error || 'Could not load plugins.' })); return false; }
   data = r.body;
   const l = await api('/api/admin/plugins/logs' + (logFilter.plugin || logFilter.ok ? '?' + new URLSearchParams(Object.entries(logFilter).filter(([, v]) => v)) : ''));
   logs = l.body.logs || [];
@@ -55,7 +57,7 @@ async function refresh() { if (await load()) render(); }
 
 function render() {
   const totals = data.plugins.reduce((t, p) => ({ connected: t.connected + p.stats.connected, executions: t.executions + p.stats.executions, errors: t.errors + p.stats.errors }), { connected: 0, executions: 0, errors: 0 });
-  root.replaceChildren(
+  put(root, 
     h('section', { class: 'pl-hero' }, h('span', { class: 'pl-eyebrow', text: 'Administration' }), h('h1', { text: 'Plugin management' }), h('p', { text: 'Switch plugins on or off, feature them, edit how they are listed, and watch connections and errors. User tokens are encrypted and are never visible here.' })),
     data.encryptionConfigured && data.ready ? null : h('div', { class: 'pl-note bad', role: 'alert', text: 'Plugins are not ready: ' + [!data.encryptionConfigured && 'PLUGIN_ENCRYPTION_KEY is not set', !data.ready && 'storage is not available'].filter(Boolean).join(' and ') + '. Users cannot connect until this is fixed.' }),
     h('div', { class: 'pl-grid', style: 'margin-top:18px' }, [['Plugins', data.plugins.filter(p => !p.removed).length], ['Connections', totals.connected], ['Executions', totals.executions], ['Errors', totals.errors]].map(([k, v]) => h('div', { class: 'pl-card' }, h('span', { class: 'pl-cat', text: k }), h('b', { style: 'font-size:28px', text: String(v) })))),
