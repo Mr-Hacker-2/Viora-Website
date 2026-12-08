@@ -3,15 +3,12 @@
 const BLOCKS = [
   { id: 'h1', label: 'Heading 1', hint: 'Big section title', kw: 'title header', ins: '# ' },
   { id: 'h2', label: 'Heading 2', hint: 'Section heading', kw: 'header subtitle', ins: '## ' },
-  { id: 'h3', label: 'Heading 3', hint: 'Small heading', kw: 'header', ins: '### ' },
   { id: 'ul', label: 'Bullet list', hint: 'Simple list', kw: 'unordered points', ins: '- ' },
   { id: 'ol', label: 'Numbered list', hint: 'Steps in order', kw: 'ordered steps', ins: '1. ' },
   { id: 'todo', label: 'Checklist', hint: 'Things to do', kw: 'todo task check', ins: '- [ ] ' },
   { id: 'table', label: 'Table', hint: '3 columns, 2 rows', kw: 'grid columns', ins: '| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n', caret: t => t.indexOf('|  |') + 2 },
   { id: 'quote', label: 'Quote', hint: 'Highlight a line', kw: 'callout blockquote', ins: '> ' },
   { id: 'code', label: 'Code block', hint: 'Fixed-width text', kw: 'snippet', ins: '```\n\n```\n', caret: () => 4 },
-  { id: 'hr', label: 'Divider', hint: 'A horizontal line', kw: 'line separator', ins: '---\n' },
-  { id: 'date', label: 'Today’s date', hint: 'Insert the date', kw: 'time', ins: () => new Date().toLocaleDateString(undefined, { dateStyle: 'long' }) }
 ];
 const AI = [
   { id: 'write', ai: 'write', label: 'Write with Viora', hint: 'Describe it, Viora writes it', kw: 'ai generate draft' },
@@ -22,6 +19,12 @@ const AI = [
   { id: 'expand', ai: 'expand', label: 'Make longer', hint: 'Add detail and examples', kw: 'ai elaborate' },
   { id: 'simplify', ai: 'simplify', label: 'Simplify', hint: 'Plain, easy words', kw: 'ai easier' },
   { id: 'summarize', ai: 'summarize', label: 'Summarize', hint: 'Key points of this text', kw: 'ai tldr summary' },
+  { id: 'outline', ai: 'outline', label: 'Make an outline', hint: 'Headings for this topic', kw: 'ai structure plan' },
+  { id: 'brainstorm', ai: 'brainstorm', label: 'Brainstorm ideas', hint: 'A list of fresh ideas', kw: 'ai ideas suggest' },
+  { id: 'explain', ai: 'explain', label: 'Explain this', hint: 'What it means, simply', kw: 'ai clarify' },
+  { id: 'friendly', ai: 'friendly', label: 'Friendlier tone', hint: 'Warmer and more casual', kw: 'ai tone casual' },
+  { id: 'formal', ai: 'formal', label: 'More professional tone', hint: 'Polished and formal', kw: 'ai tone business' },
+  { id: 'translate', ai: 'translate', label: 'Translate', hint: 'Pick a language', kw: 'ai language spanish french' },
   { id: 'actions', ai: 'actions', label: 'List action items', hint: 'Pull out the to-dos', kw: 'ai tasks todo' }
 ];
 const SYS = 'You are Viora, a writing assistant inside a notes editor. Write in Markdown. Reply with ONLY the text to put in the document: no preamble, no quotes around it, no explanation, no code fence around the whole answer. Keep the language of the input.';
@@ -34,9 +37,16 @@ const TASK = {
   expand: t => `Expand this text with useful detail and examples. Keep its tone and structure.\n\n${t.text}`,
   simplify: t => `Rewrite this in plain, simple words anyone can follow. Keep the meaning.\n\n${t.text}`,
   summarize: t => `Summarize this in a short paragraph or a few bullets.\n\n${t.text}`,
+  outline: t => `Make a clear Markdown outline (headings and short bullets) for: ${t.text || t.prompt}`,
+  brainstorm: t => `Brainstorm 8 fresh, specific ideas about the topic below as a Markdown bullet list.\n\n${t.text}`,
+  explain: t => `Explain this in simple terms, in a short paragraph.\n\n${t.text}`,
+  friendly: t => `Rewrite this in a warmer, friendlier tone. Keep the meaning and Markdown structure.\n\n${t.text}`,
+  formal: t => `Rewrite this in a polished, professional tone. Keep the meaning and Markdown structure.\n\n${t.text}`,
+  translate: t => `Translate this into ${t.lang}. Keep the Markdown structure.\n\n${t.text}`,
   actions: t => `List the action items in this text as a Markdown checklist ("- [ ] ..."). If there are none, say so in one line.\n\n${t.text}`
 };
-const REPLACES = new Set(['improve', 'fix', 'shorten', 'expand', 'simplify']);
+const NO_REPLACE = new Set(['summarize', 'actions', 'brainstorm', 'explain', 'outline']);
+const REPLACES = new Set(['improve', 'fix', 'shorten', 'expand', 'simplify', 'friendly', 'formal', 'translate']);
 
 /* pixel position of the caret inside a textarea, via an invisible mirror element */
 function caretXY(ta, pos) {
@@ -49,7 +59,7 @@ function caretXY(ta, pos) {
   return { x, y, lh };
 }
 
-export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
+export function initSlash(ta, { stream, askPrompt, askLang, notify, onChange }) {
   const menu = document.createElement('div'); menu.className = 'slash-menu'; menu.id = 'slash-menu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', 'Insert or write with Viora'); menu.hidden = true;
   const bar = document.createElement('div'); bar.className = 'ai-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
   document.body.append(menu, bar);
@@ -83,13 +93,14 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
   function showBar(html) { bar.innerHTML = html; bar.hidden = false; }
   async function runAI(kind, a, b) {
     if (job) return notify('Viora is still writing. Stop it first.');
-    const full = ta.value; let prompt = '', start = a, end = b, text = '', before = full.slice(0, a);
+    const full = ta.value; let prompt = '', lang = '', start = a, end = b, text = '', before = full.slice(0, a);
     const sel = selRange; selRange = null;
     if (kind === 'write') {
       prompt = await askPrompt(); if (!prompt) { ta.focus(); return; }
     } else if (kind !== 'continue') {
+      if (kind === 'translate') { lang = await askLang(); if (!lang) { ta.focus(); return; } }
       if (sel && sel[1] > sel[0]) { start = sel[0]; end = sel[1]; text = full.slice(start, end); }
-      else if (kind === 'summarize' || kind === 'actions') { text = (full.slice(0, a) + full.slice(b)).trim(); start = end = b; }
+      else if (NO_REPLACE.has(kind)) { text = (full.slice(0, a) + full.slice(b)).trim(); start = end = b; }
       else { const ps = full.lastIndexOf('\n\n', a - 1) + 2 || 0, pe = full.indexOf('\n\n', b); start = Math.max(0, ps); end = pe < 0 ? full.length : pe; text = (full.slice(start, a) + full.slice(b, end)).trim(); }
       if (!text) { ta.focus(); return notify('Write or select some text first.'); }
       if (!REPLACES.has(kind)) { start = end = Math.max(a, 0); if (sel && sel[1] > sel[0]) start = end = sel[1]; }
@@ -106,7 +117,7 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
     const paint = () => { pending = false; const t = got.replace(/^\s+/, ''); ta.setRangeText(t, cut, cut + len, 'end'); len = t.length; };
     let ok = true, err = '';
     try {
-      await stream(SYS, TASK[kind]({ prompt, text, before }), job.signal, delta => { got += delta; if (!pending) { pending = true; requestAnimationFrame(paint); } });
+      await stream(SYS, TASK[kind]({ prompt, text, before, lang }), job.signal, delta => { got += delta; if (!pending) { pending = true; requestAnimationFrame(paint); } });
     } catch (e) { ok = false; err = e.name === 'AbortError' ? '' : (e.message || 'Viora could not write that right now.'); }
     got = got.trimEnd(); paint(); const n = len; got = got.trim(); ta.readOnly = false; const aborted = job.signal.aborted; job = null;
     if (!got) { ta.value = undo.value; ta.setSelectionRange(undo.caret, undo.caret); hideBar(); onChange(); ta.focus(); if (!aborted) notify(err || 'Viora did not write anything. Try again.'); return; }
@@ -155,5 +166,5 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
     const next = m[1] + (m[3] ? (+m[3] + 1) + '.' : m[2]) + (m[4] ? ' [ ]' : '') + ' ';
     setValue(p, p, '\n' + next, p + 1 + next.length);
   }
-  return { close, stop, runSelection: kind => runAI(kind, ta.selectionStart, ta.selectionEnd) };
+  return { close, stop };
 }
