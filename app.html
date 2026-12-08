@@ -875,7 +875,7 @@ import { extraGuides } from './assets/x/humanize-prompt.js';
 import { isPlannerRequest, followUpTaskIds, verifyAgainstState, failedResults } from './assets/x/planner-intent.js';
 import { splitDocument, needsChunks, minWordsFor, isCompleteRewrite, partNote } from './assets/x/humanize-chunks.js';
 import { chatVoiceSample } from './assets/x/voice.js';
-import { retrieveMemory, retrieveNotes, wrapUntrusted, extractPersonalMemories, preferredName } from './assets/x/memory.js';
+import { retrieveMemory, retrieveNotes, wrapUntrusted, extractPersonalMemories, extractExplicitMemories, preferredName } from './assets/x/memory.js';
 import { LIMITS, fmtSize, fmtTime, sniff, IMG_OK, VID_OK, videoSampleTimes, validateVisualPayload } from './assets/x/media.js';
 import * as NP from './assets/x/netperf.js';
 import * as LOC from './assets/x/location.js';
@@ -1538,7 +1538,7 @@ async function send(text) {
   /* One id per message: the server charges it once, even if the request is retried or falls back to another assistant after a refunded failure. */
   const creditRequestId = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   const researchRequestId = canResearch ? 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) : '';
-  const remembered = D.autoMem && eff !== 'human' ? rememberPersonalDetails(text) : 0;
+  const remembered = eff !== 'human' ? rememberPersonalDetails(text, D.autoMem) : 0;
   if (remembered) toast('Saved ' + remembered + (remembered === 1 ? ' detail to Memory.' : ' details to Memory.') + ' You can review or remove them in Memory.');
   const context = humanizerOnly ? { instructions: withPersona(eff, 'off', ''), notes: '', memory: [], summary: '' } : { instructions: (window.VioraVoice && window.VioraVoice.voiceModeOpen ? VOICE_STYLE + '\n\n' : '') + withPersona(eff, tone, pj ? pj.instr : '', who(), c.messages.slice(-5, -1).map(x => x.content || '').join('\n').slice(-3000) + ' ' + (c.page ? c.page.files.map(f => f.name).join(' ') : '')), notes: pj ? retrieveNotes(pj.notes, text) : '', memory: D.memOn ? retrieveMemory(D.memory, text, { pid: c.pid }) : [], summary: NP.summarizeHistory(c.messages.slice(0, -1)), location: LOC.contextFor() };
   if (writingIntent) context.instructions = [context.instructions, WRITING_GUIDANCE].filter(Boolean).join('\n\n');
@@ -2456,8 +2456,8 @@ $('#p-del').onclick = () => { if (!confirm('Delete this project? Its chats move 
 $('#projs').onclick = e => { if (e.target.closest('#np')) return openProj(null); const pe = e.target.closest('[data-pe]'); if (pe) return openProj(pe.dataset.pe); const it = e.target.closest('[data-p]'); if (it) { curP = curP === it.dataset.p ? null : it.dataset.p; cur = null; render(); } };
 /* memory */
 const mdlg = $('#mdlg');
-function rememberPersonalDetails(text) {
-  const facts = extractPersonalMemories(text); let added = 0;
+function rememberPersonalDetails(text, auto = true) {
+  const facts = [...extractExplicitMemories(text), ...(auto ? extractPersonalMemories(text) : [])].slice(0, 4); let added = 0;
   for (const fact of facts) {
     const normalized = fact.toLowerCase().replace(/\s+/g, ' ');
     if (D.memory.some(m => String(m.t || '').toLowerCase().replace(/\s+/g, ' ') === normalized)) continue;
