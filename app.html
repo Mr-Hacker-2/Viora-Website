@@ -1792,7 +1792,7 @@ async function send(text) {
           : 'Search completed, but no relevant sources were retrieved.';
     }
   } catch (e) {
-    if (e.name === 'AbortError') { outcome = 'stopped'; if (!m.content) m.content = '_Stopped._'; }
+    if (e.name === 'AbortError') { outcome = 'stopped'; if (!m.content) m.content = 'Stopped. Send another message whenever you’re ready.'; }
     else { outcome = 'failed'; if (!m.content && NP.get().restoreOnFail && !$('#input').value) { $('#input').value = text; grow(); } m.err = true; m.content = (m.content ? m.content + '\n\n' : '') + '⚠️ ' + NP.describeSendError(e); }
   }
   if (useWeb && m.research?.outcome === 'sources_retrieved') {
