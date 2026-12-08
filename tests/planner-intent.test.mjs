@@ -29,3 +29,8 @@ test('chat wiring: verification, honest failure text, request id and selected ta
   assert.match(html, /verifyPlannerWrites\(data\.tasks/); assert.match(html, /I could not confirm that these were saved/); assert.match(html, /Not everything was saved/);
   assert.match(html, /selectedTaskIds:followUpTaskIds/); assert.match(html, /requestId:/); assert.match(html, /function isPlannerChatRequest\(text\)/);
 });
+
+test('GitHub requests are left to the connected app, but tasks about GitHub still reach the Planner', () => {
+  for (const t of ['list my repos', 'list my GitHub repositories', 'list my open issues', 'show the commits in my project repo']) assert.equal(P(t), false, t);
+  for (const t of ['add a task to review the pull request', 'create a reminder to update the README', 'list my tasks', '@planner list my repos']) assert.equal(P(t), true, t);
+});

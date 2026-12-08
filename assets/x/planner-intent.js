@@ -6,6 +6,10 @@ const VERB = /\b(?:add|create|make|new|set|change|rename|edit|update|move|resche
 const CONCEPT = /\b(?:how (?:do|to|can|should|does)|explain|essay|write (?:me )?(?:a|an|the)\b|definition of|what is (?:a|an) |tips? (?:for|on)|best way to|difference between|examples? of|in general|article about)\b/i;
 const PERSONAL = /\b(?:my|our|i)\b|\b(?:this|that|these|those|all|every|everything)\b/i;
 const START = /^\s*(?:(?:please|hey|hi|ok(?:ay)?|viora|flash)[,\s]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:add|create|make|set|change|rename|edit|update|move|reschedule|push|postpone|delay|mark|complete|finish|reopen|delete|remove|organi[sz]e|plan|break|split|prioriti[sz]e|show|list|summari[sz]e)\b/i;
+// GitHub requests belong to the connected app in /api/chat, even though "list my repos" looks like a Planner command,
+// unless the message also names something only the Planner has ("add a task to review the pull request").
+const CONNECTED_APP = /\b(?:github|repos?|repositor(?:y|ies)|pull requests?|commits?|readme|(?:open|closed|my) issues)\b/i;
+const PLANNER_ONLY = /\b(?:tasks?|sub-?tasks?|to-?dos?|planner|assignments?|homework|deadlines?|due dates?|reminders?|schedule|calendar)\b/i;
 const WEEK = /\b(?:everything i need to (?:do|finish|complete)|my week|plan my day|what do i have)\b/i;
 const FOLLOW = /\b(?:it|this|that|them|those|these|the same one)\b/i;
 const FOLLOW_ACTION = /\b(?:high|low|medium|normal|urgent|priority|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next week|tonight|done|complete|completed|finished|delete|remove|rename|move|change|set|add|break|split|reopen|postpone|push)\b/i;
@@ -14,6 +18,7 @@ export function isPlannerRequest(text, { lastWasPlanner = false } = {}) {
   const t = String(text || '').trim(); if (!t) return false;
   if (/^\s*@planner\b/i.test(t)) return true;
   if (t.length > 600) return false;                                         // pasted documents are not commands
+  if (CONNECTED_APP.test(t) && !PLANNER_ONLY.test(t)) return false;
   if (lastWasPlanner && t.length <= 160 && FOLLOW.test(t) && FOLLOW_ACTION.test(t) && !CONCEPT.test(t)) return true; // "make it high priority" right after a Planner answer
   if (WEEK.test(t)) return true;
   if (CONCEPT.test(t) && !/\b(?:my|our)\b/i.test(t)) return false;         // "how do I create a project plan?" is a question about the subject
