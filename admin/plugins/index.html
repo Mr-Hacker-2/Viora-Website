@@ -1,24 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0915">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#fbfaff">
 <meta name="robots" content="noindex,nofollow">
 <title>Plugin management · Viora Admin</title>
 <link rel="icon" type="image/png" href="/assets/favicon-32.png">
-<link rel="stylesheet" href="/assets/plugins/plugins.css?v=20261208">
+<script>try{var d=document.documentElement,t=localStorage.getItem("viora_theme"),a=localStorage.getItem("viora_accent");d.dataset.theme=t==="dark"?"dark":"light";if(a)d.dataset.accent=a}catch(e){}</script>
+<link rel="stylesheet" href="/assets/x/accent.css">
+<link rel="stylesheet" href="/assets/plugins/plugins.css?v=20261208d">
 </head>
 <body data-view="admin">
 <a class="pl-skip" href="#pl-main">Skip to content</a>
 <header class="pl-top">
-  <a class="pl-brand" href="/admin/" aria-label="Back to Viora admin"><span class="pl-mark" aria-hidden="true">V</span><span>Viora Admin</span></a>
-  <nav aria-label="Admin"><a href="/admin/">Dashboard</a><a href="/admin/plugins/" aria-current="page">Plugins</a></nav>
+  <a class="pl-brand" href="/admin/" aria-label="Back to Viora admin"><img class="pl-mark" src="/assets/mark.png" alt="" width="32" height="32"><span class="pl-word">Viora Admin</span></a>
+  <nav aria-label="Admin"><a href="/admin/">Dashboard</a><a href="/admin/plugins/" aria-current="page">Plugins</a><button class="pl-theme" id="theme-toggle" type="button" aria-label="Toggle dark mode">◐</button></nav>
 </header>
 <main class="pl-main" id="pl-main" tabindex="-1"><div id="pl-root" aria-live="polite"><div class="pl-skel" role="status" aria-label="Loading"></div></div></main>
 <div class="pl-toasts" id="pl-toasts" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">Plugin management needs JavaScript.</p></noscript>
-<script type="module" src="/assets/plugins/admin-plugins.js?v=20261208c"></script>
+<script type="module" src="/assets/plugins/admin-plugins.js?v=20261208d"></script>
+<script src="/admin/theme-toggle.js"></script>
 </body>
 </html>

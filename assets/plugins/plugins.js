@@ -33,7 +33,9 @@ const ICONS = {
   api: 'M8 4C5 4 5 7 5 9s0 3-2 3c2 0 2 1 2 3s0 5 3 5M16 4c3 0 3 3 3 5s0 3 2 3c-2 0-2 1-2 3s0 5-3 5',
   mcp: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0V8zM12 18v3'
 };
+const LOGOS = new Set(['github', 'drive', 'calendar', 'slack', 'discord', 'notion', 'mcp']); // company logos in /assets/plugins/logos/
 function icon(name, big) {
+  if (LOGOS.has(name)) return h('span', { class: 'pl-icon logo' + (big ? ' lg' : '') }, h('img', { src: `/assets/plugins/logos/${name}.svg`, alt: '' }));
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');

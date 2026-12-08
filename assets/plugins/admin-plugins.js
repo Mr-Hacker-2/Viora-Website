@@ -41,6 +41,8 @@ function dialog({ title, fields = [], confirm = 'Save', text }) {
   });
 }
 const confirmBox = (title, text, label = 'Confirm') => dialog({ title, text, confirm: label }).then(Boolean);
+const LOGOS = new Set(['github', 'drive', 'calendar', 'slack', 'discord', 'notion', 'mcp']); // company logos in /assets/plugins/logos/
+const logo = p => h('span', { class: 'pl-icon sm' + (LOGOS.has(p.icon) ? ' logo' : '') }, LOGOS.has(p.icon) ? h('img', { src: `/assets/plugins/logos/${p.icon}.svg`, alt: '' }) : p.name.slice(0, 1).toUpperCase());
 const catName = id => data.categories.find(c => c.id === id)?.name || id;
 
 async function load() {
@@ -60,13 +62,13 @@ function render() {
   put(root, 
     h('section', { class: 'pl-hero' }, h('span', { class: 'pl-eyebrow', text: 'Administration' }), h('h1', { text: 'Plugin management' }), h('p', { text: 'Switch plugins on or off, feature them, edit how they are listed, and watch connections and errors. User tokens are encrypted and are never visible here.' })),
     data.encryptionConfigured && data.ready ? null : h('div', { class: 'pl-note bad', role: 'alert', text: 'Plugins are not ready: ' + [!data.encryptionConfigured && 'PLUGIN_ENCRYPTION_KEY is not set', !data.ready && 'storage is not available'].filter(Boolean).join(' and ') + '. Users cannot connect until this is fixed.' }),
-    h('div', { class: 'pl-grid', style: 'margin-top:18px' }, [['Plugins', data.plugins.filter(p => !p.removed).length], ['Connections', totals.connected], ['Executions', totals.executions], ['Errors', totals.errors]].map(([k, v]) => h('div', { class: 'pl-card' }, h('span', { class: 'pl-cat', text: k }), h('b', { style: 'font-size:28px', text: String(v) })))),
+    h('div', { class: 'pl-grid pl-stats' }, [['Plugins', data.plugins.filter(p => !p.removed).length], ['Connections', totals.connected], ['Executions', totals.executions], ['Errors', totals.errors]].map(([k, v]) => h('div', { class: 'pl-card' }, h('span', { class: 'pl-cat', text: k }), h('b', { style: 'font-size:28px', text: String(v) })))),
     h('h2', { class: 'pl-h', text: 'Plugins' }),
     h('div', { class: 'pl-table-wrap' }, h('table', { class: 'pl-table' },
       h('caption', { class: 'pl-sr', text: 'Plugins' }),
       h('thead', null, h('tr', null, ['Plugin', 'Category', 'Enabled', 'Featured', 'Connected', 'Runs / errors', 'Actions'].map(t => h('th', { scope: 'col', text: t })))),
       h('tbody', null, data.plugins.map(p => h('tr', { style: p.removed ? 'opacity:.55' : '' },
-        h('td', null, h('b', { text: p.name }), h('div', { class: 'pl-cat', text: `${p.id} · v${p.version} · ${p.authType}${p.custom ? ' · custom' : ''}` }), h('div', null, p.availability === 'planned' ? h('span', { class: 'pl-badge', text: 'Listing only' }) : p.configured ? null : h('span', { class: 'pl-badge warn', text: 'Not configured' }), p.removed ? h('span', { class: 'pl-badge bad', text: 'Removed' }) : null)),
+        h('td', null, h('div', { class: 'pl-name' }, logo(p), h('div', null, h('b', { text: p.name }), h('div', { class: 'pl-cat', text: `${p.id} · v${p.version} · ${p.authType}${p.custom ? ' · custom' : ''}` }), h('div', null, p.availability === 'planned' ? h('span', { class: 'pl-badge', text: 'Listing only' }) : p.configured ? null : h('span', { class: 'pl-badge warn', text: 'Not configured' }), p.removed ? h('span', { class: 'pl-badge bad', text: 'Removed' }) : null)))),
         h('td', { text: catName(p.category) }),
         h('td', null, h('label', { class: 'pl-switch' }, h('input', { type: 'checkbox', checked: p.enabled, 'aria-label': `Enable ${p.name}`, onchange: e => update(p.id, { enabled: e.target.checked }, `${p.name} ${e.target.checked ? 'enabled' : 'disabled'}.`) }))),
         h('td', null, h('label', { class: 'pl-switch' }, h('input', { type: 'checkbox', checked: p.featured, 'aria-label': `Feature ${p.name}`, onchange: e => update(p.id, { featured: e.target.checked }) }))),
