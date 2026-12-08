@@ -33,3 +33,22 @@ test('preferred name ignores non-names and bad input', () => {
   assert.equal(preferredName([{ t: 'My name is not important' }]), '');
   assert.equal(preferredName(null), ''); assert.equal(preferredName([null, {}]), '');
 });
+import { extractExplicitMemories, extractPersonalMemories } from '../assets/x/memory.js';
+test('explicit "remember that" requests are saved', () => {
+  assert.deepEqual(extractExplicitMemories('Remember that my project deadline is Friday.'), ['My project deadline is Friday.']);
+  assert.deepEqual(extractExplicitMemories('Please keep in mind I only use TypeScript'), ['I only use TypeScript']);
+  assert.deepEqual(extractExplicitMemories("don't forget: answers should be short"), ['Answers should be short']);
+});
+test('explicit memory never saves sensitive details, questions or plain chat', () => {
+  assert.deepEqual(extractExplicitMemories('Remember that my password is hunter2'), []);
+  assert.deepEqual(extractExplicitMemories('Remember my diagnosis is rare'), []);
+  assert.deepEqual(extractExplicitMemories('Do you remember that song?'), []);
+  assert.deepEqual(extractExplicitMemories('What is the capital of France?'), []);
+});
+test('standing preferences and goals are noticed automatically', () => {
+  assert.equal(extractPersonalMemories('From now on answer in bullet points.').length, 1);
+  assert.equal(extractPersonalMemories("I'm working on a React Native app for my team.").length, 1);
+  assert.equal(extractPersonalMemories('Always reply in Spanish.').length, 1);
+  assert.equal(extractPersonalMemories('How do I sort an array?').length, 0);
+  assert.equal(extractPersonalMemories('I always take my medication at night.').length, 0);
+});

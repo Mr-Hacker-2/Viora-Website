@@ -8,7 +8,9 @@ const STANDING_PREFERENCE = /\b(?:i prefer|i like|i want to learn|call me|my (?:
 
 /* Extract only explicit, low-risk facts the user states about themself. Never infer from tone,
    uploaded material, or questions. Sensitive topics are deliberately excluded. */
-const PERSONAL_STATEMENT = /\b(?:i prefer|i like|i love|i enjoy|i use|i work as|i study|i am studying|i speak|i want to learn|i'm learning|my (?:name|favorite|favourite|goal|job|profession|pet|dog|cat|preferred name) is|call me)\b/i;
+const PERSONAL_STATEMENT = /\b(?:i prefer|i like|i love|i enjoy|i use|i work as|i study|i am studying|i speak|i want to learn|i'm learning|my (?:name|favorite|favourite|goal|job|profession|pet|dog|cat|preferred name) is|call me|i (?:always|never|usually) |i (?:don't|do not|dislike|hate) (?:like|want|need|use)?|i(?:'m| am) (?:working on|building|writing|preparing for|planning)|from now on|(?:please )?(?:always|never) (?:reply|answer|respond|use|write|explain|keep|give|call)|my (?:project|deadline|exam|team|company|business|startup|app|website|school|major|stack|timezone|time zone|main language) (?:is|are))\b/i;
+/* Things the person asks Viora to keep: "remember that ...", "keep in mind ...", "don't forget ...". Saved even when automatic memory is off, because they asked. */
+const REMEMBER_REQUEST = /^(?:(?:hey |ok(?:ay)? |please |viora,? )*)(?:remember|keep in mind|don'?t forget|do not forget|make a note|note)(?: that| this| to)?[:,]?\s+(.{4,})$/i;
 const SENSITIVE_DETAIL = /\b(?:password|passcode|secret|api key|access token|ssn|social security|credit card|bank account|diagnos(?:is|ed)|medication|prescription|therapy|depress(?:ion|ed)|anxiety|adhd|autis(?:m|tic)|allerg(?:y|ic)|disabilit\w*|religion|muslim|christian|jewish|hindu|buddhist|atheis\w*|politic\w*|vote for|sexual orientation|gay|lesbian|bisexual|transgender|pregnan\w*|hiv|aids|cancer|address|phone number|email address|salary|income|debt|immigration status|citizenship)\b/i;
 
 /** Return up to three short, explicit, non-sensitive self-descriptions from a user message. */
@@ -20,6 +22,20 @@ export function extractPersonalMemories(input) {
     if (!sentence || sentence.includes('?') || !PERSONAL_STATEMENT.test(sentence) || SENSITIVE_DETAIL.test(sentence)) continue;
     if (!found.some(x => x.toLowerCase() === sentence.toLowerCase())) found.push(sentence);
     if (found.length >= 3) break;
+  }
+  return found;
+}
+
+/** Short facts the person explicitly asked Viora to remember. Sensitive details are never saved, even on request. */
+export function extractExplicitMemories(input) {
+  const text = String(input || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, ' ').slice(0, 5000), found = [];
+  for (const raw of text.split(/(?<=[.!?])\s+|\n+/)) {
+    const m = REMEMBER_REQUEST.exec(raw.trim().replace(/^[-*•\s]+/, ''));
+    if (!m) continue;
+    let fact = m[1].trim().replace(/\s+/g, ' ').slice(0, 300).replace(/^(?:me |my )/i, x => x.toLowerCase() === 'my ' ? 'my ' : '');
+    fact = fact.charAt(0).toUpperCase() + fact.slice(1);
+    if (fact.includes('?') || SENSITIVE_DETAIL.test(fact) || found.some(x => x.toLowerCase() === fact.toLowerCase())) continue;
+    found.push(fact); if (found.length >= 3) break;
   }
   return found;
 }
