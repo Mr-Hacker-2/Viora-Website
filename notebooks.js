@@ -211,8 +211,9 @@ async function stream(system, user, signal, onDelta) {
   while (!done) { const c = await rd.read(); if (c.done) break; const parts = (buf + dec.decode(c.value, { stream: true })).split(/\r?\n/); buf = parts.pop(); parts.forEach(line); }
   buf.split(/\r?\n/).forEach(line);
 }
-const slash = initSlash($('#editor-text'), {
+initSlash($('#editor-text'), {
   stream, notify: m => toast(m), onChange: queue,
+  askLang: async () => (await ask({ title: 'Translate', fields: [{ name: 'l', label: 'Language', value: 'Spanish', required: true, max: 40 }], ok: 'Translate' }))?.l || '',
   askPrompt: async () => (await ask({ title: 'Write with Viora', text: 'Say what you want written. Viora adds it where your cursor is.', fields: [{ name: 'p', label: 'What should Viora write?', long: true, required: true, max: 1000 }], ok: 'Write' }))?.p || ''
 });
 $('#ask-viora').onclick = () => { setMode('edit'); const t = $('#editor-text'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true, cancelable: true })); };
