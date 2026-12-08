@@ -2,6 +2,7 @@
    No build step, no dependencies. Everything shown from a plugin or from GitHub is untrusted text: it is only ever put into the page with
    textContent / attributes (never innerHTML), and links from it are used only when they are https. */
 const API = 'https://viora-auth-website.onrender.com';
+const GITHUB_INSTALL_URL = 'https://github.com/apps/viora-ai-website/installations/new'; // used when the server sends no install link
 const $ = s => document.querySelector(s);
 const root = $('#pl-root');
 
@@ -202,12 +203,13 @@ async function detail() {
 /* ---------- GitHub: access and repository browser ---------- */
 function githubAccess(s) {
   const d = s.details || {};
+  const installUrl = safeUrl(d.install_url) || GITHUB_INSTALL_URL;
   return h('div', { style: 'margin-top:14px' },
     h('h3', { text: 'Repositories Viora can see' }),
     (d.installations || []).length
       ? h('ul', { class: 'pl-list' }, d.installations.map(i => h('li', null, h('b', { text: i.account }), h('span', { text: i.repository_selection === 'all' ? 'All repositories in this account. ' : 'Only the repositories you selected. ' }), extLink(i.manage_url, 'Change in GitHub'))))
       : h('div', { class: 'pl-note', text: 'The Viora app is not installed on any account yet, so Viora cannot see any repositories.' }),
-    safeUrl(d.install_url) ? h('div', { class: 'pl-actions' }, h('a', { class: 'pl-btn', href: d.install_url, target: '_blank', rel: 'noopener noreferrer', text: (d.installations || []).length ? 'Add another account or repositories' : 'Choose repositories on GitHub' })) : null);
+    h('div', { class: 'pl-actions' }, h('a', { class: 'pl-btn', href: installUrl, target: '_blank', rel: 'noopener noreferrer', text: (d.installations || []).length ? 'Add another account or repositories' : 'Choose repositories on GitHub' })));
 }
 const asError = (error, fallback) => typeof error === 'string' ? { message: error } : error || { message: fallback };
 const gh = {
@@ -242,7 +244,7 @@ async function ghRepos() {
     const r = await gh.run('list_repositories', { query: q.value.trim() || undefined, limit: 50 });
     if (r.error) return put(list, fail(r.error));
     const d = r.data;
-    if (d.needs_install) return put(list, h('div', { class: 'pl-note', text: d.note }), safeUrl(d.install_url) ? h('a', { class: 'pl-btn primary', href: d.install_url, target: '_blank', rel: 'noopener noreferrer', text: 'Install on GitHub' }) : null);
+    if (d.needs_install) return put(list, h('div', { class: 'pl-note', text: d.note }), h('a', { class: 'pl-btn primary', href: safeUrl(d.install_url) || GITHUB_INSTALL_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Install on GitHub' }));
     put(list, ...(d.repositories.length ? d.repositories.map(repo => h('button', { class: 'pl-repo', type: 'button', onclick: () => ghOpen(repo.full_name) },
       h('span', null, h('b', { text: repo.full_name }), h('small', { text: repo.description || 'No description' })), h('span', { class: 'pl-badge', text: repo.private ? 'Private' : 'Public' }))) : [h('div', { class: 'pl-empty', text: 'No repositories match.' })]));
   };
