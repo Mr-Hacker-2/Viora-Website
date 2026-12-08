@@ -1,5 +1,6 @@
 import { ic } from './assets/x/ic.js';
 import { esc, safeUrl, render } from './md.js';
+import { initSlash } from './slash.js';
 const API = 'https://viora-auth-website.onrender.com';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 let token = '';
@@ -179,20 +180,42 @@ $('#mode-read').onclick = () => setMode('read'); $('#mode-edit').onclick = () =>
 $('#undo').onclick = () => { $('#editor-text').focus(); document.execCommand('undo'); }; $('#redo').onclick = () => { $('#editor-text').focus(); document.execCommand('redo'); };
 
 /* auto-save: debounced, with visible status and conflict detection */
-function setSave(t) { $('#save-state').textContent = t; }
+function setSave(t) { const el = $('#save-state'); if (el.textContent !== t) el.textContent = t; }
 const fields = () => ({ content: $('#editor-text').value, title: $('#doc-title').value.trim() || state.doc.title });
-function queue() { state.dirty = true; setSave('Unsaved changes…'); clearTimeout(state.saveTimer); state.saveTimer = setTimeout(flush, 1200); }
+function queue() { state.dirty = true; setSave('Unsaved changes…'); clearTimeout(state.saveTimer); state.saveTimer = setTimeout(flush, 700); }
+/* One save at a time (a second PUT with a stale updatedAt would look like a conflict). Edits made while saving are saved right after. */
 async function flush() {
   clearTimeout(state.saveTimer); if (!state.doc || !state.dirty) return;
-  const d = state.doc, f = fields(); setSave('Saving…');
-  try { const r = await api('/api/documents/' + d.id, { method: 'PUT', body: { ...f, expectedUpdatedAt: d.updatedAt } }); d.updatedAt = r.updatedAt; d.title = r.title; d.content = f.content; state.dirty = false; setSave('Saved'); const row = state.docs.find(x => x.id === d.id); if (row) { row.title = r.title; row.updatedAt = r.updatedAt; drawDocList(); } }
-  catch (e) { if (e.code === 'edit_conflict') { state.dirty = false; setSave('Not saved: changed in another window — reload'); toast(e.message); } else { setSave('Not saved — retrying…'); state.saveTimer = setTimeout(flush, 4000); } }
+  if (state.saving) return state.saving.then(() => state.dirty && flush());
+  const d = state.doc, f = fields(); state.dirty = false; setSave('Saving…');
+  state.saving = (async () => {
+    try { const r = await api('/api/documents/' + d.id, { method: 'PUT', body: { ...f, expectedUpdatedAt: d.updatedAt } }); d.updatedAt = r.updatedAt; d.title = r.title; d.content = f.content; if (!state.dirty) setSave('Saved'); const row = state.docs.find(x => x.id === d.id); if (row && row.title !== r.title) { row.title = r.title; drawDocList(); } }
+    catch (e) { state.dirty = true; if (e.code === 'edit_conflict') { state.dirty = false; setSave('Not saved: changed in another window — reload'); toast(e.message); } else { setSave('Not saved — retrying…'); state.saveTimer = setTimeout(flush, 3000); } }
+  })();
+  await state.saving; state.saving = null;
 }
 const fit = () => { const t = $('#doc-title'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
-$('#editor-text').oninput = queue; $('#doc-title').oninput = () => { fit(); queue(); }; $('#doc-title').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
+$('#editor-text').oninput = queue; $('#editor-text').addEventListener('blur', () => flush()); $('#doc-title').oninput = () => { fit(); queue(); }; $('#doc-title').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
 addEventListener('resize', () => { if (!$('#doc').hidden) fit(); });
 addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+/* ---------- "/" menu and Write-with-Viora actions ---------- */
+async function stream(system, user, signal, onDelta) {
+  const r = await fetch(API + '/api/chat', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ assistant: 'flash', web: false, max_tokens: 1800, temperature: 0.5, context: { instructions: system }, messages: [{ role: 'user', content: user }] }) });
+  if (r.status === 401) { location.href = 'login.html'; throw new Error('signed out'); }
+  if (!r.ok || !r.body) throw new Error(r.status === 402 ? 'Not enough credits for that.' : 'Viora is busy right now. Try again in a moment.');
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', done = false;
+  const line = l => { if (!l.startsWith('data:')) return; const x = l.slice(5).trim(); if (x === '[DONE]') { done = true; return; } try { const t = JSON.parse(x).choices?.[0]?.delta?.content; if (t) onDelta(t); } catch {} };
+  while (!done) { const c = await rd.read(); if (c.done) break; const parts = (buf + dec.decode(c.value, { stream: true })).split(/\r?\n/); buf = parts.pop(); parts.forEach(line); }
+  buf.split(/\r?\n/).forEach(line);
+}
+const slash = initSlash($('#editor-text'), {
+  stream, notify: m => toast(m), onChange: queue,
+  askPrompt: async () => (await ask({ title: 'Write with Viora', text: 'Say what you want written. Viora adds it where your cursor is.', fields: [{ name: 'p', label: 'What should Viora write?', long: true, required: true, max: 1000 }], ok: 'Write' }))?.p || ''
+});
+$('#ask-viora').onclick = () => { setMode('edit'); const t = $('#editor-text'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true, cancelable: true })); };
 
 async function newDoc() {
   const v = await ask({ title: 'New document', fields: [{ name: 'title', label: 'Title', required: true }], ok: 'Create document' });
