@@ -77,7 +77,7 @@
       const t = c.confirmation.token, r = done.get(t);
       if (r) return `<div class="plc"><header><span>${head}</span><small class="${r.ok ? 'plc-ok' : r.cancelled ? 'plc-warn' : 'plc-bad'}">${r.ok ? '✓ done' : r.cancelled ? 'cancelled' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
       const expired = c.at && Date.now() - c.at > 9.5 * 60e3;
-      return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b></div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `<button class="plc-btn p" type="button" data-plc-confirm="${esc(t)}">Confirm</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
+      return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b>${c.confirmation.preview ? `<details class="plc-more" open><summary>Review the code</summary><pre>${esc(c.confirmation.preview)}</pre></details>` : ''}</div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `<button class="plc-btn p" type="button" data-plc-confirm="${esc(t)}">Confirm</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
     }
     return '';
   }

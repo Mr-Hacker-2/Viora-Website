@@ -218,7 +218,7 @@ const gh = {
     const r = await api(`/api/plugins/github/actions/${action}`, { method: 'POST', body: { input } });
     if (r.body.needsConfirmation) {
       const c = r.body.needsConfirmation;
-      const yes = await ask({ title: 'Confirm this change', text: c.summary, confirm: 'Confirm and send', detail: undefined });
+      const yes = await ask({ title: 'Confirm this change', text: c.summary, confirm: 'Confirm and send', detail: c.preview });
       if (!yes) return { cancelled: true };
       const done = await api('/api/plugins/confirm', { method: 'POST', body: { token: c.token } });
       return done.body.ok ? { data: done.body.data } : { error: asError(done.body.error, 'That failed.') };
