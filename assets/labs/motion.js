@@ -1,4 +1,4 @@
-/* Viora Motion page logic. No build step, no dependencies. All NVIDIA access happens on the Viora server; this file only talks to Viora's API
+/* Viora Motion page logic. No build step, no dependencies. All video-provider access (NVIDIA, with backup providers) happens on the Viora server; this file only talks to Viora's API
    with the visitor's own session token. */
 (() => {
 'use strict';
@@ -6,7 +6,7 @@ const API = 'https://viora-auth-website.onrender.com';
 const $ = id => document.getElementById(id);
 const el = {};
 ['loading', 'gate', 'gate-title', 'gate-text', 'signin', 'off', 'off-text', 'studio', 'form', 'drop', 'file', 'drop-empty', 'preview', 'img', 'img-name', 'img-info', 'img-actions', 'replace', 'remove', 'img-note', 'maxmb',
-  'prompt', 'count', 'flash-out', 'aspect', 'error', 'go', 'go-label', 'clear', 'cost', 'empty', 'progress', 'stages', 'gen-text', 'elapsed', 'wait-note', 'cancel', 'result', 'video', 'playhint', 'download', 'again', 'meta', 'usage', 'who']
+  'prompt', 'count', 'flash-out', 'aspect', 'error', 'go', 'go-label', 'clear', 'cost', 'empty', 'progress', 'stages', 'gen-text', 'elapsed', 'wait-note', 'cancel', 'result', 'video', 'playhint', 'download', 'again', 'meta', 'usage', 'who', 'wm', 'fb']
   .forEach(id => { el[id] = $('mo-' + id); });
 
 const state = { token: '', limits: null, image: null, jobId: '', polling: false, timer: 0, tick: 0, startedAt: 0, blobUrl: '', busy: false, flashBusy: false };
@@ -156,10 +156,12 @@ async function flash(mode, button) {
 document.querySelectorAll('[data-flash]').forEach(b => b.addEventListener('click', () => flash(b.dataset.flash, b)));
 
 /* ---------- generation ---------- */
-function setStage(stage, polling) {
-  const order = ['sent', 'generating', 'finalizing'], at = stage === 'finalizing' ? 2 : 1;
+function setStage(stage, polling, provider, fallback) {
+  const at = stage === 'finalizing' ? 2 : 1, who = provider && provider.short ? provider.short : '';
   el.stages.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('mo-done', i < at); li.classList.toggle('mo-now', i === at); });
-  el['gen-text'].textContent = polling ? 'NVIDIA accepted the job and is generating your video' : 'NVIDIA is generating your video';
+  el['gen-text'].textContent = !who ? 'Your video is being generated'
+    : fallback ? 'The first video service was unavailable, so ' + who + ' is generating your video'
+    : polling ? who + ' accepted the job and is generating your video' : who + ' is generating your video';
 }
 function paintPanel(which) { show(el.empty, which === 'empty'); show(el.progress, which === 'progress'); show(el.result, which === 'result'); }
 function setBusy(on) {
@@ -185,7 +187,7 @@ async function watch(id) {
     }
     if (state.jobId !== id) return;
     startClockOnce(job);
-    if (job.status === 'queued' || job.status === 'running') { setStage(job.stage, job.polling); await sleep(delay); delay = Math.min(5000, Math.round(delay * 1.15)); continue; }
+    if (job.status === 'queued' || job.status === 'running') { setStage(job.stage, job.polling, job.provider, job.fallback); await sleep(delay); delay = Math.min(5000, Math.round(delay * 1.15)); continue; }
     return finish(id, job);
   }
 }
@@ -205,7 +207,10 @@ async function finish(id, job, fallbackError) {
     state.blobUrl = URL.createObjectURL(blob);
     show(el.playhint, false); el.video.onerror = () => show(el.playhint, true);
     el.video.src = state.blobUrl; el.download.href = state.blobUrl; el.download.download = 'viora-motion-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.mp4';
-    el.meta.textContent = job.options.resolution.replace('_', 'p · ').replace('_', ':') + ' · ' + job.options.seconds + ' seconds · ' + fmtBytes(blob.size) + ' · ' + fmtTime(job.elapsedMs) + ' to generate';
+    const made = job.provider && job.provider.name;
+    el.fb.textContent = job.fallback && made ? 'The first video service was unavailable, so Viora made this with ' + made + '.' : ''; show(el.fb, !!el.fb.textContent);
+    el.wm.textContent = job.provider && job.provider.id === 'nvidia' ? 'Videos made with NVIDIA Cosmos3 Nano carry an invisible NVIDIA SynthID watermark.' : ''; show(el.wm, !!el.wm.textContent);
+    el.meta.textContent = (made ? 'Made with ' + made + ' · ' : '') + job.options.resolution.replace('_', 'p · ').replace('_', ':') + ' · ' + job.options.seconds + ' seconds · ' + fmtBytes(blob.size) + ' · ' + fmtTime(job.elapsedMs) + ' to generate';
     paintPanel('result'); el.video.play().catch(() => {}); el.result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   } catch (e) {
     if (e.auth) return gate('Session expired', e.message);
