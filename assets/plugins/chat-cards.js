@@ -27,7 +27,7 @@
 .plc th{color:var(--plc-muted);font-weight:600;font-size:12px}.plc a{color:var(--accent-ink,var(--plc-accent))}.plc pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin:6px 0;padding:10px;border-radius:10px;background:color-mix(in srgb,var(--plc-muted) 12%,transparent);font-size:12.5px}
 .plc small.plc-ok,.plc-ok{color:var(--plc-ok)}.plc small.plc-bad,.plc-bad{color:var(--plc-bad)}.plc small.plc-warn,.plc-warn{color:var(--plc-warn)}
 .plc-act{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 12px}.plc-btn{min-height:40px;padding:0 16px;border-radius:11px;border:1px solid var(--plc-line);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-.plc-btn.p{background:var(--plc-accent);border-color:transparent;color:var(--on-accent,#fff)}.plc-btn[disabled]{opacity:.55;cursor:not-allowed}.plc-sum{padding:0 14px 10px;overflow-wrap:anywhere}
+.plc-btn.p{background:var(--plc-accent);border-color:transparent;color:var(--on-accent,#fff)}.plc-btn.d{border-color:var(--plc-bad);color:var(--plc-bad)}.plc-type{display:grid;gap:5px;width:100%;overflow-wrap:anywhere}.plc-type input{min-height:40px;padding:0 12px;border-radius:11px;border:1px solid var(--plc-line);background:transparent;color:inherit;font:inherit}.plc-type input[aria-invalid]{border-color:var(--plc-bad)}.plc-btn[disabled]{opacity:.55;cursor:not-allowed}.plc-sum{padding:0 14px 10px;overflow-wrap:anywhere}
 .plc-kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0}.plc-kv dt{color:var(--plc-muted)}.plc-kv dd{margin:0;overflow-wrap:anywhere}
 .plc-repos{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .plc .plc-repos li{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0;padding:10px 13px;border:1px solid var(--plc-line);border-radius:13px}
@@ -77,7 +77,7 @@
       const t = c.confirmation.token, r = done.get(t);
       if (r) return `<div class="plc"><header><span>${head}</span><small class="${r.ok ? 'plc-ok' : r.cancelled ? 'plc-warn' : 'plc-bad'}">${r.ok ? '✓ done' : r.cancelled ? 'cancelled' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
       const expired = c.at && Date.now() - c.at > 9.5 * 60e3;
-      return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b>${c.confirmation.preview ? `<details class="plc-more" open><summary>Review the code</summary><pre>${esc(c.confirmation.preview)}</pre></details>` : ''}</div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `<button class="plc-btn p" type="button" data-plc-confirm="${esc(t)}">Confirm</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
+      return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b>${c.confirmation.preview ? `<details class="plc-more" open><summary>Review the code</summary><pre>${esc(c.confirmation.preview)}</pre></details>` : ''}</div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `${c.confirmation.requireText ? `<label class="plc-type">Type <b>${esc(c.confirmation.requireText)}</b> to approve<input type="text" data-plc-typed="${esc(c.confirmation.requireText)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ''}<button class="plc-btn ${c.confirmation.requireText ? 'd' : 'p'}" type="button" data-plc-confirm="${esc(t)}">${c.confirmation.requireText ? 'Delete' : 'Confirm'}</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
     }
     return '';
   }
@@ -103,9 +103,11 @@
     const wrap = (ok || no)?.closest('.plc');
     if (no) { remember(no.dataset.plcCancel, { ok: false, cancelled: true, error: { message: 'Cancelled. Nothing was changed.' } }); wrap.querySelector('.plc-act')?.replaceChildren(); wrap.querySelector('header small').textContent = 'cancelled'; return; }
     if (ok) {
-      const t = ok.dataset.plcConfirm; wrap.querySelectorAll('.plc-btn').forEach(b => { b.disabled = true; });
+      const t = ok.dataset.plcConfirm, input = wrap.querySelector('[data-plc-typed]'), typed = input?.value.trim();
+      if (input && typed !== input.dataset.plcTyped) { input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+      wrap.querySelectorAll('.plc-btn').forEach(b => { b.disabled = true; });
       let out;
-      try { const r = await fetch(`${API}/api/plugins/confirm`, { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) }); out = await r.json().catch(() => ({})); }
+      try { const r = await fetch(`${API}/api/plugins/confirm`, { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t, typed }) }); out = await r.json().catch(() => ({})); }
       catch { out = { ok: false, unreachable: true, error: { message: 'Could not reach Viora. Nothing was confirmed; try again.' } }; }
       const result = out.ok ? { ok: true, data: out.data } : { ok: false, error: out.error || { message: out.message || 'That failed.' } };
       if (out.ok || (!out.unreachable && out.error?.code !== 'rate_limited')) remember(t, result);
