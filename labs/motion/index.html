@@ -3,32 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0915">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#f6f8fe">
 <meta name="robots" content="noindex">
 <title>Viora Motion · Viora Labs</title>
 <meta name="description" content="Turn a still image into a short AI video with Viora Motion, powered by NVIDIA Cosmos3 Nano.">
 <link rel="icon" type="image/png" href="/assets/favicon-32.png">
-<link rel="stylesheet" href="/assets/labs/motion.css?v=20261206">
+<script src="/assets/x/prefs.js"></script>
+<link rel="stylesheet" href="/assets/x/accent.css">
+<link rel="stylesheet" href="/assets/x/viora-pages.css">
+<link rel="stylesheet" href="/assets/labs/motion.css?v=20261209">
+<script type="module" src="/assets/labs/motion-shell.js?v=20261209"></script>
 </head>
 <body>
 <a class="mo-skip" href="#mo-main">Skip to Viora Motion</a>
-<header class="mo-top">
-  <a class="mo-brand" href="/app.html#labs" aria-label="Back to Viora Labs"><span class="mo-mark" aria-hidden="true">V</span><span>Viora <small>LABS</small></span></a>
-  <nav aria-label="Viora Labs">
-    <a href="/app.html#labs">Explore Labs</a>
-    <a href="/app.html">AI Chat</a>
-    <span class="mo-who" id="mo-who" hidden></span>
-  </nav>
-</header>
+<div class="layout">
+  <aside id="nav" class="nav" aria-label="Viora navigation">
+    <a class="logo" href="/app.html"><img src="/assets/mark.png" alt="" width="26" height="26"><span>Viora AI</span></a>
+    <h6>FEATURES</h6>
+    <nav class="nav-links">
+      <a href="/app.html"><span class="ico" data-svg="chat"></span>AI Chat</a>
+      <a href="/planner.html"><span class="ico" data-svg="planner"></span>Planner</a>
+      <a href="/research.html"><span class="ico" data-svg="search"></span>Deep Research</a>
+      <a href="/notebooks.html"><span class="ico" data-svg="notebooks"></span>Notebooks</a>
+      <a href="/app.html#labs" aria-current="page"><span class="ico" data-svg="sparkle"></span>Labs</a>
+    </nav>
+    <div class="nav-foot"><span class="mo-who" id="mo-who" hidden></span><button id="theme-toggle" class="btn ghost block" type="button"></button></div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <div class="content">
+    <header class="mobile-bar"><button id="open-nav" class="icon-btn" type="button" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><span class="mb-title">Viora Motion</span></header>
+    <div class="page">
 
 <main class="mo-main" id="mo-main" tabindex="-1">
   <a class="mo-back" href="/app.html#labs"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M16 10H5M9 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Labs</a>
 
-  <section class="mo-hero">
-    <span class="mo-eyebrow"><svg class="mo-ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#mo-icon"/></svg> Viora Labs</span>
-    <h1>Viora Motion</h1>
-    <p>Bring a still image to life. Upload a picture, describe how it should move, and get a short video made by NVIDIA’s Cosmos3 Nano model.</p>
+  <section class="hero mo-hero">
+    <div class="hero-text">
+      <span class="bk-badge" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#mo-icon"/></svg></span>
+      <div><h1>Viora Motion</h1><p class="muted">Bring a still image to life. Upload a picture, describe how it should move, and get a short video made by NVIDIA’s Cosmos3 Nano model.</p></div>
+    </div>
     <p class="mo-usage" id="mo-usage" role="status" aria-live="polite" hidden></p>
   </section>
 
@@ -153,14 +166,18 @@
 </main>
 
 <footer class="mo-footer"><span>© Viora Labs</span><span>Image-to-video by NVIDIA Cosmos3 Nano. Your image and prompt are sent to NVIDIA’s hosted API and screened for safety.</span></footer>
+    </div>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="mo-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d2bcff"/><stop offset="1" stop-color="#7c4dff"/></linearGradient>
-    <symbol id="mo-icon" viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="5" fill="none" stroke="url(#mo-g1)" stroke-width="2"/><path d="M13 12.2v7.6l7-3.8z" fill="url(#mo-g1)"/><path d="M1.5 11h3M1.5 16h3M1.5 21h3" stroke="#b79cff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></symbol>
-    <symbol id="mo-art" viewBox="0 0 160 100"><rect x="10" y="14" width="140" height="72" rx="14" fill="#ffffff0a" stroke="#ffffff30"/><path d="M10 30h140M10 70h140" stroke="#ffffff14"/><g fill="#ffffff22"><rect x="18" y="19" width="8" height="6" rx="2"/><rect x="38" y="19" width="8" height="6" rx="2"/><rect x="58" y="19" width="8" height="6" rx="2"/><rect x="78" y="19" width="8" height="6" rx="2"/><rect x="98" y="19" width="8" height="6" rx="2"/><rect x="118" y="19" width="8" height="6" rx="2"/><rect x="18" y="75" width="8" height="6" rx="2"/><rect x="38" y="75" width="8" height="6" rx="2"/><rect x="58" y="75" width="8" height="6" rx="2"/><rect x="78" y="75" width="8" height="6" rx="2"/><rect x="98" y="75" width="8" height="6" rx="2"/><rect x="118" y="75" width="8" height="6" rx="2"/></g><circle cx="80" cy="50" r="17" fill="#8b5cf633" stroke="url(#mo-g1)" stroke-width="2.2"/><path d="M75 42v16l14-8z" fill="url(#mo-g1)"/></symbol>
+    <linearGradient id="mo-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent-hi)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+    <symbol id="mo-icon" viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="5" fill="none" stroke="url(#mo-g1)" stroke-width="2"/><path d="M13 12.2v7.6l7-3.8z" fill="url(#mo-g1)"/><path d="M1.5 11h3M1.5 16h3M1.5 21h3" style="stroke:var(--accent)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></symbol>
+    <symbol id="mo-art" viewBox="0 0 160 100"><rect x="10" y="14" width="140" height="72" rx="14" style="fill:var(--raised);stroke:var(--line)"/><path d="M10 30h140M10 70h140" style="stroke:var(--line)"/><g style="fill:var(--accent-line)"><rect x="18" y="19" width="8" height="6" rx="2"/><rect x="38" y="19" width="8" height="6" rx="2"/><rect x="58" y="19" width="8" height="6" rx="2"/><rect x="78" y="19" width="8" height="6" rx="2"/><rect x="98" y="19" width="8" height="6" rx="2"/><rect x="118" y="19" width="8" height="6" rx="2"/><rect x="18" y="75" width="8" height="6" rx="2"/><rect x="38" y="75" width="8" height="6" rx="2"/><rect x="58" y="75" width="8" height="6" rx="2"/><rect x="78" y="75" width="8" height="6" rx="2"/><rect x="98" y="75" width="8" height="6" rx="2"/><rect x="118" y="75" width="8" height="6" rx="2"/></g><circle cx="80" cy="50" r="17" style="fill:var(--accent-bg)" stroke="url(#mo-g1)" stroke-width="2.2"/><path d="M75 42v16l14-8z" fill="url(#mo-g1)"/></symbol>
   </defs>
 </svg>
+<script src="/assets/x/page-chrome.js"></script>
 <script src="/assets/labs/motion.js?v=20261206" defer></script>
 </body>
 </html>
