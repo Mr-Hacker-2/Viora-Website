@@ -11,13 +11,18 @@
 :root[data-model] #shell {
   --sbv-row: 40px;
   --sbv-radius: 10px;
-  --sbv-ico: 18px;
 }
 
 :root[data-model],
 .layout {
   --sbv-hover: color-mix(in srgb, var(--accent) 12%, transparent);
   --sbv-on: color-mix(in srgb, var(--accent) 16%, transparent);
+  /* active label: darker than the accent in light mode so it passes AA on the lavender row */
+  --sbv-accent-text: color-mix(in srgb, var(--accent-ink, var(--accent)) 82%, #000);
+}
+:root[data-theme="dark"][data-model],
+:root[data-theme="dark"] .layout {
+  --sbv-accent-text: color-mix(in srgb, var(--accent-ink, var(--accent)) 78%, #fff);
 }
 
 /* ============================================================
@@ -195,11 +200,11 @@
 }
 :root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"]) {
   background: var(--sbv-on);
-  color: var(--accent-ink, var(--accent));
+  color: var(--sbv-accent-text);
   font-weight: 600;
 }
 :root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"]) .ico {
-  color: var(--accent-ink, var(--accent));
+  color: var(--sbv-accent-text);
 }
 :root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"])::before {
   display: none;
@@ -226,7 +231,7 @@
   background: var(--sbv-on);
 }
 :root[data-model] #sh-left .sh-chat.on {
-  color: var(--accent-ink, var(--accent));
+  color: var(--sbv-accent-text);
   font-weight: 550;
 }
 :root[data-model] #sh-left .sh-group {
@@ -323,11 +328,11 @@
 }
 .nav .nav-links a[aria-current="page"] {
   background: var(--sbv-on);
-  color: var(--accent-ink, var(--accent));
+  color: var(--sbv-accent-text);
   font-weight: 600;
 }
 .nav .nav-links a[aria-current="page"] .ico {
-  color: var(--accent-ink, var(--accent));
+  color: var(--sbv-accent-text);
   opacity: 1;
 }
 .nav .nav-links a[aria-current="page"]::before {
@@ -359,7 +364,6 @@
 .sidebar {
   --sbv-row: 40px;
   --sbv-radius: 10px;
-  --sbv-ico: 18px;
   --sbv-hover: #251f45;
   --sbv-on: #251f45;
   --sbv-line: #2a2644;
