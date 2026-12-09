@@ -13,6 +13,9 @@
     try { localStorage.setItem(STORE, JSON.stringify([...done].slice(-30))); } catch { /* storage blocked or full */ }
   };
   const token = () => { try { return JSON.parse(localStorage.getItem('viora_session') || 'null')?.token || ''; } catch { return ''; } };
+  // GitHub mark (Octicons-style path, drawn in currentColor so it follows light and dark themes).
+  const GH_MARK = '<svg class="plc-ghmark" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+  const isGh = c => c && (c.plugin === 'github' || /^github$/i.test(c.pluginName || ''));
   const link = (u, t) => /^https:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t);
 
   if (!document.getElementById('plc-style')) {
@@ -34,7 +37,32 @@
 .plc .plc-repos li:hover{border-color:color-mix(in srgb,var(--plc-accent) 45%,transparent);background:color-mix(in srgb,var(--plc-accent) 8%,transparent)}
 .plc-repo{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.plc .plc-repo a,.plc-repo b{font-weight:600;color:inherit;text-decoration:none}.plc .plc-repo a:hover{color:var(--accent-ink,var(--plc-accent))}
 .plc-tag{flex:none;padding:2px 9px;border-radius:99px;border:1px solid var(--plc-line);color:var(--plc-muted);font-size:12px;font-weight:600}
-.plc-more>summary{cursor:pointer;margin:10px 0 2px;color:var(--accent-ink,var(--plc-accent));font-weight:600}.plc-more>.plc-repos{margin-top:8px}`;
+.plc-more>summary{cursor:pointer;margin:10px 0 2px;color:var(--accent-ink,var(--plc-accent));font-weight:600}.plc-more>.plc-repos{margin-top:8px}
+.plc-gh{--plc-accent:#2ea043;--plc-line:color-mix(in srgb,#8b949e 32%,transparent);position:relative;background:linear-gradient(180deg,#161b22 0%,#0d1117 100%);color:#e6edf3;border-color:color-mix(in srgb,#8957e5 38%,#30363d);box-shadow:0 0 0 1px rgba(137,87,229,.08),0 10px 30px -12px rgba(137,87,229,.45),0 0 28px -14px rgba(46,160,67,.55)}
+.plc-gh::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,#2ea043,#8957e5,#58a6ff);opacity:.9}
+:root[data-theme="light"] .plc-gh{background:linear-gradient(180deg,#fff 0%,#f6f8fa 100%);color:#1f2328;--plc-line:#d0d7de;border-color:#d0d7de;box-shadow:0 8px 24px -14px rgba(31,35,40,.35)}
+.plc-gh{--plc-muted:#8b949e;--plc-ok:#3fb950;--plc-bad:#ff7b72;--plc-warn:#e3b341}
+:root[data-theme="light"] .plc-gh{--plc-muted:#59636e;--plc-ok:#1a7f37;--plc-bad:#cf222e;--plc-warn:#9a6700}
+.plc-gh a{color:#58a6ff}:root[data-theme="light"] .plc-gh a{color:#0969da}
+.plc-ttl{display:inline-flex;align-items:center;gap:10px;min-width:0}.plc-ttl>span{min-width:0;overflow-wrap:anywhere}
+.plc-ghmark{flex:none;width:22px;height:22px;padding:5px;box-sizing:content-box;border-radius:11px;background:#fff;color:#0d1117;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 4px 14px -4px rgba(137,87,229,.7)}
+:root[data-theme="light"] .plc-ghmark{background:#0d1117;color:#fff}
+.plc-gh .plc-lead{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--plc-muted);font-weight:700}
+.plc-gh .plc-sum{margin:2px 14px 12px;padding:11px 13px;border-radius:12px;border:1px solid var(--plc-line);border-left:3px solid #8957e5;background:color-mix(in srgb,#8957e5 9%,transparent)}
+.plc-gh .plc-btn{border-radius:8px;border-color:color-mix(in srgb,#8b949e 45%,transparent);transition:transform .12s,box-shadow .12s,background .12s}
+.plc-gh .plc-btn:hover:not([disabled]){transform:translateY(-1px);background:color-mix(in srgb,#8b949e 14%,transparent)}
+.plc-gh .plc-btn.p{background:#238636;border-color:rgba(240,246,252,.15);color:#fff;box-shadow:0 6px 16px -8px rgba(46,160,67,.9)}
+.plc-gh .plc-btn.p:hover:not([disabled]){background:#2ea043}
+.plc-gh .plc-btn.d{background:transparent;border-color:#f85149;color:#ff7b72}
+.plc-gh .plc-btn .plc-ghmark{width:16px;height:16px;padding:0;margin-right:8px;vertical-align:-3px;background:none;box-shadow:none;color:currentColor;border-radius:0}
+.plc-gh .plc-btn{display:inline-flex;align-items:center}
+.plc-gh .plc-safe{display:flex;align-items:center;gap:7px;padding:0 14px 12px;color:var(--plc-muted);font-size:12px}
+.plc-gh .plc-safe::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--plc-ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--plc-ok) 25%,transparent)}
+.plc-gh>summary>small,.plc-gh>header>small{border-radius:6px}
+.plc-gh .plc-repos li{background:color-mix(in srgb,#8b949e 6%,transparent)}
+.plc-gh .plc-repo b::before{content:"";display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-2px;background:currentColor;opacity:.7;-webkit-mask:var(--plc-repo-ico) center/contain no-repeat;mask:var(--plc-repo-ico) center/contain no-repeat}
+.plc-gh{--plc-repo-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.5 2.5 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.5 2.5 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.25.25 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){.plc-gh .plc-btn{transition:none}}`;
     document.head.append(css);
   }
 
@@ -69,15 +97,17 @@
   }
 
   function cardHtml(c, i) {
-    const head = `${esc(c.pluginName || c.plugin)} · ${esc(c.title || c.action)}`;
-    if (c.status === 'ok') return `<details class="plc"${c.dataOmitted ? '' : ' open'}><summary><span>${head}</span><small class="plc-ok">✓ done</small></summary><div class="plc-body">${c.dataOmitted ? '<p>The result was too large to show here. Viora read it.</p>' : dataHtml(c.data)}</div></details>`;
-    if (c.status === 'error') return `<div class="plc"><header><span>${head}</span><small class="plc-bad">✕ failed</small></header><div class="plc-sum plc-bad">${esc(c.error?.message || 'That failed.')}</div></div>`;
-    if (c.status === 'not_connected') return `<div class="plc"><header><span>${esc(c.pluginName)}</span><small class="plc-warn">${c.reconnect ? 'needs reconnecting' : 'not connected'}</small></header><div class="plc-act"><button class="plc-btn p" type="button" data-plc-connect="${esc(c.plugin)}">${c.reconnect ? 'Reconnect' : 'Connect'} ${esc(c.pluginName)}</button><a class="plc-btn" href="plugins/" style="text-decoration:none;display:inline-flex;align-items:center">All plugins</a></div></div>`;
+    const gh = isGh(c), K = gh ? 'plc plc-gh' : 'plc';
+    const head = gh ? `<span class="plc-ttl">${GH_MARK}<span>${esc(c.pluginName || 'GitHub')} · ${esc(c.title || c.action)}</span></span>` : `${esc(c.pluginName || c.plugin)} · ${esc(c.title || c.action)}`;
+    const wrapHead = h => gh ? h : `<span>${h}</span>`;
+    if (c.status === 'ok') return `<details class="${K}"${c.dataOmitted ? '' : ' open'}><summary>${wrapHead(head)}<small class="plc-ok">✓ done</small></summary><div class="plc-body">${c.dataOmitted ? '<p>The result was too large to show here. Viora read it.</p>' : dataHtml(c.data)}</div></details>`;
+    if (c.status === 'error') return `<div class="${K}"><header>${wrapHead(head)}<small class="plc-bad">✕ failed</small></header><div class="plc-sum plc-bad">${esc(c.error?.message || 'That failed.')}</div></div>`;
+    if (c.status === 'not_connected') return `<div class="${K}"><header>${wrapHead(gh ? `<span class="plc-ttl">${GH_MARK}<span>${esc(c.pluginName || 'GitHub')}</span></span>` : esc(c.pluginName))}<small class="plc-warn">${c.reconnect ? 'needs reconnecting' : 'not connected'}</small></header><div class="plc-act"><button class="plc-btn p" type="button" data-plc-connect="${esc(c.plugin)}">${gh ? GH_MARK : ''}${c.reconnect ? 'Reconnect' : 'Connect'} ${esc(c.pluginName)}</button><a class="plc-btn" href="plugins/" style="text-decoration:none;display:inline-flex;align-items:center">All plugins</a></div></div>`;
     if (c.status === 'needs_confirmation') {
       const t = c.confirmation.token, r = done.get(t);
-      if (r) return `<div class="plc"><header><span>${head}</span><small class="${r.ok ? 'plc-ok' : r.cancelled ? 'plc-warn' : 'plc-bad'}">${r.ok ? '✓ done' : r.cancelled ? 'cancelled' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
+      if (r) return `<div class="${K}"><header>${wrapHead(head)}<small class="${r.ok ? 'plc-ok' : r.cancelled ? 'plc-warn' : 'plc-bad'}">${r.ok ? '✓ done' : r.cancelled ? 'cancelled' : '✕ failed'}</small></header><div class="plc-sum">${esc(c.confirmation.summary)}</div><div class="plc-body">${r.ok ? dataHtml(r.data) : `<span class="plc-bad">${esc(r.error?.message || 'That failed.')}</span>`}</div></div>`;
       const expired = c.at && Date.now() - c.at > 9.5 * 60e3;
-      return `<div class="plc"><header><span>${head}</span><small class="plc-warn">waiting for you</small></header><div class="plc-sum"><b>${esc(c.confirmation.summary)}</b>${c.confirmation.preview ? `<details class="plc-more" open><summary>Review the code</summary><pre>${esc(c.confirmation.preview)}</pre></details>` : ''}</div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `${c.confirmation.requireText ? `<label class="plc-type">Type <b>${esc(c.confirmation.requireText)}</b> to approve<input type="text" data-plc-typed="${esc(c.confirmation.requireText)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ''}<button class="plc-btn ${c.confirmation.requireText ? 'd' : 'p'}" type="button" data-plc-confirm="${esc(t)}">${c.confirmation.requireText ? 'Delete' : 'Confirm'}</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div></div>`;
+      return `<div class="${K}"><header>${wrapHead(head)}<small class="plc-warn">waiting for you</small></header><div class="plc-sum">${gh ? '<span class="plc-lead">Viora wants to</span>' : ''}<b>${esc(c.confirmation.summary)}</b>${c.confirmation.preview ? `<details class="plc-more" open><summary>Review the code</summary><pre>${esc(c.confirmation.preview)}</pre></details>` : ''}</div><div class="plc-act">${expired ? '<span class="plc-bad">This request expired. Ask again to get a new one.</span>' : `${c.confirmation.requireText ? `<label class="plc-type">Type <b>${esc(c.confirmation.requireText)}</b> to approve<input type="text" data-plc-typed="${esc(c.confirmation.requireText)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ''}<button class="plc-btn ${c.confirmation.requireText ? 'd' : 'p'}" type="button" data-plc-confirm="${esc(t)}">${c.confirmation.requireText ? 'Delete' : 'Confirm'}</button><button class="plc-btn" type="button" data-plc-cancel="${esc(t)}">Cancel</button>`}</div>${gh && !expired ? '<div class="plc-safe">Nothing changes on GitHub until you approve.</div>' : ''}</div>`;
     }
     return '';
   }
