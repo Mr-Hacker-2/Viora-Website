@@ -1291,6 +1291,7 @@ const beginSearchStep = (trace, detail) => {
   if (T.current(trace)?.k !== 'search') T.begin(trace, 'search', 'Searching the web', detail, { tool: 1 });
 };
 function isPlannerChatRequest(text) {
+  if (window.VioraMentions?.mentioned(text)) return false; // "@GitHub add a task…" is for the plugin
   const c = chat(), prev = c && [...c.messages].reverse().find(x => x.role === 'assistant');
   return isPlannerRequest(text, { lastWasPlanner: !!(prev && prev.planner) });
 }
@@ -1426,7 +1427,8 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
 async function send(text) {
   text = (text || '').trim(); if (!text || busy || locAsking) return;
   const explicitWriting = isWritingRequest(text);
-  const weatherRequest = !['human', 'search', 'math'].includes(asst) && !explicitWriting && Weather.detectWeatherRequest(text);
+  const appMention = asst !== 'human' && !!window.VioraMentions?.mentioned(text); // "@GitHub …": goes to the plugin, not weather, Planner or web search
+  const weatherRequest = !appMention && !['human', 'search', 'math'].includes(asst) && !explicitWriting && Weather.detectWeatherRequest(text);
   const manualWeatherLocation = weatherRequest && Weather.extractWeatherLocation(text);
   let weatherLocation;
   if (weatherRequest && !manualWeatherLocation) {
@@ -1438,7 +1440,7 @@ async function send(text) {
       return;
     }
     weatherLocation = result.location;
-  } else if (asst !== 'human' && !weatherRequest && LOC.needsLocation(text) && !LOC.getStored() && !LOC.declinedRecently()) {
+  } else if (!appMention && asst !== 'human' && !weatherRequest && LOC.needsLocation(text) && !LOC.getStored() && !LOC.declinedRecently()) {
     locAsking = true; try { await askForLocation(); } finally { locAsking = false; }
   }
   const selectedHumanizer = asst === 'human';
@@ -1455,7 +1457,7 @@ async function send(text) {
   c.assistant = asst; c.updated = Date.now(); chats = [c, ...chats.filter(x => x !== c)];
   c.messages.push({ role: 'user', content: text, att: (c.page ? c.page.files : []).map(f => ({ name: f.name, kind: f.kind, src: f.kind === 'web' ? f.source : '' })) }, { role: 'assistant', content: '', writing: writingIntent });
   if (rendered.id !== c.id) rendered = { id: c.id }; /* a brand-new chat: its first messages are new, not "opened" */
-  $('#input').value = ''; try { localStorage.removeItem('viora_draft_' + S.email); } catch {} grow(); save(); render(); voiceEvent('viora:turn-start', { chatId: c.id });
+  $('#input').value = ''; window.VioraMentions?.sent(text); try { localStorage.removeItem('viora_draft_' + S.email); } catch {} grow(); save(); render(); voiceEvent('viora:turn-start', { chatId: c.id });
   const idx = c.messages.length - 1, m = c.messages[idx], ctl = new AbortController(); let timingStart = 0; busy = ctl; m.stage = selectedHumanizer ? 'Analyzing your writing…' : 'Starting task…'; sendState(true); syncHumanizer();
   /* Activity record for the thinking panel: a step is added only where that thing really happens below. */
   const tr = m.trace = T.createTrace(); let outcome = 'done'; T.begin(tr, 'understand', 'Understanding your question');
@@ -1540,8 +1542,9 @@ async function send(text) {
   /* capability check: the Humanizer panel rewrites its text draft; unrelated chat attachments do not switch its model */
   const pk = pickModel(eff, selectedHumanizer ? [] : (c.page ? c.page.files : []), Object.fromEntries(Object.entries(A).map(([k, v]) => [k, v.n])));
   if (pk.switched) { eff = pk.assistant; m.sw = 'Switched to ' + A[eff].n + ': ' + pk.why + '.'; }
+  if (appMention && !['flash', 'search', 'math'].includes(eff)) eff = 'flash'; // the server runs plugins only for these
   m.eff = eff; if (asst === 'auto') { m.mode = eff; } render();
-  const canResearch = !humanizerOnly && web && !!A[eff].web;
+  const canResearch = !humanizerOnly && !appMention && web && !!A[eff].web;
   const useWeb = shouldSearch(text, { assistant: eff, enabled: canResearch, hasPage: !!c.page, hasVisual: visualFiles(c).length > 0 }), pj = D.projects.find(x => x.id === c.pid);
   const verifyAnswer = useWeb || eff === 'search' || eff === 'math' || hasTextAttachment;
   /* One id per message: the server charges it once, even if the request is retried or falls back to another assistant after a refunded failure. */
@@ -2149,7 +2152,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.sheet, #model-btn, #attach, #sh-gear, #av')) hide();
   if (document.body.classList.contains('sb') && !e.target.closest('#sh-left, #open-full')) closeSb();
 });
-$('#composer').onsubmit = e => { e.preventDefault(); if (!busy) Notify.askOnce(); busy ? busy.abort() : send($('#input').value); };
+$('#composer').onsubmit = e => { e.preventDefault(); if (!busy) Notify.askOnce(); busy ? busy.abort() : send(window.VioraMentions?.apply($('#input').value) ?? $('#input').value); };
 const hzVoice = () => {
   const mode = $('#hz-voice-mode').value;
   if (mode === 'sample') { const t = $('#hz-voice').value.trim().slice(0, 1500); return t ? { text: t, label: 'written by me' } : null; }
@@ -2260,7 +2263,7 @@ $('#hz-input').addEventListener('input', () => { const n = $('#hz-input').value.
 $('#hz-copy').onclick = async () => { const value = $('#hz-output').value; if (!value) return; try { await navigator.clipboard.writeText(value); toast('Rewrite copied.'); } catch { $('#hz-output').focus(); $('#hz-output').select(); toast('Select and copy the rewritten text.'); } };
 $('#hz-replace').onclick = () => { if (!$('#hz-output').value) return; hzReplacedDraft = $('#hz-input').value; $('#hz-input').value = $('#hz-output').value; $('#hz-input').dispatchEvent(new Event('input')); $('#hz-input').focus(); $('#hz-undo').disabled = false; };
 $('#hz-undo').onclick = () => { if (hzReplacedDraft === null) return; $('#hz-input').value = hzReplacedDraft; hzReplacedDraft = null; $('#hz-input').dispatchEvent(new Event('input')); $('#hz-undo').disabled = true; $('#hz-input').focus(); };
-$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && ls.get('viora_settings_' + S.email, {}).enterToSend !== false) { e.preventDefault(); if (!busy) { Notify.askOnce(); send(e.target.value); } } });
+$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && ls.get('viora_settings_' + S.email, {}).enterToSend !== false) { e.preventDefault(); if (!busy) { Notify.askOnce(); send(window.VioraMentions?.apply(e.target.value) ?? e.target.value); } } });
 $('#input').addEventListener('input', grow);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -2523,5 +2526,6 @@ render(); grow(); $('#input').focus();
 </script>
 <script src="assets/x/site-notices.js" defer></script>
 <script src="assets/plugins/chat-cards.js?v=20261208f" defer></script>
+<script src="assets/plugins/mentions.js?v=20261208g" defer></script>
 </body>
 </html>
