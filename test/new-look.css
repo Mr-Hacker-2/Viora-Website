@@ -18,22 +18,8 @@ body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :root[data-model] #sh-center{background:var(--ink-2)!important;border:0!important;border-radius:18px!important;box-shadow:var(--nl-shadow)!important;margin:6px 6px 6px 0!important;height:calc(100dvh - 12px)!important;overflow:hidden}
 :root[data-model] #sh-center::before,#sh-center::after{display:none!important}
 
-/* sidebar */
-:root[data-model] #sh-left .sh-logo{padding:2px 6px 12px!important;font-weight:700;letter-spacing:-.01em}
-:root[data-model] #sh-left .sh-logo span{font-size:19px}
-:root[data-model] #sh-left .sh-new{background:none!important;border:0!important;color:var(--muted)!important}
-:root[data-model] #sh-left .sh-search{order:1;margin:0 0 8px!important;background-color:var(--ink-2)!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important}
-:root[data-model] #sh-left h6{order:2;margin:14px 10px 4px!important;font-size:11px;letter-spacing:.1em;color:var(--muted)!important}
-:root[data-model] #sh-left .sh-nav{order:2}
-:root[data-model] #sh-left .sh-nav>*{border-radius:10px!important;box-shadow:none!important;background:none!important;border:0!important;color:var(--paper)!important}
-:root[data-model] #sh-left .sh-nav>*:hover{background:var(--raised)!important}
-:root[data-model] #sh-left .sh-nav>.on{background:var(--raised)!important;color:var(--accent-ink,var(--accent))!important;font-weight:600}
-:root[data-model] #sh-left .sh-nav>.on::before,#sh-left .sh-nav>*::before{display:none!important}
-:root[data-model] #sh-left #sh-hist{order:3;flex:1;min-height:0;overflow-y:auto}
-:root[data-model] #sh-left .sh-invite,#sh-left .sh-signout{display:none!important}
-:root[data-model] #sh-left .sh-user{order:5;margin-top:6px!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:12px!important;padding:8px!important}
-:root[data-model] #sh-left .sh-user:hover{background:var(--raised)!important}
-:root[data-model] #sh-left #umenu{top:auto!important;bottom:64px!important;left:10px!important;right:10px!important}
+/* sidebar: assets/x/sidebar-look.css owns the inside of #sh-left */
+:root[data-model] #sh-left .sh-invite,:root[data-model] #sh-left .sh-signout{display:none!important}
 
 /* top bar: quiet */
 :root[data-model] #sh-center>.bar{background:transparent!important;border:0!important;box-shadow:none!important;min-height:54px!important;height:auto!important;backdrop-filter:none!important}

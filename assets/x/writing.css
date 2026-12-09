@@ -1,3 +1,5 @@
+@import url("sidebar-look.css?v=20261209-1");
+
 .thread figure.code pre code.lang-text{white-space:pre-wrap!important;overflow-wrap:anywhere}
 .msg.assistant.writing-artifact{
   display:block!important;
