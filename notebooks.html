@@ -45,43 +45,61 @@
     </main>
 
     <main id="workspace" class="view ws" hidden>
-      <header class="ws-head">
-        <button id="back" class="btn ghost">← Notebooks</button>
+      <aside id="doc-nav" class="doc-nav" aria-label="Documents">
+        <button id="back" class="nb-link" type="button">← All notebooks</button>
         <div class="ws-title">
           <input id="book-title" aria-label="Notebook title" maxlength="120">
           <input id="book-desc" aria-label="Notebook description" maxlength="400" placeholder="Add a description">
         </div>
-        <div class="ws-actions"><button id="book-pin" class="btn ghost" aria-pressed="false">☆ Favorite</button><button id="book-del" class="btn danger">Delete notebook</button></div>
-      </header>
-      <div class="ws-grid">
-        <aside id="doc-nav" class="doc-nav" aria-label="Documents">
-          <button id="new-doc" class="btn primary block">＋ New document</button>
-          <input id="doc-search" type="search" placeholder="Search this notebook" aria-label="Search within this notebook" autocomplete="off">
-          <ul id="doc-list" class="doc-list"></ul>
-        </aside>
-        <section class="editor" aria-live="polite">
-          <button id="toggle-docs" class="btn ghost only-mobile" aria-controls="doc-nav" aria-expanded="false">☰ Documents</button>
-          <div id="doc-empty" class="empty" hidden></div>
-          <article id="doc" hidden>
-            <div class="doc-bar">
-              <span id="status" class="chip"></span><span id="save-state" class="muted small" aria-live="polite">Saved</span>
-              <span class="spacer"></span>
-              <div class="seg" role="group" aria-label="View mode"><button id="mode-read" aria-pressed="true">Read</button><button id="mode-edit" aria-pressed="false">Edit</button></div>
-              <button id="ask-viora" class="btn ghost" title="Write with Viora (type / or press Ctrl+/)">✦ Ask Viora</button><button id="undo" class="btn ghost" hidden>Undo</button><button id="redo" class="btn ghost" hidden>Redo</button>
-              <button id="doc-pin" class="btn ghost" aria-pressed="false">☆ Favorite</button>
-              <button id="doc-copy" class="btn ghost">Copy</button><button id="doc-export" class="btn ghost">Export .md</button>
-              <button id="doc-continue" class="btn ghost" hidden>Continue research</button><button id="doc-del" class="btn danger">Delete</button>
+        <div class="side-actions">
+          <button id="new-doc" class="btn primary" type="button" title="New document (Alt+N)">＋ New document</button>
+          <button id="book-pin" class="nb-icon" type="button" aria-pressed="false" aria-label="Favorite notebook" title="Favorite notebook">☆</button>
+          <button id="book-del" class="nb-icon danger" type="button" aria-label="Delete notebook" title="Delete notebook">🗑</button>
+        </div>
+        <input id="doc-search" type="search" placeholder="Search this notebook" aria-label="Search within this notebook" autocomplete="off">
+        <ul id="doc-list" class="doc-list"></ul>
+      </aside>
+      <div id="doc-scrim" class="scrim" hidden></div>
+      <section class="editor">
+        <button id="toggle-docs" class="btn ghost only-mobile" type="button" aria-controls="doc-nav" aria-expanded="false">☰ Documents</button>
+        <div id="doc-empty" class="empty" hidden></div>
+        <article id="doc" hidden>
+          <div class="doc-bar">
+            <span id="save-state" class="save-state" aria-live="polite">Saved</span>
+            <span id="word-count" class="muted small"></span>
+            <span class="spacer"></span>
+            <div class="seg" role="group" aria-label="View mode"><button id="mode-read" type="button" aria-pressed="true">Read</button><button id="mode-edit" type="button" aria-pressed="false">Write</button><button id="mode-split" type="button" aria-pressed="false">Split</button></div>
+            <button id="ask-viora" class="btn ghost" type="button" title="Write with Viora (type / or press Ctrl+/)">✦ Ask Viora</button>
+            <button id="toggle-side" class="btn ghost" type="button" aria-controls="side" aria-pressed="false" hidden>Outline</button>
+            <div class="more-wrap">
+              <button id="doc-more" class="nb-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions">⋯</button>
+              <div id="doc-menu" class="menu" role="menu" hidden>
+                <button id="doc-pin" type="button" role="menuitem" aria-pressed="false">☆ Favorite</button>
+                <button id="doc-copy" type="button" role="menuitem">Copy text</button>
+                <button id="doc-export" type="button" role="menuitem">Download .md</button>
+                <button id="doc-continue" type="button" role="menuitem" hidden>Continue research</button>
+                <button id="doc-del" type="button" role="menuitem" class="danger">Delete document</button>
+              </div>
             </div>
-            <div class="paper">
-              <header id="cover" class="cover"><p class="eyebrow" id="cover-kind"></p><textarea id="doc-title" class="doc-title" rows="1" aria-label="Document title" maxlength="120"></textarea><div id="cover-meta" class="cover-meta"></div></header>
-              <div id="reader" class="prose"></div>
-              <textarea id="editor-text" class="edit-area" aria-label="Document text (Markdown)" spellcheck="true" hidden></textarea>
-              <details id="prompt-box" class="prompt-box" hidden><summary>Original prompt and approved plan (read-only)</summary><pre id="prompt-text"></pre><pre id="plan-text"></pre></details>
-            </div>
-          </article>
-        </section>
-        <aside id="src-panel" class="src-panel" hidden><details id="src-details" open><summary>Sources <span id="src-count" class="chip"></span></summary><div id="src-list" class="srcs"></div></details></aside>
-      </div>
+          </div>
+          <div id="toolbar" class="toolbar" role="toolbar" aria-label="Formatting" hidden>
+            <button type="button" data-f="h2" title="Heading">H</button><button type="button" data-f="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-f="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <button type="button" data-f="ul" title="Bullet list">• List</button><button type="button" data-f="todo" title="Checklist">☑ To-do</button><button type="button" data-f="quote" title="Quote">❝ Quote</button>
+            <button type="button" data-f="code" title="Code block">‹› Code</button><button type="button" data-f="link" title="Link">Link</button>
+            <span class="spacer"></span><button type="button" id="undo" title="Undo">↶</button><button type="button" id="redo" title="Redo">↷</button>
+          </div>
+          <header id="cover" class="cover"><textarea id="doc-title" class="doc-title" rows="1" aria-label="Document title" maxlength="120" placeholder="Untitled"></textarea><div id="cover-meta" class="cover-meta"></div></header>
+          <div id="panes" class="panes">
+            <textarea id="editor-text" class="edit-area" aria-label="Document text (Markdown)" placeholder="Start writing, or type / for headings, lists and Viora…" spellcheck="true" hidden></textarea>
+            <div id="reader" class="prose"></div>
+          </div>
+          <details id="prompt-box" class="prompt-box" hidden><summary>Original prompt and approved plan (read-only)</summary><pre id="prompt-text"></pre><pre id="plan-text"></pre></details>
+        </article>
+      </section>
+      <aside id="side" class="side" aria-label="Outline and sources" hidden>
+        <div id="outline-box"><h2 class="side-h">On this page</h2><nav id="outline"></nav></div>
+        <div id="src-panel" hidden><details id="src-details" open><summary>Sources <span id="src-count" class="chip"></span></summary><div id="src-list" class="srcs"></div></details></div>
+      </aside>
     </main>
   </div>
 </div>

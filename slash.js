@@ -54,7 +54,7 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
   const bar = document.createElement('div'); bar.className = 'ai-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
   document.body.append(menu, bar);
   ta.setAttribute('aria-controls', 'slash-menu'); ta.setAttribute('aria-haspopup', 'listbox');
-  let open = false, from = 0, to = 0, selRange = null, items = [], sel = 0, job = null, undo = null;
+  let open = false, from = 0, to = 0, selRange = null, items = [], sel = 0, job = null, undo = null, running = null;
 
   const place = () => { const { x, y, lh } = caretXY(ta, ta.selectionStart); const w = Math.min(320, innerWidth - 16); menu.style.width = w + 'px'; menu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; const h = menu.offsetHeight; menu.style.top = (y + h + 8 > innerHeight && y - lh - h > 8 ? y - lh - h - 4 : y + 4) + 'px'; };
   const close = () => { open = false; menu.hidden = true; ta.removeAttribute('aria-activedescendant'); };
@@ -74,15 +74,15 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
 
   function pick(c) {
     const a = from, b = to; close();
-    if (c.ai) return runAI(c.ai, a, b);
+    if (c.ai) return start(c.ai, a, b);
     const text = typeof c.ins === 'function' ? c.ins() : c.ins, caret = c.caret ? a + c.caret(text) : a + text.length;
     setValue(a, b, text, caret);
   }
 
-  function stop() { if (job) job.abort(); }
+  const start = (kind, a, b) => { if (job || running) return notify('Viora is still writing. Stop it first.'); running = runAI(kind, a, b).finally(() => { running = null; }); return running; };
+  async function stop() { close(); if (job) { job.abort(); await running; } hideBar(); }
   function showBar(html) { bar.innerHTML = html; bar.hidden = false; }
   async function runAI(kind, a, b) {
-    if (job) return notify('Viora is still writing. Stop it first.');
     const full = ta.value; let prompt = '', start = a, end = b, text = '', before = full.slice(0, a);
     const sel = selRange; selRange = null;
     if (kind === 'write') {
@@ -155,5 +155,5 @@ export function initSlash(ta, { stream, askPrompt, notify, onChange }) {
     const next = m[1] + (m[3] ? (+m[3] + 1) + '.' : m[2]) + (m[4] ? ' [ ]' : '') + ' ';
     setValue(p, p, '\n' + next, p + 1 + next.length);
   }
-  return { close, stop, runSelection: kind => runAI(kind, ta.selectionStart, ta.selectionEnd) };
+  return { close, stop, runSelection: kind => start(kind, ta.selectionStart, ta.selectionEnd) };
 }
