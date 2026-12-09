@@ -1,0 +1,79 @@
+/* Viora new look (/test). Loaded after every other stylesheet; it only restyles. All behaviour is the real app's. */
+
+/* palette: the app names its tokens the other way round (--ink is the page, --paper is the text) */
+:root[data-theme="light"]{
+  --ink:#f4f1fb; --ink-2:#fcfbff; --raised:#ece7ff; --line:#e6e1f4; --muted:#6b6784; --paper:#1b1830;
+  --nl-shadow:0 1px 2px rgba(40,24,120,.06),0 10px 30px rgba(60,40,160,.08);
+}
+:root[data-theme="dark"]{
+  --ink:#0f0d1a; --ink-2:#171428; --raised:#251f45; --line:#2a2644; --muted:#a9a5c4; --paper:#f0eeff;
+  --nl-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+}
+html,body{background:var(--ink)!important}
+body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+
+/* shell: a flat sidebar and one rounded panel */
+:root[data-model] #shell{padding:0!important;gap:0!important;background:var(--ink)!important}
+:root[data-model] #sh-left{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:14px 10px 10px!important;margin:0!important;height:100vh!important;height:100dvh!important;display:flex!important;flex-direction:column}
+:root[data-model] #sh-center{background:var(--ink-2)!important;border:0!important;border-radius:18px!important;box-shadow:var(--nl-shadow)!important;margin:6px 6px 6px 0!important;height:calc(100dvh - 12px)!important;overflow:hidden}
+:root[data-model] #sh-center::before,#sh-center::after{display:none!important}
+
+/* sidebar */
+:root[data-model] #sh-left .sh-logo{padding:2px 6px 12px!important;font-weight:700;letter-spacing:-.01em}
+:root[data-model] #sh-left .sh-logo span{font-size:19px}
+:root[data-model] #sh-left .sh-new{background:none!important;border:0!important;color:var(--muted)!important}
+:root[data-model] #sh-left .sh-search{order:1;margin:0 0 8px!important;background-color:var(--ink-2)!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important}
+:root[data-model] #sh-left h6{order:2;margin:14px 10px 4px!important;font-size:11px;letter-spacing:.1em;color:var(--muted)!important}
+:root[data-model] #sh-left .sh-nav{order:2}
+:root[data-model] #sh-left .sh-nav>*{border-radius:10px!important;box-shadow:none!important;background:none!important;border:0!important;color:var(--paper)!important}
+:root[data-model] #sh-left .sh-nav>*:hover{background:var(--raised)!important}
+:root[data-model] #sh-left .sh-nav>.on{background:var(--raised)!important;color:var(--accent-ink,var(--accent))!important;font-weight:600}
+:root[data-model] #sh-left .sh-nav>.on::before,#sh-left .sh-nav>*::before{display:none!important}
+:root[data-model] #sh-left #sh-hist{order:3;flex:1;min-height:0;overflow-y:auto}
+:root[data-model] #sh-left .sh-invite,#sh-left .sh-signout{display:none!important}
+:root[data-model] #sh-left .sh-user{order:5;margin-top:6px!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:12px!important;padding:8px!important}
+:root[data-model] #sh-left .sh-user:hover{background:var(--raised)!important}
+:root[data-model] #sh-left #umenu{top:auto!important;bottom:64px!important;left:10px!important;right:10px!important}
+
+/* top bar: quiet */
+:root[data-model] #sh-center>.bar{background:transparent!important;border:0!important;box-shadow:none!important;min-height:54px!important;height:auto!important;backdrop-filter:none!important}
+:root[data-model] #sh-center>.bar .sh-title{display:none!important}
+
+/* welcome: logo and greeting on one line, then the prompts as small chips */
+:root[data-model] #thread #welcome.welcome-v2{justify-content:center!important;min-height:0;margin:0 auto!important;padding:0!important}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-glow,#welcome .welcome-line,#welcome .welcome-subline,#welcome .welcome-capabilities,#welcome .welcome-prompt-head,#welcome .welcome-footnote,#welcome .welcome-live-dot{display:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-main{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:14px;margin:0 0 var(--nl-gap,26px)!important;padding:0!important;text-align:center}
+:root[data-model] #thread #welcome.welcome-v2 .logo-stage .v-orb-hero{display:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .logo-stage .welcome-logo{display:block!important;opacity:1!important;visibility:visible!important}
+:root[data-model] #thread #welcome.welcome-v2 .logo-stage{order:1;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;perspective:none;filter:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-logo{width:54px!important;height:54px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;animation:none!important;filter:drop-shadow(0 8px 14px rgba(111,75,255,.28))!important}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-logo img{width:54px!important;height:54px!important}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-eyebrow{order:2;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;text-transform:none!important;letter-spacing:-.025em!important;font:600 clamp(26px,4.2vw,38px)/1.15 "Inter",system-ui,sans-serif!important;color:var(--paper)!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestions{display:flex!important;flex-direction:row!important;flex-wrap:wrap;justify-content:center;gap:8px!important;margin:0 auto!important;max-width:700px;grid-template-columns:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion{width:auto!important;flex:0 0 auto;padding:8px 14px!important;min-height:0!important;border-radius:999px!important;background:var(--ink-2)!important;border:1px solid var(--line)!important;box-shadow:none!important;font-size:13.5px}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion:hover{border-color:var(--accent)!important;background:var(--raised)!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion .suggestion-arrow{display:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion .suggestion-icon{width:16px!important;height:16px!important;background:none!important;border:0!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion .suggestion-text{font-weight:500}
+
+/* composer */
+:root[data-model] #composer .composer-inner{border-radius:24px!important;background:var(--ink-2)!important;border:1px solid var(--line)!important;box-shadow:var(--nl-shadow)!important}
+:root[data-model] #composer .composer-inner:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent),var(--nl-shadow)!important}
+:root[data-model] #composer .composer-inner #input{border:0!important;box-shadow:none!important;background:none!important}
+
+/* on a fresh chat the composer sits under the greeting (wide screens only) */
+@media (min-width:761px){
+  :root[data-model] #sh-center:has(#welcome) #composer{position:absolute!important;left:0;right:0;top:calc(50% + 44px);transform:translateY(-50%);background:none!important;border:0!important;box-shadow:none!important;padding-top:0!important;z-index:3}
+  :root[data-model] #sh-center:has(#welcome) #thread #welcome.welcome-v2{--nl-gap:176px;padding-top:0!important}
+  :root[data-model] #sh-center:has(#welcome) #thread{justify-content:center}
+}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* welcome details */
+:root[data-model] #thread #welcome.welcome-v2 .logo-stage::before,:root[data-model] #thread #welcome.welcome-v2 .logo-stage::after,:root[data-model] #thread #welcome.welcome-v2 .welcome-logo::before,:root[data-model] #thread #welcome.welcome-v2 .welcome-logo::after{display:none!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestions{max-width:780px!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion{display:inline-flex!important;align-items:center;justify-content:flex-start!important;gap:8px!important;text-align:left}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion .suggestion-text{flex:0 1 auto!important;margin:0!important;padding:0!important}
+:root[data-model] #thread #welcome.welcome-v2 .suggestion .suggestion-icon{margin:0!important;flex:none}
+:root[data-model] #thread #welcome.welcome-v2 .welcome-main{margin-bottom:var(--nl-gap,26px)!important}
