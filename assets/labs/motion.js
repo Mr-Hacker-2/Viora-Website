@@ -1,4 +1,4 @@
-/* Viora Motion page logic. No build step, no dependencies. All video-provider access (NVIDIA, with backup providers) happens on the Viora server; this file only talks to Viora's API
+/* Viora Motion page logic. No build step, no dependencies. All NVIDIA access happens on the Viora server; this file only talks to Viora's API
    with the visitor's own session token. */
 (() => {
 'use strict';
