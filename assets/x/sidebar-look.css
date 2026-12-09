@@ -1,0 +1,467 @@
+/* Viora sidebar look — one style for every sidebar on the site.
+
+   The look comes from the "Good afternoon" design (the old /test preview): a flat rail, a quiet
+   brand row, plain nav rows that glow lavender on hover, small capital section labels, and the
+   account row at the bottom. It is applied to the chat sidebar (#sh-left, on app.html and
+   /test), the Deep Research / Notebooks rail (.nav) and the Planner rail (.sidebar).
+
+   Only looks live here. Widths, position, drawers, scroll areas and every handler stay in the
+   page's own sheets. Colors come from each page's theme tokens, so light and dark both work. */
+
+:root[data-model] #shell {
+  --sbv-row: 40px;
+  --sbv-radius: 10px;
+  --sbv-ico: 18px;
+}
+
+:root[data-model],
+.layout {
+  --sbv-hover: color-mix(in srgb, var(--accent) 12%, transparent);
+  --sbv-on: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* ============================================================
+   1. Chat sidebar (#sh-left) — app.html and /test
+   ============================================================ */
+
+:root[data-model] #sh-left,
+:root[data-model] #shell > #sh-left {
+  box-sizing: border-box;
+  padding: 14px 10px 10px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* the phone drawer keeps its width and scroll, with the flat rail of the old design */
+@media (max-width: 979px) {
+  :root[data-model] #shell > #sh-left {
+    padding: calc(14px + env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom)) !important;
+    border-radius: 0 !important;
+    background: var(--ink) !important;
+  }
+}
+
+/* brand row: mark and wordmark at 19px, two small round buttons on the right */
+:root[data-model] #sh-left .sh-logo {
+  order: 0;
+  min-height: 0;
+  padding: 2px 6px 14px;
+  gap: 9px;
+  color: var(--paper);
+  font: 700 19px/1.2 var(--sans);
+  letter-spacing: -.01em;
+}
+:root[data-model] #sh-left .sh-logo > img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+:root[data-model] #sh-left :is(.sh-collapse, .sh-gear) {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+:root[data-model] #sh-left :is(.sh-collapse, .sh-gear):hover {
+  background: var(--sbv-hover);
+  color: var(--accent);
+}
+/* New conversation keeps its place but reads as the round gradient plus of the old design. */
+:root[data-model] #sh-left .sh-new {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--sky, #38a8ff));
+  color: #fff;
+}
+:root[data-model] #sh-left .sh-new:hover {
+  background: linear-gradient(135deg, var(--accent), var(--sky, #38a8ff));
+  color: #fff;
+  filter: brightness(1.06);
+}
+:root[data-model] #sh-left .sh-new .ico {
+  width: 16px;
+  height: 16px;
+}
+
+/* account row: avatar, name, gear. No card around it. */
+:root[data-model] #sh-left .sh-user {
+  order: 5;
+  margin: 6px 0 0;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+}
+:root[data-model] #sh-left .sh-user:hover {
+  background: var(--sbv-hover);
+}
+:root[data-model] #sh-left .sh-av {
+  width: 34px;
+  height: 34px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 700 14px/1 var(--sans);
+}
+:root[data-model] #sh-left .sh-uname,
+:root[data-model] #sh-left #nm {
+  color: var(--paper);
+  font: 650 14px/1.2 var(--sans);
+}
+:root[data-model] #sh-left #umenu {
+  top: auto;
+  bottom: 64px;
+  left: 10px;
+  right: 10px;
+}
+
+/* search: a plain row, like the Search item of the old design */
+:root[data-model] #sh-left .sh-search {
+  order: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--sbv-row);
+  margin: 0;
+  padding: 0 10px 0 36px;
+  border: 0;
+  border-radius: var(--sbv-radius);
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 10px 50%;
+  background-size: 17px;
+  box-shadow: none;
+  color: var(--paper);
+  font: 400 14.5px/1 var(--sans);
+}
+:root[data-model] #sh-left .sh-search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:root[data-model] #sh-left .sh-search:hover {
+  background-color: var(--sbv-hover);
+}
+:root[data-model] #sh-left .sh-search:focus {
+  background-color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--accent-line, var(--line)), 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* section labels: small capitals, calm */
+:root[data-model] #sh-left h6 {
+  order: 2;
+  margin: 14px 10px 4px;
+  padding: 0;
+  color: var(--muted);
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* nav rows: 40px, 14.5px, soft lavender hover and active */
+:root[data-model] #sh-left .sh-nav {
+  order: 2;
+  display: grid;
+  gap: 2px;
+}
+:root[data-model] #sh-left .sh-nav > :is(button, a) {
+  min-height: var(--sbv-row);
+  padding: 0 10px;
+  gap: 11px;
+  border: 0;
+  border-radius: var(--sbv-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--paper);
+  font: 500 14.5px/1.2 var(--sans);
+}
+:root[data-model] #sh-left .sh-nav > :is(button, a) .ico {
+  color: var(--muted);
+  opacity: 1;
+}
+:root[data-model] #sh-left .sh-nav > :is(button, a):hover,
+:root[data-model] #sh-left .sh-nav > :is(button, a):active {
+  background: var(--sbv-hover);
+  color: var(--paper);
+  transform: none;
+}
+:root[data-model] #sh-left .sh-nav > :is(button, a):hover .ico {
+  color: var(--accent);
+  transform: none;
+}
+:root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"]) {
+  background: var(--sbv-on);
+  color: var(--accent-ink, var(--accent));
+  font-weight: 600;
+}
+:root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"]) .ico {
+  color: var(--accent-ink, var(--accent));
+}
+:root[data-model] #sh-left .sh-nav > :is(.on, [aria-current="page"])::before {
+  display: none;
+}
+
+/* chat history: quiet rows, the same hover as the nav */
+:root[data-model] #sh-left #sh-hist {
+  order: 3;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+:root[data-model] #sh-left .sh-chat {
+  height: 36px;
+  padding: 0 10px;
+  color: var(--muted);
+  font: 450 13.5px/1 var(--sans);
+}
+:root[data-model] #sh-left .sh-item:hover {
+  background: var(--sbv-hover);
+}
+:root[data-model] #sh-left .sh-item:has(.sh-chat.on) {
+  background: var(--sbv-on);
+}
+:root[data-model] #sh-left .sh-chat.on {
+  color: var(--accent-ink, var(--accent));
+  font-weight: 550;
+}
+:root[data-model] #sh-left .sh-group {
+  margin: 12px 10px 4px;
+  color: var(--muted);
+  font: 500 12px/1.2 var(--sans);
+}
+:root[data-model] #sh-left .sh-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* footer: the phone-app card and Sign out stay quiet, above the account row */
+:root[data-model] #sh-left .sh-invite {
+  order: 3;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink-2) 70%, transparent);
+}
+:root[data-model] #sh-left .sh-signout {
+  order: 4;
+  min-height: var(--sbv-row);
+  margin: 4px 0 0;
+  padding: 0 10px;
+  border-radius: var(--sbv-radius);
+  color: var(--muted);
+  font: 500 14.5px/1.2 var(--sans);
+}
+:root[data-model] #sh-left .sh-signout:hover {
+  background: color-mix(in srgb, #ff5c76 12%, transparent);
+  color: var(--sb-danger, #c9343a);
+}
+
+/* ============================================================
+   2. Deep Research and Notebooks rail (.nav)
+   ============================================================ */
+
+.layout > .nav,
+.nav {
+  gap: 0;
+  padding: 14px 10px;
+  border-right: 0;
+  background: var(--ink);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.nav .logo {
+  padding: 2px 6px 14px;
+  gap: 9px;
+  font: 700 19px/1.2 var(--sans);
+  letter-spacing: -.01em;
+}
+.nav .logo img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.nav .logo span {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  color: var(--paper);
+}
+.nav h6 {
+  margin: 14px 10px 4px;
+  color: var(--muted);
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: .1em;
+}
+.nav .nav-links {
+  gap: 2px;
+}
+.nav .nav-links a {
+  min-height: var(--sbv-row, 40px);
+  padding: 0 10px;
+  gap: 11px;
+  border-radius: var(--sbv-radius, 10px);
+  color: var(--paper);
+  font: 500 14.5px/1.2 var(--sans);
+}
+.nav .nav-links a .ico {
+  opacity: 1;
+  color: var(--muted);
+}
+.nav .nav-links a:hover {
+  background: var(--sbv-hover);
+  color: var(--paper);
+}
+.nav .nav-links a:hover .ico {
+  color: var(--accent);
+  transform: none;
+}
+.nav .nav-links a[aria-current="page"] {
+  background: var(--sbv-on);
+  color: var(--accent-ink, var(--accent));
+  font-weight: 600;
+}
+.nav .nav-links a[aria-current="page"] .ico {
+  color: var(--accent-ink, var(--accent));
+  opacity: 1;
+}
+.nav .nav-links a[aria-current="page"]::before {
+  display: none;
+}
+.nav .nav-foot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.nav .nav-foot .btn {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--sbv-radius, 10px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font: 500 14.5px/1.2 var(--sans);
+}
+.nav .nav-foot .btn:hover {
+  background: var(--sbv-hover);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+/* ============================================================
+   3. Planner rail (.sidebar) — the dark side of the same look
+   ============================================================ */
+
+.sidebar {
+  --sbv-row: 40px;
+  --sbv-radius: 10px;
+  --sbv-ico: 18px;
+  --sbv-hover: #251f45;
+  --sbv-on: #251f45;
+  --sbv-line: #2a2644;
+  --sbv-text: #f0eeff;
+  --sbv-muted: #a9a5c4;
+  --sbv-faint: #6f6b8c;
+  --sbv-accent: #aa8cff;
+  gap: 0;
+  padding: 14px 10px 10px;
+  border-right: 0;
+  background: #0f0d1a;
+}
+.sidebar .brand-row {
+  padding: 2px 6px 14px;
+}
+.sidebar .brand {
+  gap: 9px;
+  color: var(--sbv-text);
+  font: 700 19px/1.2 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -.01em;
+}
+.sidebar .orb {
+  width: 26px;
+  height: 26px;
+}
+.sidebar .back-chat {
+  display: flex;
+  align-items: center;
+  height: var(--sbv-row);
+  padding: 0 10px;
+  border-radius: var(--sbv-radius);
+  color: var(--sbv-muted);
+  font-size: 14.5px;
+}
+.sidebar .back-chat span {
+  margin-right: 11px;
+  color: var(--sbv-muted);
+}
+.sidebar :is(.workspace-label, .folder-label) {
+  margin: 14px 10px 4px;
+  color: var(--sbv-faint);
+  font: 600 11px/1.2 Inter, system-ui, sans-serif;
+  letter-spacing: .1em;
+}
+.sidebar .project-link,
+.sidebar .list-link,
+.sidebar .side-link {
+  min-height: var(--sbv-row);
+  padding: 0 10px;
+  gap: 11px;
+  border-radius: var(--sbv-radius);
+  color: var(--sbv-muted);
+  font-size: 14.5px;
+}
+.sidebar .list-link {
+  min-height: 36px;
+  font-size: 13.5px;
+}
+.sidebar .list-link:before {
+  display: none;
+}
+.sidebar :is(.project-link, .list-link, .side-link):hover {
+  background: var(--sbv-hover);
+  color: var(--sbv-text);
+}
+.sidebar :is(.project-link, .list-link, .side-link).active {
+  background: var(--sbv-on);
+  color: var(--sbv-text);
+  font-weight: 600;
+}
+.sidebar .side-link span {
+  width: 18px;
+  color: var(--sbv-muted);
+  font-size: 16px;
+}
+.sidebar .side-link.active span {
+  color: var(--sbv-accent);
+}
+.sidebar .sidebar-rule {
+  height: 1px;
+  margin: 14px 6px;
+  background: var(--sbv-line);
+}
+.sidebar .sidebar-foot {
+  padding: 12px 6px 0;
+  border-top: 1px solid var(--sbv-line);
+  color: var(--sbv-muted);
+  font-size: 12px;
+}
+.sidebar .side-signout {
+  color: var(--sbv-muted);
+  font-size: 12px;
+}
+.sidebar .side-signout:hover {
+  color: var(--sbv-text);
+}
+.sidebar :is(.icon-button, .tiny-add) {
+  border-radius: 10px;
+  color: var(--sbv-muted);
+}
+.sidebar :is(.icon-button, .tiny-add):hover {
+  border-color: var(--sbv-line);
+  background: var(--sbv-hover);
+  color: var(--sbv-text);
+}
