@@ -41,7 +41,7 @@
   // Repository lists get their own rows, like the GitHub plugin page, instead of the generic table.
   function reposHtml({ repositories: repos, total }) {
     const row = r => {
-      const meta = [r.language, r.stars > 0 ? `★ ${r.stars}` : ''].filter(Boolean).join(' · ');
+      const meta = [r.commits ? `${r.commits >= 100 ? '100+' : r.commits} commit${r.commits === 1 ? '' : 's'}` : '', r.language, r.stars > 0 ? `★ ${r.stars}` : ''].filter(Boolean).join(' · ');
       return `<li><span class="plc-repo"><b>${link(r.url, r.full_name)}</b>${r.description ? `<small>${esc(clip(r.description, 120))}</small>` : ''}${meta ? `<small>${esc(meta)}</small>` : ''}</span><span class="plc-tag">${r.private ? 'Private' : 'Public'}</span></li>`;
     };
     const list = items => `<ul class="plc-repos">${items.map(row).join('')}</ul>`;
