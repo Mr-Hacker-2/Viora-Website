@@ -142,6 +142,12 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Evidence limits**: Viora still does not independently verify claim-by-claim citation support or conduct an open-ended search loop. Search providers include Google Books for title-specific book searches, Bing RSS and Google News RSS, with DuckDuckGo HTML as fallback. Search is bounded and source ranking uses heuristics; verify consequential claims independently.
 - **Backend**: the interface is in this repository; query expansion, ranking, guarded page retrieval, progress state, and cancellation are in the separate `Viora-auth` repository. Deploy both repositories for the full workflow.
 
+## v11 upgrade notes: the home page opens on the app welcome
+
+- The public home (`index.html`) now opens on the same welcome look as the app (`/test`): logo, "What are we working on?", capability chips, and four prompt cards that open `app.html`.
+- The previous marketing page is unchanged and sits behind the **Viora Extension** switch (`#extension`). The header link and the old deep links (`#assistants`, `#features`, `#how`) open that view and scroll to the section.
+- `tests/home-views.test.mjs` keeps the switch, the hidden default and the deep links wired.
+
 ## Writing documents
 
 Writing requests such as essays, reports, emails and stories render in a dedicated document card with copy, select, regenerate and edit actions, plus a word count. The card contains the actual assistant response; when the topic needs current information, the existing research workflow supplies real sources and citations.

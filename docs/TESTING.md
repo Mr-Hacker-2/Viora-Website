@@ -24,7 +24,7 @@ Measured on 2026-12-10 with Node 24 in this workspace:
 
 | Suite | Files | Tests | Pass | Skipped | Fail |
 | --- | --- | --- | --- | --- | --- |
-| Frontend | 55 | 472 | 472 | 0 | 0 |
+| Frontend | 56 | 476 | 476 | 0 | 0 |
 | Backend | 45 | 454 | 449 | 5 | 0 |
 
 The five skipped backend tests need `ffmpeg`, which this workspace does not have: two in `tests/voice-api.test.mjs`

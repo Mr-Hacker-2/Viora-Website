@@ -6,6 +6,37 @@
 <link rel="stylesheet" href="assets/x/prefs.css">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/v5.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("viora_theme")||"light"}catch(e){}</script>
+<style>
+/* Home view: the welcome look from /test, on the public home page. */
+.view-switch{display:flex;gap:6px;padding:18px 0 0}
+.view-switch button{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:9px 18px;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.view-switch button:hover{color:var(--text);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.view-switch button[aria-pressed="true"]{background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 28%,transparent)}
+#home-main{min-height:calc(100dvh - 140px);display:flex;align-items:center;justify-content:center;padding:26px 0 52px}
+.vh{position:relative;width:min(820px,100% - 40px);margin:0 auto;text-align:center}
+.vh-glow{position:absolute;left:50%;top:-30px;width:min(540px,100%);height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 20%,transparent),transparent);pointer-events:none}
+.vh-main{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px}
+.vh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.vh-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.vh-logo{display:grid;place-items:center;width:76px;height:76px;margin:6px 0 2px;border-radius:24px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 18%,var(--card)),var(--card));box-shadow:0 16px 44px color-mix(in srgb,var(--accent) 16%,transparent)}
+.vh-logo img{width:46px;height:46px}
+.vh-line{margin:0;font:350 clamp(30px,5vw,44px)/1.12 var(--sans);letter-spacing:-.045em;color:var(--text)}
+.vh-sub{margin:0;max-width:46ch;color:var(--muted);font-size:16px;line-height:1.55}
+.vh-caps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.vh-caps span{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:13px;font-weight:600}
+.vh .cta-row{margin-top:8px}
+.vh-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:36px 0 12px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);text-align:left}
+.vh-head span:last-child{letter-spacing:0;text-transform:none;font-weight:500;font-size:12.5px}
+.vh-prompts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vh-prompt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:left;color:var(--text);font-size:14.5px;line-height:1.4;transition:transform .16s,box-shadow .16s,border-color .16s}
+.vh-prompt:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 42%,var(--line));box-shadow:var(--shadow)}
+.vh-prompt b{display:block;font-weight:600}
+.vh-prompt small{color:var(--muted);font-size:12.5px}
+.vh-prompt i{font-style:normal;color:var(--muted)}
+.vh-foot{margin:22px 0 0;color:var(--faint);font-size:12.5px}
+@media(max-width:680px){.vh-prompts{grid-template-columns:1fr}.vh-head span:last-child{display:none}#home-main{min-height:0;padding:18px 0 40px}}
+@media(prefers-reduced-motion:reduce){.vh-prompt{transition:none}}
+</style>
 <title>Viora — The AI your browser was missing</title>
 <meta name="description" content="Viora brings AI chat, deep web research, math &amp; code, and natural writing into one browser workspace. Free, no API key.">
 <meta property="og:title" content="Viora — The AI your browser was missing">
@@ -15,7 +46,34 @@
 <body data-page="home">
 <noscript><style>.rv{opacity:1!important;transform:none!important}</style></noscript>
 <header id="site-header"></header>
-<main>
+<div class="wrap view-switch" role="group" aria-label="Home page view">
+  <button type="button" id="view-home" aria-pressed="true" aria-controls="home-main">Home</button>
+  <button type="button" id="view-extension" aria-pressed="false" aria-controls="extension-main">Viora Extension</button>
+</div>
+<main id="home-main">
+
+<section class="vh" aria-labelledby="vh-title">
+  <div class="vh-glow" aria-hidden="true"></div>
+  <div class="vh-main">
+    <div class="vh-eyebrow"><span class="vh-dot" aria-hidden="true"></span>Welcome to Viora</div>
+    <div class="vh-logo"><img src="assets/mark.png" alt="Viora" width="64" height="64"></div>
+    <h1 class="vh-line" id="vh-title">What are we working on?</h1>
+    <p class="vh-sub">One workspace for thinking, writing, research, files, images, video, and code.</p>
+    <div class="vh-caps" aria-label="Viora capabilities"><span><span data-i="zap"></span>Fast answers</span><span><span data-i="globe"></span>Web research</span><span><span data-i="file"></span>File understanding</span></div>
+    <div class="cta-row"><a class="btn btn-primary btn-lg" href="app.html">Open Viora <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-lg" href="#" data-install>Add to Chrome</a></div>
+  </div>
+  <div class="vh-head"><span>Jump right in</span><span>Choose a prompt, then ask in the app</span></div>
+  <div class="vh-prompts">
+    <a class="vh-prompt" href="app.html"><span><b>Summarize this page</b><small>Flash</small></span><i aria-hidden="true">↗</i></a>
+    <a class="vh-prompt" href="app.html"><span><b>Compare two laptops, with sources</b><small>Deep Search</small></span><i aria-hidden="true">↗</i></a>
+    <a class="vh-prompt" href="app.html"><span><b>Why does this code crash?</b><small>Math &amp; Code</small></span><i aria-hidden="true">↗</i></a>
+    <a class="vh-prompt" href="app.html"><span><b>Make this email sound like me</b><small>Humanizer</small></span><i aria-hidden="true">↗</i></a>
+  </div>
+  <p class="vh-foot">Viora can make mistakes. Check important details and cited sources.</p>
+</section>
+
+</main>
+<section id="extension-main" aria-label="Viora Extension" hidden>
 
 <section class="hero">
   <div class="wrap hero-grid">
@@ -234,7 +292,7 @@
     <small class="cta-note">No account needed · Chrome 116+ · Works with Chromium browsers</small>
   </div></div>
 </section>
-</main>
+</section>
 <footer id="site-footer"></footer>
 <script src="assets/app.js"></script>
 <script>
@@ -261,6 +319,38 @@ pick('search',true);
 </script>
 <script>document.querySelectorAll('[data-install]').forEach(a=>{a.href=VIORA.installUrl;a.target='_blank';a.rel='noopener noreferrer'})</script>
 <script src="assets/x/site-notices.js" defer></script>
+<script>
+(()=>{
+  const home = document.getElementById('home-main'), ext = document.getElementById('extension-main');
+  const homeBtn = document.getElementById('view-home'), extBtn = document.getElementById('view-extension');
+  if (!home || !ext || !homeBtn || !extBtn) return;
+  const sections = new Set(['assistants', 'try', 'features', 'how', 'safety', 'faq', 'contact']);
+  const navLink = document.querySelector('#nav-links a[href="index.html#extension"]');
+  function show(view, target) {
+    const onExt = view === 'extension';
+    home.hidden = onExt; ext.hidden = !onExt;
+    homeBtn.setAttribute('aria-pressed', String(!onExt)); extBtn.setAttribute('aria-pressed', String(onExt));
+    if (navLink) { if (onExt) navLink.setAttribute('aria-current', 'page'); else navLink.removeAttribute('aria-current'); }
+    const el = target && document.getElementById(target);
+    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+  }
+  function fromHash() {
+    const id = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if (id === 'extension' || sections.has(id)) show('extension', sections.has(id) ? id : '');
+    else show('home');
+  }
+  function go(view, hash) {
+    if (location.hash !== hash) history.pushState(null, '', hash);
+    show(view);
+  }
+  homeBtn.addEventListener('click', () => go('home', '#home'));
+  extBtn.addEventListener('click', () => go('extension', '#extension'));
+  for (const [btn, next] of [[homeBtn, extBtn], [extBtn, homeBtn]]) btn.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); next.focus(); next.click(); } });
+  addEventListener('hashchange', fromHash);
+  addEventListener('popstate', fromHash);
+  fromHash();
+})();
+</script>
 </body>
 </html>
 
