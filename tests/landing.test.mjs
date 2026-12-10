@@ -28,7 +28,7 @@ test('empty messages are ignored, long ones capped, old ones expire', () => {
 });
 
 test('the landing page sends visitors to sign-up and never calls the AI', async () => {
-  const js = await readFile(new URL('../test/landing.js', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../assets/x/landing.js', import.meta.url), 'utf8');
   assert.match(js, /\/signup\.html/);
   assert.doesNotMatch(js, /fetch\(|\/api\//);
 });

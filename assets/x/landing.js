@@ -1,5 +1,6 @@
-// The /test landing page. Nothing here talks to the AI: a message is saved and the visitor is sent to sign up.
-import { savePrompt } from '../assets/x/prompt-handoff.js';
+// The landing page used by the home page and /test. Nothing here talks to the AI: a message is saved and the
+// visitor is sent to sign up, or straight to the app when already signed in.
+import { savePrompt } from './prompt-handoff.js';
 
 const $ = id => document.getElementById(id);
 const form = $('composer'), input = $('prompt'), send = $('send'), note = $('note');

@@ -142,11 +142,12 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Evidence limits**: Viora still does not independently verify claim-by-claim citation support or conduct an open-ended search loop. Search providers include Google Books for title-specific book searches, Bing RSS and Google News RSS, with DuckDuckGo HTML as fallback. Search is bounded and source ranking uses heuristics; verify consequential claims independently.
 - **Backend**: the interface is in this repository; query expansion, ranking, guarded page retrieval, progress state, and cancellation are in the separate `Viora-auth` repository. Deploy both repositories for the full workflow.
 
-## v11 upgrade notes: the home page opens on the app welcome
+## v11 upgrade notes: the home page is the `/test` landing design
 
-- The public home (`index.html`) now opens on the same welcome look as the app (`/test`): logo, "What are we working on?", capability chips, and four prompt cards that open `app.html`.
-- The previous marketing page is unchanged and sits behind the **Viora Extension** switch (`#extension`). The header link and the old deep links (`#assistants`, `#features`, `#how`) open that view and scroll to the section.
-- `tests/home-views.test.mjs` keeps the switch, the hidden default and the deep links wired.
+- The public home (`index.html`) now opens on the same landing page as `/test`: the dark sky and horizon, "What can I help you with today?", the composer, and five idea chips. The landing styles are scoped to the home view, so the marketing page keeps its own look.
+- The composer saves the message with `assets/x/prompt-handoff.js` and sends guests to sign-up and signed-in visitors to `app.html`; the chat reads the saved prompt. The home page and `/test` share `assets/x/landing.js`.
+- The previous marketing page is unchanged and sits behind **Viora Extension** (the landing navigation, the site header link and `#extension`). "Back to home" returns, and `#assistants`, `#features` and the other section links open that view and scroll to the section.
+- `tests/home-views.test.mjs` keeps the landing home, the scoped styles, the hidden default and the deep links wired; `tests/landing.test.mjs` keeps the prompt handoff.
 
 ## Writing documents
 
@@ -172,9 +173,9 @@ The Rewards icon is `assets/rewards-icon.svg`. It is a placeholder drawing: repl
 
 ## The `/test` and `/test/app` pages
 
-`/test` is a preview of a new landing page (`test/index.html`, `landing.css`, `landing.js`). A message typed there is
-saved in the browser (`assets/x/prompt-handoff.js`), the visitor signs up, and the chat opens with the message ready
-to send.
+`/test` is a preview of the landing page that the home page now uses (`test/index.html`, `test/landing.css`). The
+behaviour is shared with the home page in `assets/x/landing.js`. A message typed there is saved in the browser
+(`assets/x/prompt-handoff.js`), the visitor signs up, and the chat opens with the message ready to send.
 
 `test/app/index.html` is the development copy of `app.html`. It is the same chat code with four different head lines: a
 `<base href="/">`, a `noindex` robots tag, a "(test)" title, and `/test/new-look.css`. `tests/test-route.test.mjs`

@@ -24,7 +24,7 @@ Measured on 2026-12-10 with Node 24 in this workspace:
 
 | Suite | Files | Tests | Pass | Skipped | Fail |
 | --- | --- | --- | --- | --- | --- |
-| Frontend | 56 | 476 | 476 | 0 | 0 |
+| Frontend | 56 | 500 | 500 | 0 | 0 |
 | Backend | 45 | 454 | 449 | 5 | 0 |
 
 The five skipped backend tests need `ffmpeg`, which this workspace does not have: two in `tests/voice-api.test.mjs`
@@ -40,7 +40,8 @@ structure; a smaller number import the module and call it.
 | --- | --- | --- |
 | Chat page wiring | `app-script.test.mjs`, `router.test.mjs`, `smart-response.test.mjs` | The inline module parses, the four Smart Response levels are wired, `responseLevel` is sent twice (main request and continuation), research mode is sent |
 | Routing and capabilities | `router.test.mjs`, `caps.test.mjs` | Assistant choice, fallbacks, health breaker, attachment capability rules |
-| `/test` page | `test-route.test.mjs` | `/test` is a thin copy of `app.html`: four allowed head lines, no lost lines, identical inline module, no redirect to production |
+| Home and extension view | `home-views.test.mjs`, `landing.test.mjs` | Landing home, scoped styles, prompt handoff, marketing page behind Viora Extension |
+| `/test/app` page | `test-route.test.mjs` | `/test/app` is a thin copy of `app.html`: four allowed head lines, no lost lines, identical inline module, no redirect to production |
 | Humanizer | `humanize-prompt.test.mjs`, `humanize-post.test.mjs`, `humanize-chunks.test.mjs`, `humanize-stats.test.mjs`, `humanize-analysis.test.mjs` | Prompt controls, cleanup, chunking, fact checking, writing analysis, no detector claims |
 | Research and sources | `research-static.test.mjs`, `sources.test.mjs` | Endpoints used, safe link rendering, citation index checks |
 | Planner and notebooks | `planner-*.test.mjs`, `notebooks-*.test.mjs` | Pages, persistence calls, deletion confirmation, auto-save |
