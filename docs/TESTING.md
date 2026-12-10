@@ -24,8 +24,8 @@ Measured on 2026-12-10 with Node 24 in this workspace:
 
 | Suite | Files | Tests | Pass | Skipped | Fail |
 | --- | --- | --- | --- | --- | --- |
-| Frontend | 54 | 460 | 460 | 0 | 0 |
-| Backend | 45 | 450 | 445 | 5 | 0 |
+| Frontend | 55 | 470 | 470 | 0 | 0 |
+| Backend | 45 | 451 | 446 | 5 | 0 |
 
 The five skipped backend tests need `ffmpeg`, which this workspace does not have: two in `tests/voice-api.test.mjs`
 and three in `tests/voice-transcribe.test.mjs`. `tests/passkeys.test.mjs` also skips its lifecycle test when
@@ -90,8 +90,12 @@ deliberately.
 source presence and whether citation numbers point at a real returned source. It does not judge whether a citation
 supports its claim. The URL and token are read from the environment and never printed.
 
-There is no separate deterministic quality-eval runner in the repository. Behaviour that can be checked without a
-model (routing, levels, Humanizer rules, memory retrieval, citations, UI wiring) is covered by the unit suites above.
+`evals/quality.mjs` is the deterministic part of the quality evaluation. It runs 27 scenarios across 13 behaviour
+areas (routing, search decision, follow-up, writing, Humanizer, memory, tool selection, chat titles, streaming,
+suggestions), states a measurable goal per case, writes `evals/results/quality.json`, and exits 1 on a failed case or
+a regression against the previous run of the same case set. `tests/quality-evals.test.mjs` runs the same suite inside
+`npm test`, so a scenario cannot start failing unnoticed. It scores behaviour rules, not answer prose: prose quality
+needs the live runner and human review. Run it with `npm run eval:quality`.
 
 ## 7. Limits of this testing
 

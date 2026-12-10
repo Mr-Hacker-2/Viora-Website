@@ -102,7 +102,7 @@ Server modules:
 9. **Events.** Before the answer, the server sends `viora_sources`, `viora_research`, `viora_timings` (when research
    ran), `viora_think` (when Think was requested) and `viora_level`. During the answer it sends
    `viora_progress`, `viora_meta`, `viora_metrics`, and provider `choices[].delta.content` chunks. After the answer it
-   may send `viora_quality`, `viora_retry`, `viora_incomplete`, and always ends with `data: [DONE]`.
+   may send `viora_quality`, `viora_notes` (deterministic checks on the answer that was shown), `viora_retry`, `viora_incomplete`, and always ends with `data: [DONE]`.
 10. **Review pass.** `shouldReviewResearchAnswer()` is true when research sources exist, or when a review was asked
     for and the input is not multimodal. The server then collects the draft, calls `reviewAnswer()` on a second model
     (JSON `{score, retry}`) and, when `retry` is true, asks one more model to repair it (`SELF-CORRECTION` system

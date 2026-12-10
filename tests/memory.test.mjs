@@ -27,6 +27,15 @@ test('the same memory said twice is sent once', () => {
   const pool = [{ t: 'I prefer short answers' }, { t: 'I prefer short answers.' }, { t: 'I prefer short answers!' }];
   assert.deepEqual(retrieveMemory(pool, 'explain hashing', { floor: 0 }), ['I prefer short answers']);
 });
+test('every common way of asking for a different answer is a standing preference', () => {
+  for (const t of ['Please be concise', 'Shorter answers please', 'Explain simply', "Explain like I'm five", 'Give examples', 'No emojis please', 'Speak Spanish to me']) {
+    assert.deepEqual(retrieveMemory([{ t }], 'zebra quantum'), [t], t);
+  }
+});
+test('a learning or work statement is not a language preference', () => {
+  const pool = [{ t: 'I want to learn Spanish' }, { t: 'I use English at work' }, { t: 'Answer in French' }];
+  assert.deepEqual(retrieveMemory(pool, 'zebra quantum'), ['Answer in French']);
+});
 test('preference dimensions are named, and unknown text has none', async () => {
   const { preferenceDimension } = await import('../assets/x/memory.js');
   assert.equal(preferenceDimension('I prefer answers in French'), 'language');

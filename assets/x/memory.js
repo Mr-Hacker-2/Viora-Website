@@ -7,27 +7,36 @@ const score = (qs, text) => { const t = new Set(tokens(text).map(stem)); return 
 /* Only explicit response and communication preferences are standing: they change how every answer should be written.
    A like, hobby or goal ("I like chess", "I want to learn guitar") is a fact about the person, not an instruction for
    every reply, so it is used only when the question itself matches it. */
-const PREF_ACTION = /\b(?:answers?|reply|replies|respond|response|write|explain|use|keep|format|i (?:prefer|like|want)|we (?:prefer|like|want))\b/i;
-const PREF_TARGET = /\b(?:english|french|spanish|german|italian|portuguese|dutch|hindi|arabic|chinese|japanese|korean|russian|turkish|polish|language|bullets?|lists?|tables?|paragraphs?|markdown|format|short|brief|concise|detailed?|depth|longer|tone|formal|casual|friendly|professional|simple|spelling|british|american|units?|metric|imperial|celsius|fahrenheit|step by step|examples?)\b/i;
+/* A standing preference is a sentence that changes how answers are written. It needs a cue (answer, reply, explain,
+   be, use, "no emojis", "I prefer") near a target (a language, a length, a format, a tone, a unit, a name). A goal or
+   a fact about work ("I want to learn Spanish", "I use English at work") is not a preference: it stays a fact that is
+   used only when the question matches it. */
+const PREF_CUES = /\b(?:answers?|replies?|reply|respond|response|explain|write|speak|talk|be|keep|give|use|format|no|without|avoid|i (?:prefer|like|want)|we (?:prefer|like|want)|call me|my (?:preferred )?name is)\b/i;
+const PREF_TARGETS = /\b(?:english|french|spanish|german|italian|portuguese|dutch|hindi|arabic|chinese|japanese|korean|russian|turkish|polish|language|bullets?|lists?|tables?|paragraphs?|markdown|format|examples?|steps?|short|shorter|brief|briefly|concise|detailed?|detail|depth|longer|tone|formal|casual|friendly|professional|humorous|serious|simple|simply|eli5|emojis?|emoticons?|bold|spelling|british|american|oxford|units?|metric|imperial|celsius|fahrenheit|like i'?m (?:5|five))\b/i;
+/* A first-person study or work statement is a fact, not an instruction for every reply. */
+const PREF_GOAL = /\bi\s+(?:want to learn|'?m learning|am learning|study|studied)\b|\bi\s+use\b[^.\n]{0,40}\b(?:at work|for work|in my job)\b/i;
 
 /** True only for a sentence that changes how answers are written (language, format, length, tone, name). */
 export function isResponsePreference(text) {
   const t = String(text || '');
   if (/\bcall me\b|\bmy (?:preferred )?name is\b/i.test(t)) return true;
-  const action = PREF_ACTION.exec(t), target = PREF_TARGET.exec(t);
-  return !!action && !!target && Math.abs(action.index - target.index) <= 90;
+  if (PREF_GOAL.test(t)) return false;
+  const cue = PREF_CUES.exec(t), target = PREF_TARGETS.exec(t);
+  return !!cue && !!target && Math.abs(cue.index - target.index) <= 90;
 }
 
-/* A standing preference belongs to one dimension. Two memories about the same dimension ("answers in French" then
-   "answer in English") are a correction, so only the newest one is sent. */
+/* One dimension per preference. Two memories about the same dimension ("answers in French" then "answer in English")
+   are a correction, so only the newest one is sent. */
 const PREF_DIMENSIONS = [
+  ['name', /\bcall me\b|\bmy (?:preferred )?name is\b/i],
   ['language', /\b(?:english|french|spanish|german|italian|portuguese|dutch|hindi|arabic|chinese|japanese|korean|russian|turkish|polish|language)\b/i],
-  ['length', /\b(?:short|brief|concise|detailed?|depth|longer)\b/i],
+  ['length', /\b(?:short|shorter|brief|briefly|concise)\b/i],
+  ['depth', /\b(?:detail(?:ed)?|simple|simply|eli5|beginner|depth|like i'?m (?:5|five))\b/i],
+  ['format', /\b(?:bullets?|lists?|tables?|paragraphs?|markdown|format|examples?|steps?)\b/i],
   ['tone', /\b(?:tone|formal|casual|friendly|professional|humorous|serious)\b/i],
-  ['format', /\b(?:bullets?|lists?|tables?|paragraphs?|markdown|format)\b/i],
-  ['spelling', /\b(?:british|american|spelling|oxford)\b/i],
-  ['units', /\b(?:metric|imperial|celsius|fahrenheit)\b/i],
-  ['name', /\b(?:call me|my (?:preferred )?name is)\b/i]
+  ['style', /\b(?:emojis?|emoticons?|bold)\b/i],
+  ['spelling', /\b(?:british|american|oxford|spelling)\b/i],
+  ['units', /\b(?:metric|imperial|celsius|fahrenheit)\b/i]
 ];
 /** Which preference a memory sets, or '' when it is not a standing preference. */
 export const preferenceDimension = text => (PREF_DIMENSIONS.find(([, re]) => re.test(String(text || '')))?.[0]) || '';
