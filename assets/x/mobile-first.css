@@ -19,6 +19,7 @@
   #model-btn { padding-inline: 10px; }
   #send { width: 44px !important; height: 44px !important; }
   #attach-sheet, #model-sheet, #umenu { max-height: min(68dvh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+  #umenu { bottom: 74px !important; } /* clear the taller phone account row */
   dialog { inset: auto; width: min(520px, calc(100vw - 24px)); max-height: calc(var(--viora-app-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); margin: auto; padding: 18px; overflow: auto; overscroll-behavior: contain; }
   .thread :is(pre, .table-wrap, figure.code) { -webkit-overflow-scrolling: touch; }
   .thread :is(pre, .table-wrap) { overscroll-behavior-x: contain; }
