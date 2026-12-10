@@ -520,6 +520,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 <link rel="stylesheet" href="assets/x/mobile-first.css?v=20261103-1">
 <link rel="stylesheet" href="assets/x/voice-ui.css?v=20261204-1">
 <link rel="stylesheet" href="assets/x/sidebar.css?v=20261124-1">
+<link rel="stylesheet" href="assets/x/rewards.css?v=20261210-1">
 <script src="assets/x/mobile-viewport.js?v=20261103-1" defer></script>
 <style id="app-compact">
 :root[data-model] #thread .welcome-v2{padding-block:clamp(18px,3.5vh,38px) 16px;gap:18px}
@@ -572,6 +573,10 @@ button:disabled{cursor:not-allowed;opacity:.55}
     <a href="notebooks.html" data-ic="notebooks"> Notebooks</a>
     <a href="plugins/" data-ic="plugins"> Plugins</a>
     <button type="button" id="mem" data-ic="user"> About you &amp; memory</button>
+    <button type="button" id="nav-more" class="sh-more-toggle" data-ic="more" aria-expanded="false" aria-controls="nav-more-list"> More<span class="rw-caret" data-ic="caret"></span></button>
+    <div class="sh-subnav" id="nav-more-list" hidden>
+      <a href="rewards.html" id="nav-rewards"><img class="rw-ico" src="assets/rewards-icon.svg" alt="" width="18" height="18">Rewards<span class="rw-chip" id="rw-streak-chip" hidden><span data-rw-flame></span><b>0</b></span></a>
+    </div>
   </nav>
   <h6>CHAT HISTORY</h6>
   <div id="sh-hist" class="sh-hist"></div>
@@ -915,6 +920,8 @@ import { VOICE_STYLE } from './assets/x/voice-human.js';
 import { suggestFollowUps, looksCutOff, CONTINUE_PROMPT } from './assets/x/suggest.js';
 import { initSettings } from './assets/x/settings.js';
 import { initCredits } from './assets/x/credits.js?v=20261205-1';
+import { initRewardsLive } from './assets/x/rewards-live.js?v=20261210-1';
+import { vioraTimeZone, flameSvg } from './assets/x/rewards-core.js?v=20261210-1';
 import { initRecoverySettings, initSessionSettings } from './assets/x/recovery.js';
 import { initPasskeySettings } from './assets/x/passkeys.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
@@ -929,7 +936,15 @@ const S = ls.get('viora_session', null);
 if (!S || !S.token) { location.replace('login.html'); return; }
 /* Credit ring in the chat header. The server is the source of truth; see assets/x/credits.js. */
 try { initCredits({ api: API, token: S.token, mount: document.querySelector('#sh-center > .bar') }); } catch (e) { console.warn('[credits]', e); }
+/* Rewards: the server awards the day's points itself; this shows the "+10 Points Earned!" notice and the streak chip. */
+const TZ = vioraTimeZone();
+try { document.querySelectorAll('[data-rw-flame]').forEach(e => { e.innerHTML = flameSvg('live'); }); initRewardsLive({ api: API, token: S.token }); } catch (e) { console.warn('[rewards]', e); }
 $$('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
+/* Sidebar "More" group (Rewards lives inside it). Open/closed is only a per-browser convenience. */
+{ const more = $('#nav-more'), list = $('#nav-more-list');
+  const setMore = (open, save) => { more.setAttribute('aria-expanded', String(open)); list.hidden = !open; if (save) ls.set('viora_more_open', open); };
+  setMore(ls.get('viora_more_open', false) === true, false);
+  more.addEventListener('click', () => setMore(more.getAttribute('aria-expanded') !== 'true', true)); }
 const A = {
   auto:    { n: 'Viora Auto', ic: 'auto', b: 'Picks the best assistant for each message', web: 1, ph: 'Ask me anything', s: ['What happened in tech news today?', 'Fix this Python: for i in range(5) print(i)', 'Plan a 3-day trip to Lisbon', 'Solve 3x² − 12 = 0'] },
   flash:   { n: 'Viora Flash', ic: 'flash', b: 'Fast answers for everyday questions', web: 1, ph: 'Ask me anything', s: ['Explain how vaccines work', 'Write a polite deadline-extension email', 'What happened in tech news today?', 'Plan a 3-day trip to Lisbon'] },
@@ -1426,7 +1441,7 @@ async function flashWeatherExplanation(text, weather, signal, onWait) {
   const response = await NP.request(API + '/api/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
     body: JSON.stringify({
-      assistant: 'flash', web: false, webEnabled: false, researchMode: 'quick',
+      tz: TZ, assistant: 'flash', web: false, webEnabled: false, researchMode: 'quick',
       context: { instructions: 'Answer the person’s specific weather question directly using only the verified facts supplied. Write plain text with no emoji or weather symbols. For tomorrow, use the Tomorrow forecast row. For rain questions, state the relevant day names and precipitation probabilities as probabilities, never certainties. For current conditions, clearly state the current temperature and condition. Use the supplied temperature units. Never add, infer, or invent weather data; be honest about missing details. Keep the answer concise and natural, usually one to three sentences.', notes: '', memory: [], summary: '' },
       messages: [{ role: 'user', content: `Weather request: ${text}\n\n${Weather.explanationFacts(weather, weatherUnit)}\n\nDirectly answer the weather request using the relevant facts above.` }],
       page: null, images: [], video: null, audio: null, intelligence: { review: false }, think: false
@@ -1685,7 +1700,7 @@ async function send(text) {
       }).catch(() => {}) : null;
       try {
         const request = NP.request(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
-          body: JSON.stringify({ assistant: a === 'human' ? 'humanize' : a, web: web2 && useWeb, webEnabled: web2, researchMode: a === 'search' ? researchDepth : 'quick', researchRequestId: web2 ? researchRequestId : undefined, creditRequestId, context: a === eff || humanizerOnly ? context : { ...context, instructions: withSmartRule(withPersona(a, tone, pj ? pj.instr : '', who())) }, messages: humanizerOnly ? c.messages.slice(-2, -1).map(x => ({ role: x.role, content: x.content })) : NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content })), page: selectedHumanizer ? null : pp.page, images: selectedHumanizer ? [] : pp.images, video: selectedHumanizer ? null : pp.video, audio: selectedHumanizer ? null : pp.audio, intelligence: { review: verifyAnswer || smartLevel === 'ultra' }, think: thinkRequestFlag(smartThink(thinkAsked), a), responseLevel: smartLevel }) },
+          body: JSON.stringify({ tz: TZ, assistant: a === 'human' ? 'humanize' : a, web: web2 && useWeb, webEnabled: web2, researchMode: a === 'search' ? researchDepth : 'quick', researchRequestId: web2 ? researchRequestId : undefined, creditRequestId, context: a === eff || humanizerOnly ? context : { ...context, instructions: withSmartRule(withPersona(a, tone, pj ? pj.instr : '', who())) }, messages: humanizerOnly ? c.messages.slice(-2, -1).map(x => ({ role: x.role, content: x.content })) : NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content })), page: selectedHumanizer ? null : pp.page, images: selectedHumanizer ? [] : pp.images, video: selectedHumanizer ? null : pp.video, audio: selectedHumanizer ? null : pp.audio, intelligence: { review: verifyAnswer || smartLevel === 'ultra' }, think: thinkRequestFlag(smartThink(thinkAsked), a), responseLevel: smartLevel }) },
           { signal: ctl.signal, onWait: t => { m.wait = t; T.detail(tr, 'connect', t); paint(); } });
         r = await request;
       } catch (e) {
@@ -1838,7 +1853,7 @@ async function send(text) {
         try {
           const history = NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content }));
           more = await NP.request(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
-            body: JSON.stringify({ continuation: true, assistant: askAssistant === 'human' ? 'humanize' : askAssistant, web: false, researchMode: 'quick', think: thinkRequestFlag(smartThink(thinkAsked), askAssistant), responseLevel: smartLevel, context, messages: [...history, { role: 'assistant', content: m.content }, { role: 'user', content: 'Your last message was cut off. Continue exactly from the last word you wrote, finishing the sentence and the answer. Do not repeat anything and do not add an introduction.' }], page: null, images: [], video: null, audio: null, intelligence: { review: false } }) },
+            body: JSON.stringify({ tz: TZ, continuation: true, assistant: askAssistant === 'human' ? 'humanize' : askAssistant, web: false, researchMode: 'quick', think: thinkRequestFlag(smartThink(thinkAsked), askAssistant), responseLevel: smartLevel, context, messages: [...history, { role: 'assistant', content: m.content }, { role: 'user', content: 'Your last message was cut off. Continue exactly from the last word you wrote, finishing the sentence and the answer. Do not repeat anything and do not add an introduction.' }], page: null, images: [], video: null, audio: null, intelligence: { review: false } }) },
             { signal: ctl.signal, onWait: t => { m.wait = t; paint(); } });
         } catch (e) { if (e.name === 'AbortError') throw e; break; }
         if (!more.ok) break;

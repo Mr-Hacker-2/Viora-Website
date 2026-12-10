@@ -155,6 +155,14 @@ so change them in one place. Answers are saved to B2 and given to the AI as back
 `login.html?mode=signup` opens the page on the Sign up tab.
 Setup is on the auth server: see `Viora-auth/README.md` for the `B2_*` environment variables.
 
+## Rewards
+
+`rewards.html` (+ `rewards.js`, `assets/x/rewards.css`) is the Rewards page, reached from **More → Rewards** in the chat sidebar (it is not a main nav item). It shows the point counter, the 10,000-point progress bar, the free-year reward card with the claim button, the fire streak, the longest streak and today's status.
+
+All numbers come from the auth server (`GET /api/rewards`); the page can only acknowledge the notification and ask to claim, and the server checks both. `assets/x/rewards-live.js` runs in the chat app: after each answer it reads the state and shows the "+10 Points Earned!" notice the server left. The chat requests send the browser time zone (`tz`) so the server can work out the user's own calendar day. Pure helpers are in `assets/x/rewards-core.js` (tested in `tests/rewards-core.test.mjs`).
+
+The Rewards icon is `assets/rewards-icon.svg`. It is a placeholder drawing: replace that one file (keep the name) with your own artwork and every place updates.
+
 ## The `/test` and `/test/app` pages
 
 `/test` is a preview of a new landing page (`test/index.html`, `landing.css`, `landing.js`). A message typed there is
