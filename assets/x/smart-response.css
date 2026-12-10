@@ -1,0 +1,248 @@
+/* Smart Response selector. Four levels, each with a richer gradient and more motion than the one before.
+   The level is not only visual: app.html adds its rule to the request instructions and sets the
+   think/review flags for that level before it calls /api/chat. */
+
+.sr-wrap { position: relative; display: flex; flex: none; }
+
+.sr-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--ink-2));
+  color: var(--paper);
+  font: 600 12.5px/1 var(--sans);
+  cursor: pointer;
+  transition: border-color .18s, box-shadow .18s, transform .18s;
+}
+.sr-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  transform: translateY(-1px);
+}
+.sr-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
+}
+.sr-name { color: var(--paper); letter-spacing: -.01em; }
+.sr-value { color: var(--muted); font-weight: 600; }
+
+/* the level orb: gradient, glow and motion grow with each level */
+.sr-orb {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 50%;
+  background-size: 200% 200%;
+}
+.sr-btn[data-level="low"] .sr-orb {
+  background-image: linear-gradient(135deg, #8df0b4, #3ecb86);
+  box-shadow: 0 0 10px #4fd68f66;
+  animation: sr-breathe 3.6s ease-in-out infinite;
+}
+.sr-btn[data-level="balanced"] {
+  box-shadow: 0 0 0 1px #4fd6a622, 0 4px 18px #2bd6b01f;
+}
+.sr-btn[data-level="balanced"] .sr-orb {
+  background-image: linear-gradient(135deg, #8df0b4, #43ddc8, #37b6e8);
+  background-size: 300% 300%;
+  box-shadow: 0 0 12px #46dcc066;
+  animation: sr-flow 5s ease-in-out infinite, sr-breathe 4.2s ease-in-out infinite;
+}
+.sr-btn[data-level="max"] {
+  box-shadow: 0 0 0 1px #38c2ff33, 0 6px 22px #38c2ff26;
+}
+.sr-btn[data-level="max"] .sr-orb {
+  background-image: linear-gradient(135deg, #3ff0cf, #38c2ff, #5d7dff);
+  background-size: 300% 300%;
+  box-shadow: 0 0 14px #38c9ff88;
+  animation: sr-flow 2.8s ease-in-out infinite, sr-breathe 2.6s ease-in-out infinite;
+}
+.sr-btn[data-level="ultra"] {
+  box-shadow: 0 0 0 1px #a97bff55, 0 6px 26px #8b5cff33, 0 0 34px #45e6e01f;
+}
+.sr-btn[data-level="ultra"] .sr-orb {
+  background-image: conic-gradient(from 0deg, #7cf3b0, #45e6e0, #4d9dff, #a97bff, #ff7cc8, #7cf3b0);
+  box-shadow: 0 0 16px #9a7bff99, 0 0 26px #45e6e055;
+  animation: sr-spin 5s linear infinite;
+}
+/* the sheen runs across the whole trigger only at Ultra */
+.sr-btn::after {
+  content: "";
+  position: absolute;
+  inset: -40% -10%;
+  background: linear-gradient(105deg, transparent 38%, #ffffff40 48%, #ffffff12 52%, transparent 62%);
+  transform: translateX(-80%);
+  pointer-events: none;
+  opacity: 0;
+}
+.sr-btn[data-level="ultra"]::after {
+  opacity: 1;
+  animation: sr-sheen 3.8s ease-in-out infinite;
+}
+
+/* particles: none at Low, a few at Balanced, more and faster at Max, two dense rings at Ultra */
+.sr-orb::before,
+.sr-orb::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.sr-btn[data-level="balanced"] .sr-orb::before {
+  opacity: .75;
+  background:
+    radial-gradient(circle, #d8fff0 0 1.1px, transparent 1.6px) 15% 25% / 6px 6px no-repeat,
+    radial-gradient(circle, #bff9ff 0 1px, transparent 1.5px) 85% 30% / 5px 5px no-repeat,
+    radial-gradient(circle, #d6fff4 0 1px, transparent 1.5px) 60% 90% / 5px 5px no-repeat;
+  animation: sr-orbit 7s linear infinite;
+}
+.sr-btn[data-level="max"] .sr-orb::before {
+  opacity: .95;
+  background:
+    radial-gradient(circle, #e6fffb 0 1.2px, transparent 1.7px) 12% 22% / 6px 6px no-repeat,
+    radial-gradient(circle, #c8f6ff 0 1.1px, transparent 1.6px) 88% 26% / 6px 6px no-repeat,
+    radial-gradient(circle, #e0fbff 0 1px, transparent 1.5px) 72% 88% / 5px 5px no-repeat,
+    radial-gradient(circle, #d6efff 0 1px, transparent 1.5px) 22% 84% / 5px 5px no-repeat;
+  animation: sr-orbit 4.6s linear infinite;
+}
+.sr-btn[data-level="max"] .sr-orb::after {
+  opacity: .8;
+  background:
+    radial-gradient(circle, #ffffff 0 1px, transparent 1.4px) 30% 8% / 4px 4px no-repeat,
+    radial-gradient(circle, #bff4ff 0 1px, transparent 1.4px) 90% 60% / 4px 4px no-repeat,
+    radial-gradient(circle, #cfeaff 0 1px, transparent 1.4px) 8% 62% / 4px 4px no-repeat;
+  animation: sr-orbit 6.4s linear infinite reverse;
+}
+.sr-btn[data-level="ultra"] .sr-orb::before {
+  opacity: 1;
+  background:
+    radial-gradient(circle, #ffffff 0 1.2px, transparent 1.7px) 10% 20% / 6px 6px no-repeat,
+    radial-gradient(circle, #c9ffe0 0 1.1px, transparent 1.6px) 90% 22% / 6px 6px no-repeat,
+    radial-gradient(circle, #c9f4ff 0 1px, transparent 1.5px) 82% 80% / 5px 5px no-repeat,
+    radial-gradient(circle, #e6d8ff 0 1px, transparent 1.5px) 24% 90% / 5px 5px no-repeat,
+    radial-gradient(circle, #ffd6ee 0 1px, transparent 1.5px) 50% 4% / 5px 5px no-repeat;
+  animation: sr-orbit 4s linear infinite;
+  filter: drop-shadow(0 0 3px #fff8);
+}
+.sr-btn[data-level="ultra"] .sr-orb::after {
+  opacity: .9;
+  background:
+    radial-gradient(circle, #fff 0 1px, transparent 1.4px) 20% 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #bfffe6 0 1px, transparent 1.4px) 78% 46% / 4px 4px no-repeat,
+    radial-gradient(circle, #cfd8ff 0 1px, transparent 1.4px) 42% 92% / 4px 4px no-repeat,
+    radial-gradient(circle, #ffcfe9 0 1px, transparent 1.4px) 96% 70% / 4px 4px no-repeat;
+  animation: sr-orbit 6.6s linear infinite reverse;
+}
+
+/* menu */
+.sr-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+  width: min(320px, calc(100vw - 20px));
+  max-height: min(62vh, 360px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink-2) 98%, transparent);
+  box-shadow: 0 24px 60px #0006;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.sr-menu[hidden] { display: none; }
+.sr-head {
+  display: grid;
+  gap: 2px;
+  margin: 4px 8px 8px;
+  color: var(--paper);
+  font: 650 12px/1.2 var(--sans);
+}
+.sr-head span { color: var(--muted); font-size: 11px; font-weight: 500; }
+.sr-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sr-opt:hover,
+.sr-opt:focus-visible {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  outline: none;
+}
+.sr-opt[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sr-dot {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 50%;
+  background-size: 200% 200%;
+}
+.sr-opt[data-level="low"] .sr-dot {
+  background-image: linear-gradient(135deg, #8df0b4, #3ecb86);
+  box-shadow: 0 0 8px #4fd68f55;
+}
+.sr-opt[data-level="balanced"] .sr-dot {
+  background-image: linear-gradient(135deg, #8df0b4, #43ddc8, #37b6e8);
+  box-shadow: 0 0 9px #46dcc055;
+}
+.sr-opt[data-level="max"] .sr-dot {
+  background-image: linear-gradient(135deg, #3ff0cf, #38c2ff, #5d7dff);
+  box-shadow: 0 0 10px #38c9ff77;
+}
+.sr-opt[data-level="ultra"] .sr-dot {
+  background-image: conic-gradient(from 0deg, #7cf3b0, #45e6e0, #4d9dff, #a97bff, #ff7cc8, #7cf3b0);
+  box-shadow: 0 0 10px #9a7bff88, 0 0 18px #45e6e044;
+  animation: sr-spin 6s linear infinite;
+}
+.sr-copy b { display: block; color: var(--paper); font: 600 13px/1.2 var(--sans); }
+.sr-copy small { display: block; margin-top: 2px; color: var(--muted); font: 400 11.5px/1.35 var(--sans); }
+
+@keyframes sr-breathe {
+  50% { filter: brightness(1.16); opacity: .88; }
+}
+@keyframes sr-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes sr-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes sr-orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes sr-sheen {
+  0%, 52% { transform: translateX(-80%); }
+  78%, 100% { transform: translateX(80%); }
+}
+
+@media (max-width: 600px) {
+  .sr-name { display: none; }
+  .sr-btn { height: 32px; gap: 6px; padding: 0 9px 0 7px; }
+  .sr-orb { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-btn,
+  .sr-btn::after,
+  .sr-orb,
+  .sr-orb::before,
+  .sr-orb::after,
+  .sr-opt .sr-dot { animation: none !important; }
+}
