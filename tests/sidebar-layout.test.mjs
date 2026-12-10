@@ -6,6 +6,14 @@ import { readFile } from 'node:fs/promises';
 // the rest of the menu in the page code, so keyboard focus ended where the eye did.
 const pages = ['app.html', 'test/index.html'];
 
+test('the app look loads through writing.css', async () => {
+  const writing = await readFile(new URL('../assets/x/writing.css', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(writing, /@import url\("new-look\.css\?v=[^"]+"\);/, 'writing.css imports the new look');
+  assert.match(app, /<link rel="stylesheet" href="assets\/x\/writing\.css">/, 'app.html loads writing.css');
+  await readFile(new URL('../assets/x/new-look.css', import.meta.url), 'utf8');
+});
+
 for (const page of pages) {
   test(`${page}: 264px rail and the account row last in the page code`, async () => {
     const html = await readFile(new URL('../' + page, import.meta.url), 'utf8');
