@@ -155,12 +155,16 @@ so change them in one place. Answers are saved to B2 and given to the AI as back
 `login.html?mode=signup` opens the page on the Sign up tab.
 Setup is on the auth server: see `Viora-auth/README.md` for the `B2_*` environment variables.
 
-## The `/test` page
+## The `/test` and `/test/app` pages
 
-`test/index.html` is the development copy of `app.html`. It is the same chat code with four different head lines: a
+`/test` is a preview of a new landing page (`test/index.html`, `landing.css`, `landing.js`). A message typed there is
+saved in the browser (`assets/x/prompt-handoff.js`), the visitor signs up, and the chat opens with the message ready
+to send.
+
+`test/app/index.html` is the development copy of `app.html`. It is the same chat code with four different head lines: a
 `<base href="/">`, a `noindex` robots tag, a "(test)" title, and `/test/new-look.css`. `tests/test-route.test.mjs`
-guards that: it fails if `/test` loses a line that `app.html` has, if it gains anything except those four lines, or if
-the inline chat module differs from production. Production is never redirected to `/test`.
+guards that: it fails if `/test/app` loses a line that `app.html` has, if it gains anything except those four lines, or if
+the inline chat module differs from production. Production is never redirected to `/test/app`.
 
-Changes tried on `/test` first must be copied to `app.html` before release; the test tells you when the two pages
+Changes tried on `/test/app` first must be copied to `app.html` before release; the test tells you when the two pages
 drift apart.
