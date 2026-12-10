@@ -7,50 +7,76 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Planner — Viora</title>
 <link rel="icon" href="assets/icon-128.png">
+<link rel="stylesheet" href="assets/x/accent.css">
+<script src="assets/x/prefs.js"></script>
 <link rel="stylesheet" href="planner.css">
 <link rel="stylesheet" href="planner-runtime.css">
 <script type="module" src="planner.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></symbol>
+<symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-upcoming" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M3 6a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M8 2v4M16 2v4"/></symbol>
+<symbol id="i-important" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+<symbol id="i-completed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-archived" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+</defs></svg>
 <div id="planner-loading" class="planner-loading" role="status" aria-live="polite"><span class="planner-spinner" aria-hidden="true"></span><strong>Opening your Planner…</strong><small>Checking your account and saved workspace.</small></div>
 <div id="signin-gate" class="gate" hidden>
   <div class="gate-card"><a class="brand" href="index.html"><span class="orb"></span>Viora</a><p class="eyebrow">YOUR WORKSPACE</p><h1>Sign in to Planner</h1><p>Planner data is private to your Viora account and syncs through Viora’s server.</p><a class="button primary" href="login.html">Continue with Google</a></div>
 </div>
 <div class="app" id="planner-app" hidden>
   <aside class="sidebar" id="sidebar">
-    <div class="brand-row"><a class="brand" href="app.html"><span class="orb"></span>Viora</a><button class="icon-button mobile-close" id="close-sidebar" aria-label="Close navigation">×</button></div>
-    <a class="back-chat" href="app.html"><span>←</span> Back to AI Chat</a>
-    <div class="workspace-label">WORKSPACE <button id="add-project" class="tiny-add" title="Create project" aria-label="Create project">＋</button></div>
+    <div class="brand-row"><a class="brand" href="app.html"><span class="orb"></span>Viora</a><button class="icon-button mobile-close" id="close-sidebar" aria-label="Close navigation"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <a class="back-chat" href="app.html"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back to AI Chat</a>
+    <div class="workspace-label">WORKSPACE <button id="add-project" class="tiny-add" title="Create project" aria-label="Create project"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
     <div class="side-scroll">
       <div id="project-tree" class="project-tree"></div>
       <div class="sidebar-rule"></div>
       <p class="folder-label">MY PLANNER</p>
-      <button class="side-link" data-view="dashboard"><span>◈</span> Overview</button>
-      <button class="side-link" data-view="my-tasks"><span>☷</span> My tasks</button>
-      <button class="side-link" data-view="today"><span>◷</span> Today</button>
-      <button class="side-link" data-view="upcoming"><span>↗</span> Upcoming</button>
-      <button class="side-link" data-view="calendar"><span>▦</span> Calendar</button>
-      <button class="side-link" data-view="important"><span>✦</span> Important</button>
-      <button class="side-link" data-view="completed"><span>✓</span> Completed</button>
-      <button class="side-link" data-view="archived"><span>⌑</span> Archived</button>
-      <button class="side-link" data-view="focus"><span>◉</span> Focus</button>
-      <button class="side-link" data-view="activity"><span>◷</span> Activity</button>
+      <button class="side-link" data-view="dashboard"><svg class="i" aria-hidden="true"><use href="#i-overview"/></svg><b class="lbl">Overview</b><em class="count" data-count="dashboard" hidden></em></button>
+      <button class="side-link" data-view="my-tasks"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg><b class="lbl">My tasks</b><em class="count" data-count="my-tasks" hidden></em></button>
+      <button class="side-link" data-view="today"><svg class="i" aria-hidden="true"><use href="#i-today"/></svg><b class="lbl">Today</b><em class="count" data-count="today" hidden></em></button>
+      <button class="side-link" data-view="upcoming"><svg class="i" aria-hidden="true"><use href="#i-upcoming"/></svg><b class="lbl">Upcoming</b><em class="count" data-count="upcoming" hidden></em></button>
+      <button class="side-link" data-view="calendar"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><b class="lbl">Calendar</b><em class="count" data-count="calendar" hidden></em></button>
+      <button class="side-link" data-view="important"><svg class="i" aria-hidden="true"><use href="#i-important"/></svg><b class="lbl">Important</b><em class="count" data-count="important" hidden></em></button>
+      <button class="side-link" data-view="completed"><svg class="i" aria-hidden="true"><use href="#i-completed"/></svg><b class="lbl">Completed</b><em class="count" data-count="completed" hidden></em></button>
+      <button class="side-link" data-view="archived"><svg class="i" aria-hidden="true"><use href="#i-archived"/></svg><b class="lbl">Archived</b><em class="count" data-count="archived" hidden></em></button>
+      <button class="side-link" data-view="focus"><svg class="i" aria-hidden="true"><use href="#i-focus"/></svg><b class="lbl">Focus</b><em class="count" data-count="focus" hidden></em></button>
+      <button class="side-link" data-view="activity"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><b class="lbl">Activity</b><em class="count" data-count="activity" hidden></em></button>
     </div>
-    <div class="sidebar-foot"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Connecting…</span><button id="sign-out" class="side-signout">Sign out</button></div>
+    <div class="sidebar-foot"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Connecting…</span><button id="theme-toggle" class="side-signout" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme">Theme</button><button id="sign-out" class="side-signout">Sign out</button></div>
   </aside>
   <main class="main">
     <header class="topbar">
-      <button class="icon-button menu-button" id="menu-button" aria-label="Open navigation">☰</button>
+      <button class="icon-button menu-button" id="menu-button" aria-label="Open navigation"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <div class="crumb"><span>Workspace</span><b>/</b><strong id="current-crumb">Overview</strong></div>
       <time class="planner-live-clock" id="planner-live-clock" aria-label="Current date and time"></time>
-      <div class="top-actions"><span class="flash-chip"><i></i> Viora Flash connected</span><button class="button ghost open-ai" id="open-ai">Ask Flash</button><button class="button primary" id="new-task">＋ New task</button></div>
+      <div class="top-actions"><button class="button ghost" id="show-keys" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg class="i" aria-hidden="true"><use href="#i-keys"/></svg></button><button class="button ghost open-ai" id="open-ai" type="button" title="Ask Flash (A)"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg><span>Ask Flash</span></button><button class="button primary" id="new-task" title="New task (N)"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New task</span></button></div>
     </header>
     <div class="content">
       <section class="page-head">
         <div><p class="eyebrow" id="head-eyebrow">YOUR PRODUCTIVITY, IN FOCUS</p><h1 id="page-title">Good work starts with a plan.</h1><p class="subhead" id="page-subtitle">A clear view of what’s moving, what’s next, and where Viora can help.</p></div>
-        <div class="head-actions"><button class="button ghost" id="refresh">↻ Refresh</button></div>
+        <div class="head-actions"><button class="button ghost" id="refresh" title="Reload from your account"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button></div>
       </section>
       <div id="notice" class="notice" role="status" hidden></div>
+      <form class="quick-add" id="quick-add" autocomplete="off"><span class="qa-icon"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span><input id="quick-input" maxlength="260" placeholder="Add a task. Try “Finish lab report friday !high #school”" aria-label="Quick add a task" aria-describedby="quick-hint"><small class="qa-hint" id="quick-hint" aria-live="polite"></small><button class="button primary small" type="submit">Add</button></form>
       <div class="reminder-banner"><span><strong>Reminders on this device</strong><small id="reminder-next" role="status"></small><small id="reminder-permission">Notifications appear while Planner is open in this browser.</small></span><button class="button ghost" id="enable-reminders" type="button">Enable notifications</button></div>
       <section id="dashboard-view" class="view">
         <div class="stats-grid">
@@ -81,22 +107,23 @@
       <section id="activity-view" class="view" hidden><section class="panel"><div class="panel-head"><div><p class="eyebrow">WORKSPACE HISTORY</p><h2>Recent activity</h2></div></div><div id="activity-list" class="activity-list"></div></section></section>
       <section id="focus-view" class="view" hidden><section class="panel focus-panel"><div class="panel-head"><div><p class="eyebrow">SINGLE TASK MODE</p><h2>Focus session</h2><p class="muted">Choose one task and start a timer. Time is added when the session ends.</p></div></div><label class="focus-picker">Choose a task<select id="focus-task"></select></label><div id="focus-task-card" class="focus-task-card"></div><div class="focus-clock" id="focus-clock" aria-live="polite">25:00</div><div class="focus-controls"><select id="focus-length" aria-label="Focus session length"><option value="25">25 minute focus</option><option value="50">50 minute focus</option><option value="15">15 minute focus</option></select><button class="button primary" id="focus-start">Start focus</button><button class="button ghost" id="focus-reset">Reset</button></div><p id="focus-note" class="muted" role="status">Timer only runs while this Planner page is open.</p></section></section>
     </div>
+    <div class="bulk-bar" id="bulk-bar" role="toolbar" aria-label="Actions for selected tasks" hidden><strong id="bulk-count"></strong><span class="bulk-actions"><button class="button small" type="button" data-bulk="complete">Complete</button><button class="button small" type="button" data-bulk="important">Star</button><button class="button small" type="button" data-bulk="archive">Archive</button><button class="button small danger-button" type="button" data-bulk="delete">Delete</button><button class="button small ghost" type="button" data-bulk="clear">Clear</button></span></div>
   </main>
   <aside class="ai-panel" id="ai-panel">
-    <div class="ai-head"><div class="ai-orb"><span></span></div><div><p class="eyebrow">VIORA FLASH</p><h2>Planner assistant</h2><small id="selected-count">Your workspace is ready</small></div><button id="close-ai" class="icon-button ai-close" aria-label="Close assistant">×</button></div>
-    <div id="ai-messages" class="ai-messages"><div class="ai-message assistant"><span class="ai-avatar">✦</span><p>I can organize tasks, build project plans, find deadlines, and make updates in your workspace. Tell me what you need.</p></div></div>
+    <div class="ai-head"><div class="ai-orb"><span></span></div><div><p class="eyebrow">VIORA FLASH</p><h2>Planner assistant</h2><small id="selected-count">Your workspace is ready</small></div><button id="close-ai" class="icon-button ai-close" aria-label="Close assistant"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="ai-messages" class="ai-messages"><div class="ai-message assistant"><span class="ai-avatar"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg></span><p>I can organize tasks, build project plans, find deadlines, and make updates in your workspace. Tell me what you need.</p></div></div>
     <div class="ai-suggestions"><button data-prompt="What should I focus on today?">Plan my day</button><button data-prompt="Summarize overdue tasks and suggest next steps.">Review overdue</button></div>
-    <form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="2" placeholder="Ask Viora to update your Planner…" aria-label="Message Viora Flash"></textarea><button class="send-button" id="ai-send" type="submit" aria-label="Send to Viora Flash">↑</button></form>
+    <form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="2" placeholder="Ask Viora to update your Planner…" aria-label="Message Viora Flash"></textarea><button class="send-button" id="ai-send" type="submit" aria-label="Send to Viora Flash"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <p class="ai-foot">Actions run on your account. Deletions always ask first.</p>
   </aside>
 </div>
 <dialog id="project-dialog" class="dialog">
-  <form id="project-form" method="dialog"><header class="dialog-head"><div><p class="eyebrow">WORKSPACE</p><h2>New project</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Close">×</button></header><label>Project name<input name="name" required maxlength="180" placeholder="e.g. Science Fair"></label><label>Folder<input name="folder" maxlength="180" placeholder="e.g. School"></label><label>Description<textarea name="description" rows="3" maxlength="8000" placeholder="What does success look like?"></textarea></label><footer><button class="button ghost" value="cancel" formnovalidate>Cancel</button><button class="button primary" id="save-project" value="save">Create project</button></footer></form>
+  <form id="project-form" method="dialog"><header class="dialog-head"><div><p class="eyebrow">WORKSPACE</p><h2>New project</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Close">×</button></header><label>Project name<input name="name" required maxlength="180" placeholder="e.g. Science Fair" autofocus></label><label>Folder<input name="folder" maxlength="180" placeholder="e.g. School"></label><label>Description<textarea name="description" rows="3" maxlength="8000" placeholder="What does success look like?"></textarea></label><footer><button class="button ghost" value="cancel" formnovalidate>Cancel</button><button class="button primary" id="save-project" value="save">Create project</button></footer></form>
 </dialog>
 <dialog id="task-dialog" class="dialog task-dialog">
   <form id="task-form" method="dialog"><header class="dialog-head"><div><p class="eyebrow" id="task-kicker">TASK DETAILS</p><h2 id="task-dialog-title">New task</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Close">×</button></header>
     <div class="task-fields">
-      <label class="wide">Task name<input name="title" required maxlength="180" placeholder="What needs to get done?"></label>
+      <label class="wide">Task name<input name="title" required maxlength="180" placeholder="What needs to get done?" autofocus></label>
       <label>Project<select name="projectId" required></select></label><label>List<select name="listId"></select></label>
       <label>Parent task<select name="parentId"><option value="">No parent (top-level)</option></select></label>
       <label>Status<select name="status"><option value="todo">To do</option><option value="in_progress">In progress</option><option value="review">Review</option><option value="completed">Completed</option></select></label>
@@ -121,6 +148,9 @@
     <footer><span id="task-save-note" class="muted"></span><button class="button ghost" value="cancel" formnovalidate>Cancel</button><button class="button primary" id="save-task" value="save">Save task</button></footer>
   </form>
 </dialog>
+<dialog id="keys-dialog" class="dialog keys-dialog"><form method="dialog"><header class="dialog-head"><div><p class="eyebrow">PLANNER</p><h2>Keyboard shortcuts</h2></div><button class="icon-button" value="cancel" formnovalidate aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <dl class="keys-list"><div><dt><kbd>N</kbd></dt><dd>New task</dd></div><div><dt><kbd>Q</kbd></dt><dd>Quick add a task</dd></div><div><dt><kbd>/</kbd></dt><dd>Search tasks</dd></div><div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>List, Board, Calendar, Timeline</dd></div><div><dt><kbd>A</kbd></dt><dd>Ask Viora Flash</dd></div><div><dt><kbd>G</kbd> then <kbd>O</kbd> <kbd>M</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>C</kbd> <kbd>I</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>A</kbd></dt><dd>Go to Overview, My tasks, Today, Upcoming, Calendar, Important, Done, Focus, Activity</dd></div><div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div></dl>
+  <footer><button class="button primary" value="cancel" formnovalidate>Done</button></footer></form></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="assets/x/site-notices.js" defer></script>
 </body>
