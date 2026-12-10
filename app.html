@@ -270,7 +270,7 @@ button,a,input,textarea,select{outline-offset:3px}
 #shell{grid-template-columns:minmax(0,1fr)!important}
 .bar{border-bottom:1px solid var(--viora-border)!important}
 @media(min-width:980px){
- #shell{grid-template-columns:252px minmax(0,1fr)!important}
+ #shell{grid-template-columns:264px minmax(0,1fr)!important}
  #shell.no-left{grid-template-columns:minmax(0,1fr)!important}
  #sh-left{display:flex!important;flex-direction:column;position:relative!important;inset:auto!important;width:auto!important;max-width:none!important;height:100%!important;z-index:1!important;overflow:auto!important;padding:22px 16px!important;border:0!important;border-right:1px solid var(--viora-border)!important;border-radius:0!important;background:color-mix(in srgb,var(--ink-2) 78%,var(--ink))!important;box-shadow:none!important}
  #shell.no-left #sh-left{display:none!important}
@@ -304,7 +304,7 @@ html,body{min-width:320px;overflow-x:hidden}
 button,select,input,textarea{touch-action:manipulation}
 button:disabled{cursor:not-allowed;opacity:.55}
 @media(min-width:980px){
- #shell{grid-template-columns:252px minmax(0,1fr)!important}
+ #shell{grid-template-columns:264px minmax(0,1fr)!important}
  #sh-left{min-width:0}
  #sh-center>.thread{padding-top:clamp(18px,3vh,34px)!important}
  .composer{padding-bottom:max(16px,env(safe-area-inset-bottom))!important}
@@ -560,14 +560,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
 <div id="shell">
 <aside id="sh-left">
   <div class="sh-logo"><img src="assets/mark.png" alt="" width="26" height="26"><span>Viora AI</span><button type="button" class="sh-collapse sh-new" id="new-thread" title="New conversation" aria-label="New conversation" data-ic="plus"></button><button type="button" class="sh-collapse" id="sh-collapse" title="Hide sidebar" aria-label="Hide sidebar" data-ic="panel"></button></div>
-  <div class="sh-user"><span class="sh-av" id="av" role="button" tabindex="0" title="Account menu" aria-label="Account menu"></span><span class="sh-uname" id="nm"></span><button type="button" id="sh-gear" class="sh-gear" title="Settings" aria-label="Settings" data-ic="gear"></button></div>
-  <div id="umenu" class="sheet" hidden>
-    <a class="sheet-action" href="index.html" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Viora home</span></span></a>
-    <a class="sheet-action" href="mobile.html" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Install Viora on phone</span><span class="sheet-sub">Add the website to your Home Screen</span></span></a>
-    <a class="sheet-action" href="install.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Get the browser extension</span></span></a>
-    <button type="button" class="sheet-action" id="open-settings"><span class="sheet-copy"><span class="sheet-title">Settings</span></span></button>
-    <button type="button" class="sheet-action" id="out"><span class="sheet-copy"><span class="sheet-title">Sign out</span></span></button>
-  </div>
   <input id="sh-search" class="sh-search" type="search" placeholder="Search chats…" aria-label="Search chats and messages" autocomplete="off" spellcheck="false">
   <h6>FEATURES</h6>
   <nav class="sh-nav">
@@ -582,6 +574,14 @@ button:disabled{cursor:not-allowed;opacity:.55}
   <div id="sh-hist" class="sh-hist"></div>
   <div class="sh-invite"><b>Viora on your phone</b><small>Install this website like an app. No browser extension needed.</small><button type="button" id="sh-invite">Set up phone app</button></div>
   <button type="button" class="sh-signout" id="side-out" data-ic="logout"> Sign out</button>
+  <div class="sh-user"><span class="sh-av" id="av" role="button" tabindex="0" title="Account menu" aria-label="Account menu"></span><span class="sh-uname" id="nm"></span><button type="button" id="sh-gear" class="sh-gear" title="Settings" aria-label="Settings" data-ic="gear"></button></div>
+  <div id="umenu" class="sheet" hidden>
+    <a class="sheet-action" href="index.html" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Viora home</span></span></a>
+    <a class="sheet-action" href="mobile.html" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Install Viora on phone</span><span class="sheet-sub">Add the website to your Home Screen</span></span></a>
+    <a class="sheet-action" href="install.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span class="sheet-copy"><span class="sheet-title">Get the browser extension</span></span></a>
+    <button type="button" class="sheet-action" id="open-settings"><span class="sheet-copy"><span class="sheet-title">Settings</span></span></button>
+    <button type="button" class="sheet-action" id="out"><span class="sheet-copy"><span class="sheet-title">Sign out</span></span></button>
+  </div>
 </aside>
 <div id="sh-center">
   <header class="bar">
