@@ -33,3 +33,18 @@ test('Cancel and × never save: both dialog submit handlers return early for the
   const project = js.slice(js.indexOf("$('#project-form').addEventListener('submit'"), js.indexOf("$('#project-form').addEventListener('submit'") + 260);
   assert.match(project, /event\.submitter[^;]*value\s*===\s*'cancel'\)return;event\.preventDefault\(\)/, 'project submit must return for cancel before preventDefault');
 });
+
+test('planner.js never reads .length from a single-element $() lookup', () => {
+  // $('dialog[open]') is one element or null. Reading .length from it threw on every focus and every 60s refresh while no dialog was open,
+  // so the page never refreshed itself.
+  assert.doesNotMatch(js, /(?<!\$)\$\('[^']*'\)\.length/);
+});
+
+test('planner quick add, done toggles, bulk actions and shortcuts are wired to real elements', () => {
+  for (const id of ['quick-add', 'quick-input', 'quick-hint', 'bulk-bar', 'bulk-count', 'keys-dialog', 'theme-toggle']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  for (const kind of ['complete', 'important', 'archive', 'delete', 'clear']) assert.match(html, new RegExp('data-bulk="' + kind + '"'), kind);
+  assert.match(js, /from '\.\/assets\/x\/planner-quickadd\.js'/);
+  assert.match(js, /data-toggle-done/);
+  // the page uses the shared Viora theme and accent system
+  assert.match(html, /assets\/x\/accent\.css/); assert.match(html, /assets\/x\/prefs\.js/);
+});

@@ -1,4 +1,5 @@
 import { scanReminders, seenStore, reminderKey, describeNext } from './assets/x/planner-reminders.js';
+import { parseQuickAdd, describeQuickAdd } from './assets/x/planner-quickadd.js';
 (() => {
 'use strict';
 const API = 'https://viora-auth-website.onrender.com';
@@ -24,6 +25,15 @@ function statusName(value) { return ({todo:'To do',in_progress:'In progress',rev
 function priorityName(value) { return ({urgent:'Urgent',high:'High',normal:'Normal',low:'Low'})[value] || 'Normal'; }
 function projectById(id) { return state.projects.find(p => p.id === id); }
 function taskById(id) { return state.tasks.find(t => t.id === id); }
+const isDone = task => task.status === 'completed';
+const isOverdue = task => !isDone(task) && !!task.dueDate && task.dueDate < today();
+const isSoon = task => !isDone(task) && !!task.dueDate && task.dueDate >= today() && task.dueDate <= localDate(new Date(Date.now() + 2 * 864e5));
+function doneToggle(task) { const on = isDone(task); return '<button type="button" class="done-toggle' + (on ? ' on' : '') + '" data-toggle-done="' + esc(task.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Mark not done: ' : 'Mark done: ') + esc(task.title) + '"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button>'; }
+async function toggleDone(id) {
+  const task = taskById(id); if (!task) return;
+  try { await runActions([{ type: 'update_task', taskId: id, status: isDone(task) ? 'todo' : 'completed' }]); }
+  catch (error) { toast(error.message); }
+}
 async function request(path, options = {}) {
   const timeoutMs = options.timeoutMs || (path === '/api/planner/assistant' ? 70000 : path.includes('/attachments') ? 45000 : options.method ? 45000 : 22000);
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -176,6 +186,7 @@ function showView() {
   else if (view === 'focus') { $('#page-title').textContent = 'Make space for focused work.'; $('#page-subtitle').textContent = 'Choose a task, set a session, and keep your attention on one thing.'; $('#head-eyebrow').textContent = 'FOCUS MODE'; }
   else { $('#page-title').textContent = title; $('#page-subtitle').textContent = project?.description || 'Plan the work, see the progress, and keep every next step in view.'; $('#head-eyebrow').textContent = currentList ? 'TASK LIST' : (project?.folder || 'PROJECT'); }
   $('#add-list').hidden = view !== 'project';
+  $('#quick-add').hidden = view === 'activity' || view === 'focus';
   $('#calendar-scale-wrap').hidden = view !== 'calendar' && mode !== 'calendar';
   if (view === 'calendar') mode = 'calendar';
   if (view === 'focus') renderFocus();
@@ -183,7 +194,7 @@ function showView() {
   renderSidebar();
 }
 function renderTaskMini(task) {
-  return '<div class="task-row"><span class="task-indicator ' + esc(task.priority) + '"></span><div class="task-copy"><strong><button class="task-open-link" data-open-task="' + esc(task.id) + '">' + esc(task.title) + '</button></strong><small>' + esc(taskProjectName(task)) + ' · ' + esc(statusName(task.status)) + '</small></div><span class="task-date">' + esc(dateLabel(task.dueDate)) + '</span></div>';
+  return '<div class="task-row"><span class="task-indicator ' + esc(task.priority) + '"></span><div class="task-copy"><strong><button class="task-open-link" data-open-task="' + esc(task.id) + '">' + esc(task.title) + '</button></strong><small>' + esc(taskProjectName(task)) + ' · ' + esc(statusName(task.status)) + '</small></div><span class="task-date' + (isOverdue(task) ? ' overdue' : '') + '">' + esc(dateLabel(task.dueDate)) + '</span></div>';
 }
 function renderDashboard() {
   const tasks = state.tasks.filter(t => !t.archived), day = today(), active = tasks.filter(t => t.status !== 'completed');
@@ -237,7 +248,7 @@ function renderList() {
   let rows = '';
   for (const task of tasks) {
     const tags = (task.tags || []).slice(0,3).map(tag => '<span class="tag">' + esc(tag) + '</span>').join(' ');
-    rows += '<tr draggable="true" data-drag-task="' + esc(task.id) + '"><td class="row-select"><input class="table-check select-task" type="checkbox" aria-label="Select ' + esc(task.title) + '" data-select-task="' + esc(task.id) + '"' + (selected.has(task.id) ? ' checked' : '') + '></td><td class="task-title-cell ' + (task.parentId ? 'task-subtask' : '') + '">' + (task.parentId ? '<span class="task-subtask-marker">↳ </span>' : '') + '<span class="inline-title" contenteditable="true" spellcheck="false" role="textbox" aria-label="Edit task title" data-inline-title="' + esc(task.id) + '">' + esc(task.title) + '</span><button class="task-open-link task-detail-link" data-open-task="' + esc(task.id) + '" aria-label="Open task details">↗</button>' + (task.important ? '<span class="important-mark" title="Important">✦</span>' : '') + '</td><td>' + esc(taskProjectName(task)) + ' / ' + esc(taskListName(task)) + '</td><td>' + statusCell(task.status) + '</td><td>' + priorityCell(task.priority) + '</td><td>' + esc(task.category || task.assignee || '—') + '</td><td>' + esc(dateLabel(task.dueDate)) + '</td><td>' + tags + '</td></tr>';
+    rows += '<tr draggable="true" data-drag-task="' + esc(task.id) + '" class="' + (isDone(task) ? 'is-done ' : '') + (selected.has(task.id) ? 'is-selected' : '') + '"><td class="row-select"><input class="table-check select-task" type="checkbox" aria-label="Select ' + esc(task.title) + '" data-select-task="' + esc(task.id) + '"' + (selected.has(task.id) ? ' checked' : '') + '></td><td class="task-title-cell ' + (task.parentId ? 'task-subtask' : '') + '"><div class="title-wrap">' + doneToggle(task) + (task.parentId ? '<span class="task-subtask-marker">↳</span>' : '') + '<span class="inline-title" contenteditable="true" spellcheck="false" role="textbox" aria-label="Edit task title" data-inline-title="' + esc(task.id) + '">' + esc(task.title) + '</span><button class="task-open-link task-detail-link" data-open-task="' + esc(task.id) + '" aria-label="Open task details">↗</button>' + (task.important ? '<span class="important-mark" title="Important">★</span>' : '') + '</div></td><td>' + esc(taskProjectName(task)) + ' / ' + esc(taskListName(task)) + '</td><td>' + statusCell(task.status) + '</td><td>' + priorityCell(task.priority) + '</td><td>' + esc(task.category || task.assignee || '—') + '</td><td class="due-cell ' + (isOverdue(task) ? 'overdue' : isSoon(task) ? 'soon' : '') + '">' + esc(dateLabel(task.dueDate)) + '</td><td>' + tags + '</td></tr>';
   }
   $('#list-view').innerHTML = '<table class="list-table"><thead><tr><th></th><th><button class="sort-button" data-sort="title">Task</button></th><th>Project / list</th><th>Status</th><th><button class="sort-button" data-sort="priority">Priority</button></th><th>Category / assignee</th><th><button class="sort-button" data-sort="dueDate">Due</button></th><th>Tags</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
@@ -246,7 +257,7 @@ function renderBoard() {
   const tasks = filteredTasks();
   $('#board-view').innerHTML = '<div class="board">' + statuses.map(status => {
     const items = tasks.filter(t => t.status === status);
-    return '<section class="board-column" data-drop-status="' + status + '"><header class="column-head"><h3>' + esc(statusName(status)) + '</h3><span>' + items.length + '</span></header>' + items.map(task => '<article class="board-card" draggable="true" data-drag-task="' + esc(task.id) + '"><div class="board-card-select"><input class="table-check select-task" type="checkbox" aria-label="Select task for Viora" data-select-task="' + esc(task.id) + '"' + (selected.has(task.id) ? ' checked' : '') + '></div><button class="task-open-link" data-open-task="' + esc(task.id) + '"><strong>' + esc(task.title) + '</strong></button><div class="card-meta">' + priorityCell(task.priority) + (task.dueDate ? '<span class="tag">' + esc(dateLabel(task.dueDate)) + '</span>' : '') + '</div></article>').join('') + '</section>';
+    return '<section class="board-column" data-drop-status="' + status + '"><header class="column-head"><h3>' + esc(statusName(status)) + '</h3><span>' + items.length + '</span></header>' + items.map(task => '<article class="board-card' + (isDone(task) ? ' is-done' : '') + '" draggable="true" data-drag-task="' + esc(task.id) + '">' + doneToggle(task) + '<button class="task-open-link" data-open-task="' + esc(task.id) + '"><strong>' + esc(task.title) + '</strong></button><div class="board-card-select"><input class="table-check select-task" type="checkbox" aria-label="Select task for Viora" data-select-task="' + esc(task.id) + '"' + (selected.has(task.id) ? ' checked' : '') + '></div><div class="card-meta">' + priorityCell(task.priority) + (task.dueDate ? '<span class="tag"' + (isOverdue(task) ? ' style="color:var(--bad)"' : '') + '>' + esc(dateLabel(task.dueDate)) + '</span>' : '') + '</div></article>').join('') + '</section>';
   }).join('') + '</div>';
 }
 function renderCalendar() {
@@ -264,7 +275,7 @@ function renderCalendar() {
     const date = new Date(start); date.setDate(start.getDate()+i); const key = localDate(date);
     const items = tasks.filter(task => (task.dueDate || String(task.scheduledAt || '').slice(0,10)) === key).sort((a,b)=>String(a.scheduledAt||'').localeCompare(String(b.scheduledAt||'')));
     const dateText = calendarScale === 'day' ? date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}) : date.getDate();
-    days += '<div class="cal-day' + (calendarScale === 'month' && date.getMonth() !== month ? ' muted' : '') + (key === today() ? ' today' : '') + '" data-schedule-date="' + key + '"><span class="cal-date">' + esc(dateText) + '</span>' + items.map(task => '<button draggable="true" class="cal-task ' + esc(task.priority) + '" data-drag-task="' + esc(task.id) + '" data-open-task="' + esc(task.id) + '" title="' + esc(task.title) + '">' + (task.scheduledAt ? '<small>' + esc(new Date(task.scheduledAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})) + '</small> ' : '') + esc(task.title) + '</button>').join('') + (items.length ? '' : '<span class="calendar-empty">Drop a task here to schedule it</span>') + '</div>';
+    days += '<div class="cal-day' + (calendarScale === 'month' && date.getMonth() !== month ? ' muted' : '') + (key === today() ? ' today' : '') + '" data-schedule-date="' + key + '"><span class="cal-date">' + esc(dateText) + '</span>' + items.map(task => '<button draggable="true" class="cal-task ' + esc(task.priority) + '" data-drag-task="' + esc(task.id) + '" data-open-task="' + esc(task.id) + '" title="' + esc(task.title) + '">' + (task.scheduledAt ? '<small>' + esc(new Date(task.scheduledAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})) + '</small> ' : '') + esc(task.title) + '</button>').join('') + (items.length ? '' : '<span class="calendar-empty">Drop a task here, or double-click to add one</span>') + '</div>';
   }
   $('#calendar-view').innerHTML = days + '</div>';
 }
@@ -297,6 +308,7 @@ function renderModes() {
 function renderSelection() {
   for (const id of selected) if (!taskById(id)) selected.delete(id);
   const count = selected.size; $('#selected-count').textContent = count ? count + ' task' + (count === 1 ? '' : 's') + ' selected for context' : 'Your workspace is ready';
+  $('#bulk-bar').hidden = !count; $('#bulk-count').textContent = count + ' selected';
 }
 function renderFocus() {
   const picker = $('#focus-task'), available = state.tasks.filter(task => task.status !== 'completed' && !task.archived);
@@ -347,15 +359,39 @@ function pollReminders() {
     toast(missed.length === 1 ? 'Missed reminder: ' + missed[0].task.title : missed.length + ' reminders came due while Planner was closed');
   }
   const next = $('#reminder-next'); if (next) next.textContent = describeNext(upcoming, now);
+  $('#enable-reminders').hidden = canNotify;
 }
-function renderAll() { renderSidebar(); showView(); renderDashboard(); renderModes(); renderActivity(); renderSelection(); }
+function renderCounts() {
+  const day = today(), week = localDate(new Date(Date.now() + 7 * 864e5)), live = state.tasks.filter(t => !t.archived && !isDone(t));
+  const counts = { 'my-tasks': live.length, today: live.filter(t => t.dueDate === day || String(t.scheduledAt || '').slice(0,10) === day).length, upcoming: live.filter(t => t.dueDate && t.dueDate >= day && t.dueDate <= week).length, important: live.filter(t => t.important).length };
+  $$('[data-count]').forEach(el => { const n = counts[el.dataset.count] || 0; el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); });
+}
+const UI_KEY = 'viora_planner_ui';
+function saveUi() { if (!lastLoadedAt) return; try { localStorage.setItem(UI_KEY, JSON.stringify({ view, mode, project: currentProject, list: currentList, scale: calendarScale })); } catch {} }
+function restoreUi() {
+  try {
+    const ui = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (!ui || typeof ui !== 'object') return;
+    if (['dashboard','project','my-tasks','today','upcoming','calendar','important','completed','archived','focus','activity'].includes(ui.view)) view = ui.view;
+    if (['list','board','calendar','timeline'].includes(ui.mode)) mode = ui.mode;
+    if (['month','week','day'].includes(ui.scale)) calendarScale = ui.scale;
+    if (typeof ui.project === 'string') currentProject = ui.project; if (typeof ui.list === 'string') currentList = ui.list;
+  } catch {}
+}
+function renderAll() {
+  if (lastLoadedAt) {   // a project or list that no longer exists must not leave a blank page
+    if (currentProject && !projectById(currentProject)) { currentProject = ''; currentList = ''; if (view === 'project') view = 'dashboard'; }
+    if (currentList && !projectById(currentProject)?.lists?.some(list => list.id === currentList)) currentList = '';
+    if (view === 'project' && !currentProject) view = 'dashboard';
+  }
+  renderSidebar(); showView(); renderDashboard(); renderModes(); renderActivity(); renderSelection(); renderCounts(); saveUi();
+}
 async function createProject(name, folder, description) {
   const result = await runActions([{type:'create_project',name,folder,description}]);
   const id = result.results[0].projectId; openProject(id); toast('Project created');
 }
-function openNewTask() {
+function openNewTask(preset) {
   if (!state.projects.length) { $('#project-dialog').showModal(); toast('Create a project first'); return; }
-  openTask('');
+  openTask('', preset);
 }
 function populateTaskForm(task) {
   const form = $('#task-form'), projects = form.elements.projectId, lists = form.elements.listId, parents = form.elements.parentId;
@@ -431,11 +467,11 @@ async function removeAttachment(id) {
   try { const data=await request('/api/planner/attachments/remove',{method:'POST',body:JSON.stringify({taskId:task.id,attachmentId:id})});state=normalizeState(data.state);lastLoadedAt=Date.now();renderAll();renderTaskExtras(taskById(task.id));$('#attachment-status').textContent='Removed '+file.name; }
   catch(error){$('#attachment-status').textContent='Could not remove attachment: '+error.message}
 }
-function openTask(id) {
+function openTask(id, preset) {
   const task = id ? taskById(id) : null; editingTask = task?.id || '';
   $('#task-dialog-title').textContent = task ? 'Edit task' : 'New task';
   $('#task-kicker').textContent = task ? taskProjectName(task).toUpperCase() : 'TASK DETAILS';
-  populateTaskForm(task); renderTaskExtras(task); updateDescriptionPreview(); $('#task-save-note').textContent = '';
+  populateTaskForm(task); if (!task && preset?.dueDate) $('#task-form').elements.dueDate.value = preset.dueDate; renderTaskExtras(task); updateDescriptionPreview(); $('#task-save-note').textContent = '';
   $('#task-dialog').showModal();
 }
 function updateStateFromResult(data) { if (data.state) { state = data.state; renderAll(); } }
@@ -471,7 +507,7 @@ async function addTaskDetailAction(action, taskId) {
 }
 function pushAiMessage(text, role) {
   const row = document.createElement('div'); row.className = 'ai-message ' + role;
-  if (role === 'assistant') { const icon = document.createElement('span'); icon.className='ai-avatar'; icon.textContent='✦'; const p=document.createElement('p'); p.textContent=text; row.append(icon,p); }
+  if (role === 'assistant') { const icon = document.createElement('span'); icon.className='ai-avatar'; icon.innerHTML='<svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>'; const p=document.createElement('p'); p.textContent=text; row.append(icon,p); }
   else row.textContent=text;
   $('#ai-messages').append(row); $('#ai-messages').scrollTop=$('#ai-messages').scrollHeight; return row;
 }
@@ -500,19 +536,27 @@ async function sendAi(event, promptOverride) {
   }
   finally { aiRequestActive=false; $('#ai-send').disabled=false; }
 }
-function openAi() { $('#ai-panel').classList.add('open'); }
-function closeAi() { $('#ai-panel').classList.remove('open'); }
+/* The assistant is a column on wide screens (collapsible, remembered) and a slide-over on narrower ones. */
+const wideAi = () => window.matchMedia('(min-width:1180px)').matches;
+function aiShown() { return wideAi() ? !$('#planner-app').classList.contains('ai-collapsed') : $('#ai-panel').classList.contains('open'); }
+function setAi(show) {
+  if (wideAi()) { $('#planner-app').classList.toggle('ai-collapsed', !show); try { localStorage.setItem('viora_planner_ai', show ? 'shown' : 'hidden'); } catch {} }
+  else $('#ai-panel').classList.toggle('open', show);
+  if (show) $('#ai-input').focus({ preventScroll: true });
+}
+function openAi() { setAi(true); }
+function closeAi() { setAi(false); }
 function bindEvents() {
   $('#refresh').addEventListener('click',()=>void loadState({force:true}));
-  window.addEventListener('focus',()=>{if(!$('dialog[open]').length)void loadState()});
+  window.addEventListener('focus',()=>{if(!$('dialog[open]'))void loadState()});
   window.addEventListener('storage',event=>{if(event.key==='viora_planner_changed')void loadState({force:true,quiet:true})});
   if ('BroadcastChannel' in window) { const channel=new BroadcastChannel('viora-planner'); channel.addEventListener('message',event=>{if(event.data?.type==='changed')void loadState({force:true,quiet:true})}); }
-  setInterval(()=>{if(document.visibilityState==='visible'&&!$('dialog[open]').length&&Date.now()-lastLoadedAt>=60000)void loadState({force:true,quiet:true})},60000);
+  setInterval(()=>{if(document.visibilityState==='visible'&&!$('dialog[open]')&&Date.now()-lastLoadedAt>=60000)void loadState({force:true,quiet:true})},60000);
   if ('Notification' in window && Notification.permission === 'granted') $('#reminder-permission').textContent = 'Browser reminders enabled on this device.';
   reminderSeen.prune(); pollReminders();
   reminderInterval = setInterval(pollReminders,15000);
   updateLiveClock(); setInterval(updateLiveClock,1000);
-  $('#new-task').addEventListener('click',openNewTask);
+  $('#new-task').addEventListener('click',()=>openNewTask());
   $('#add-project').addEventListener('click',()=>$('#project-dialog').showModal());
   let projectSubmitting=false;
   $('#project-form').addEventListener('submit',async event=>{if(event.submitter&&event.submitter.value==='cancel')return;event.preventDefault();if(projectSubmitting)return;const form=event.currentTarget,data=new FormData(form),submit=event.submitter,name=String(data.get('name')||'').trim();if(!name)return;projectSubmitting=true;if(submit)submit.disabled=true;try{await createProject(name,String(data.get('folder')||'').trim(),String(data.get('description')||''));form.reset();$('#project-dialog').close()}catch(error){toast(error.message)}finally{projectSubmitting=false;if(submit)submit.disabled=false}});
@@ -533,7 +577,7 @@ function bindEvents() {
   $('#add-list').addEventListener('click',()=>addList(currentProject));
   $('#project-tree').addEventListener('click',async event=>{if(event.target.closest('#empty-add-project')){ $('#project-dialog').showModal(); return; }const add=event.target.closest('[data-add-list]');if(add){await addList(add.dataset.addList);return}const target=event.target.closest('[data-project]');if(!target)return;if(target.dataset.list){currentProject=target.dataset.project;currentList=target.dataset.list;view='project';mode='list';showView();renderAll()}else openProject(target.dataset.project)});
   $('#empty-add-project')?.addEventListener('click',()=>$('#project-dialog').showModal());
-  document.addEventListener('click',event=>{const button=event.target.closest('[data-view]');if(button){view=button.dataset.view;currentProject='';currentList='';if(view==='calendar')mode='calendar';else if(['today','upcoming','completed','important','archived','my-tasks'].includes(view))mode='list';showView();renderAll();if(window.matchMedia('(max-width: 800px)').matches){$('#sidebar').classList.remove('open');$('#planner-app').classList.remove('drawer-open')}}});
+  document.addEventListener('click',event=>{const button=event.target.closest('[data-view]');if(button)goView(button.dataset.view)});
   $$('.view-tab').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;renderModes()}));
   $$('#search,#status-filter,#priority-filter').forEach(node=>node.addEventListener(node.id==='search'?'input':'change',renderModes));
   $('#dashboard-view').addEventListener('click',handleTaskClick);
@@ -563,22 +607,105 @@ function bindEvents() {
   $('#select-for-ai').addEventListener('change',()=>{if($('#select-for-ai').checked)selected.add(editingTask);else selected.delete(editingTask);renderSelection();renderModes()});
   $('#ai-form').addEventListener('submit',sendAi);
   $$('.ai-suggestions button').forEach(button=>button.addEventListener('click',()=>sendAi(null,button.dataset.prompt)));
-  $('#open-ai').addEventListener('click',openAi);$('#close-ai').addEventListener('click',closeAi);
+  $('#open-ai').addEventListener('click',()=>setAi(!aiShown()));$('#close-ai').addEventListener('click',closeAi);
   $('#menu-button').addEventListener('click',()=>{$('#sidebar').classList.add('open');$('#planner-app').classList.add('drawer-open')});$('#close-sidebar').addEventListener('click',()=>{$('#sidebar').classList.remove('open');$('#planner-app').classList.remove('drawer-open')});
   $('#planner-app').addEventListener('click',event=>{if(event.target===event.currentTarget&&$('#sidebar').classList.contains('open')){$('#sidebar').classList.remove('open');$('#planner-app').classList.remove('drawer-open')}});
   $('#sign-out').addEventListener('click',()=>{localStorage.removeItem('viora_session');token='';showGate()});
   $('#sign-out').title='Sign out of Viora';
-  document.addEventListener('click',event=>{const box=event.target.closest('[data-select-task]');if(box){if(box.checked)selected.add(box.dataset.selectTask);else selected.delete(box.dataset.selectTask);renderSelection();return}});
+  document.addEventListener('click',event=>{const box=event.target.closest('[data-select-task]');if(box){if(box.checked)selected.add(box.dataset.selectTask);else selected.delete(box.dataset.selectTask);box.closest('tr')?.classList.toggle('is-selected',box.checked);renderSelection();return}});
   window.addEventListener('resize',()=>{if(mode==='calendar'&&(view==='project'||view==='calendar'))renderCalendar()});
+  bindQuickAdd(); bindBulk(); bindShortcuts();
+  $('#show-keys').addEventListener('click',()=>$('#keys-dialog').showModal());
+  $('#theme-toggle').addEventListener('click',()=>{const next=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';if(window.VioraPrefs)window.VioraPrefs.setTheme(next)});
+  $('#calendar-view').addEventListener('dblclick',event=>{if(event.target.closest('[data-open-task]'))return;const day=event.target.closest('[data-schedule-date]');if(day)openNewTask({dueDate:day.dataset.scheduleDate})});
+}
+/* Quick add: one line, one Enter. See assets/x/planner-quickadd.js for what the line may contain. */
+function quickTarget() {
+  const project = projectById(currentProject) || state.projects[0]; if (!project) return null;
+  const listId = currentList && project.lists?.some(list => list.id === currentList) ? currentList : (project.lists?.[0]?.id || '');
+  return { project, listId };
+}
+function bindQuickAdd() {
+  const form = $('#quick-add'), input = $('#quick-input'), hint = $('#quick-hint'); let busy = false;
+  const preview = () => {
+    const parsed = parseQuickAdd(input.value), target = quickTarget(), bits = describeQuickAdd(parsed);
+    hint.textContent = parsed.title && target ? (bits ? bits + ' · ' : '') + 'in ' + target.project.name : '';
+  };
+  input.addEventListener('input', preview);
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); if (busy) return;
+    const parsed = parseQuickAdd(input.value);
+    if (!parsed.title) { toast('Type a task name first'); input.focus(); return; }
+    const target = quickTarget();
+    if (!target) { $('#project-dialog').showModal(); toast('Create a project first'); return; }
+    const dueDate = parsed.dueDate || (view === 'today' ? today() : '');   // a task added on Today must not vanish from Today
+    busy = true; input.disabled = true;
+    try {
+      await runActions([{ type: 'create_task', projectId: target.project.id, listId: target.listId, parentId: '', title: parsed.title, description: '', notes: '', status: 'todo', priority: parsed.priority || 'normal', dueDate, important: view === 'important', tags: parsed.tags }]);
+      input.value = ''; hint.textContent = ''; toast('Added to ' + target.project.name);
+    } catch (error) { toast(error.message); }
+    finally { busy = false; input.disabled = false; input.focus(); }
+  });
+}
+/* Bulk actions on the checked tasks (the same selection that is sent to Viora as context). */
+function bindBulk() {
+  $('#bulk-bar').addEventListener('click', async event => {
+    const button = event.target.closest('[data-bulk]'); if (!button) return;
+    const kind = button.dataset.bulk;
+    if (kind === 'clear') { selected.clear(); renderSelection(); renderModes(); return; }
+    const tasks = [...selected].map(taskById).filter(Boolean); if (!tasks.length) return;
+    button.disabled = true;
+    try {
+      if (kind === 'delete') {
+        const ids = new Set(tasks.map(task => task.id)), top = tasks.filter(task => !ids.has(task.parentId));   // a subtask goes with its parent
+        if (!window.confirm('Delete ' + top.length + ' task' + (top.length === 1 ? '' : 's') + ' and any subtasks? This cannot be undone.')) return;
+        await runActions(top.map(task => ({ type: 'delete_task', taskId: task.id })), true); toast(top.length + ' deleted');
+      } else {
+        const patch = kind === 'complete' ? { status: 'completed' } : kind === 'important' ? { important: !tasks.every(task => task.important) } : { archived: true };
+        await runActions(tasks.map(task => ({ type: 'update_task', taskId: task.id, ...patch }))); toast(kind === 'complete' ? 'Marked done' : kind === 'archive' ? 'Archived' : 'Updated');
+      }
+      selected.clear(); renderSelection(); renderModes();
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  });
+}
+/* Keyboard: N new task, Q quick add, / search, 1-4 view modes, A assistant, G then a letter to jump, ? help. Never fires while typing or in a dialog. */
+function bindShortcuts() {
+  const jump = { o:'dashboard', m:'my-tasks', t:'today', u:'upcoming', c:'calendar', i:'important', d:'completed', f:'focus', a:'activity' }; let goAt = 0;
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable],button[role=tab]')) return;
+    if ($('dialog[open]')) return;
+    const key = event.key.toLowerCase();
+    if (goAt && Date.now() - goAt < 1200) { goAt = 0; if (jump[key]) { event.preventDefault(); goView(jump[key]); } return; }
+    if (key === 'escape' && selected.size) { selected.clear(); renderSelection(); renderModes(); return; }
+    if (key === 'g') { goAt = Date.now(); return; }
+    if (key === 'n') { event.preventDefault(); openNewTask(); }
+    else if (key === 'q') { event.preventDefault(); $('#quick-input').focus(); }
+    else if (key === '/') { event.preventDefault(); if (['dashboard','activity','focus'].includes(view)) goView('my-tasks'); $('#search').focus(); }
+    else if (key === 'a') { event.preventDefault(); setAi(!aiShown()); }
+    else if (key === '?') { event.preventDefault(); $('#keys-dialog').showModal(); }
+    else if (['1','2','3','4'].includes(key) && !$('#project-view').hidden) { mode = ['list','board','calendar','timeline'][Number(key) - 1]; renderModes(); }
+  });
 }
 async function addList(projectId) { const name=window.prompt('Name this task list');if(!name?.trim())return;try{const out=await runActions([{type:'create_list',projectId,name:name.trim()}]);currentProject=projectId;currentList=out.results[0].listId;view='project';renderAll();toast('List created')}catch(error){toast(error.message)}}
+function goView(next) {
+  view = next; currentProject = ''; currentList = '';
+  if (view === 'calendar') mode = 'calendar'; else if (['today','upcoming','completed','important','archived','my-tasks'].includes(view)) mode = 'list';
+  showView(); renderAll();
+  if (window.matchMedia('(max-width: 800px)').matches) { $('#sidebar').classList.remove('open'); $('#planner-app').classList.remove('drawer-open'); }
+}
 function handleTaskClick(event) {
+  const toggle = event.target.closest('[data-toggle-done]'); if (toggle) { void toggleDone(toggle.dataset.toggleDone); return; }
   const open=event.target.closest('[data-open-task]');if(open){openTask(open.dataset.openTask);return}
   const select=event.target.closest('[data-select-task]');if(select)return;
 }
 bindEvents();
 async function boot() {
   if (!token) { showGate(); return; }
+  restoreUi();
+  try { const pref = localStorage.getItem('viora_planner_ai'); if (pref === 'hidden' || (pref !== 'shown' && window.innerWidth < 1600)) $('#planner-app').classList.add('ai-collapsed'); } catch {}   // open by default only where there is room for it
   showLoading();
   await loadState({force:true});
   if ($('#sync-dot').classList.contains('error')) return;
