@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-// /test is the development copy of the app page. It must stay a thin copy: same behaviour, only the head and the
+// /test/app is the development copy of the app page. It must stay a thin copy: same behaviour, only the head and the
 // look differ. A change that lands in one page and not the other is a bug that a test can catch.
 const [app, tst] = await Promise.all([
   readFile(new URL('../app.html', import.meta.url), 'utf8'),
-  readFile(new URL('../test/index.html', import.meta.url), 'utf8')
+  readFile(new URL('../test/app/index.html', import.meta.url), 'utf8')
 ]);
 
 const ALLOWED_EXTRA = [
@@ -16,7 +16,7 @@ const ALLOWED_EXTRA = [
   /^<link rel="stylesheet" href="\/test\/new-look\.css">$/
 ];
 
-test('/test is a noindex page with a root base and its own stylesheet', () => {
+test('/test/app is a noindex page with a root base and its own stylesheet', () => {
   assert.match(tst, /<meta name="robots" content="noindex">/);
   assert.match(tst, /<base href="\/">/);
   assert.match(tst, /<link rel="stylesheet" href="\/test\/new-look\.css">/);
@@ -24,7 +24,7 @@ test('/test is a noindex page with a root base and its own stylesheet', () => {
   assert.doesNotMatch(tst, /location\.(replace|href)\s*=.*app\.html/, 'the test page never bounces visitors to production');
 });
 
-test('/test differs from app.html only in the allowed head lines', () => {
+test('/test/app differs from app.html only in the allowed head lines', () => {
   const count = text => {
     const map = new Map();
     for (const line of text.split('\n')) map.set(line, (map.get(line) || 0) + 1);
@@ -43,7 +43,7 @@ test('/test differs from app.html only in the allowed head lines', () => {
   for (const line of [...extra, ...missing]) assert.doesNotMatch(line, /src="http/, 'no third-party script in the test page');
 });
 
-test('the chat behaviour of /test is the same code as production', () => {
+test('the chat behaviour of /test/app is the same code as production', () => {
   for (const marker of [
     /async function send\(text\)/,
     /responseLevel: smartLevel/g,

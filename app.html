@@ -916,6 +916,7 @@ import { initRecoverySettings, initSessionSettings } from './assets/x/recovery.j
 import { initPasskeySettings } from './assets/x/passkeys.js';
 import { isWritingRequest, writingPresentation, writingWordCount, WRITING_GUIDANCE } from './assets/x/writing.js';
 import { COPY_GUIDANCE } from './assets/x/writing.js';
+import { readPrompt, clearPrompt } from './assets/x/prompt-handoff.js';
 (() => {
 'use strict';
 const API = 'https://viora-auth-website.onrender.com';
@@ -2591,6 +2592,14 @@ NP.keepWarm(API + '/api/verify'); // only wakes the server; it needs no token
 const dkeyDraft = 'viora_draft_' + S.email;
 try { const d = localStorage.getItem(dkeyDraft); if (d && NP.get().saveDraft) $('#input').value = d; } catch {}
 $('#input').addEventListener('input', () => { try { if (NP.get().saveDraft && $('#input').value) localStorage.setItem(dkeyDraft, $('#input').value); else localStorage.removeItem(dkeyDraft); } catch {} });
+/* A message typed on the landing page before sign-up: put it in the box, ready to send. It is not sent automatically.
+   It is kept until the person edits or sends it, so a reload cannot lose it. */
+const handoff = readPrompt();
+if (handoff) {
+  $('#input').value = handoff;
+  $('#input').addEventListener('input', clearPrompt, { once: true });
+  addEventListener('viora:turn-start', clearPrompt, { once: true });
+}
 render(); grow(); $('#input').focus();
 })();
 </script>

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 // The "Good afternoon" design used a 264px rail, and its account row came after
 // the rest of the menu in the page code, so keyboard focus ended where the eye did.
-const pages = ['app.html', 'test/index.html'];
+const pages = ['app.html', 'test/app/index.html'];
 
 test('the app look loads through writing.css', async () => {
   const writing = await readFile(new URL('../assets/x/writing.css', import.meta.url), 'utf8');

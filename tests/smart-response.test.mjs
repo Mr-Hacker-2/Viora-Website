@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 // The selector must stay real: four levels, a saved choice, and the level in the request.
-const pages = ['app.html', 'test/index.html'];
+const pages = ['app.html', 'test/app/index.html'];
 
 for (const page of pages) {
   test(`${page}: four Smart Response levels are wired into the request`, async () => {
