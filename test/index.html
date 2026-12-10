@@ -1783,6 +1783,7 @@ async function send(text) {
         else if (j.viora_linux_summary) { LX.applySummary(m, j.viora_linux_summary); refreshLinuxUsage(); render(); }
         else if (j.viora_think) { const tn = thinkNote(j.viora_think); if (tn) { m.note = [m.note, tn].filter(Boolean).join(' · '); T.note(tr, 'think', 'Think', tn, { keep: 1 }); } }
         else if (j.viora_quality) { m.note = [m.note, 'Answer reviewed for completeness and relevance.'].filter(Boolean).join(' · '); T.note(tr, 'review', 'Checked for completeness and relevance', '', { keep: 1 }); }
+        else if (j.viora_notes) { m.note = [m.note, ...(j.viora_notes.notes || []).slice(0, 3).map(String)].filter(Boolean).join(' · '); }
         else if (Object.hasOwn(j, 'viora_sources')) {
           m.searching = false; m.stage = 'Checking source links…'; m.src = j.viora_sources;
           m.research = j.viora_research || null; m.timing = { ...m.timing, ...(j.viora_timings || {}) };

@@ -73,6 +73,13 @@ test('research report copy includes source status and evidence limits', async ()
   assert.match(html, /Search queries: '\s*\+\s*m\.research\.queries\.join/);
 });
 
+test('server quality notes are shown under the answer and are escaped', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(html, /else if \(j\.viora_notes\) \{ m\.note = \[m\.note, \.\.\.\(j\.viora_notes\.notes \|\| \[\]\)\.slice\(0, 3\)\.map\(String\)\]/);
+  assert.match(html, /esc\(note\)/);
+  assert.match(html, /else if \(j\.viora_quality\)/);
+});
+
 test('conversation titles use the completed first exchange through a non-blocking fast AI path', async () => {
   const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
   assert.match(html, /fallbackTitle\(text/);

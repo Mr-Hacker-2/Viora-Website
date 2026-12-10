@@ -4,7 +4,36 @@ const STOP = new Set('the and for you that with this have from are was but not w
 export const tokens = s => [...new Set((String(s).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter(w => !STOP.has(w)))];
 const stem = w => w.replace(/(ing|ed|es|s)$/, '');
 const score = (qs, text) => { const t = new Set(tokens(text).map(stem)); return qs.reduce((n, w) => n + (t.has(stem(w)) ? 1 : 0), 0); };
-const STANDING_PREFERENCE = /\b(?:i prefer|i like|i want to learn|call me|my (?:preferred )?name is)\b/i;
+/* Only explicit response and communication preferences are standing: they change how every answer should be written.
+   A like, hobby or goal ("I like chess", "I want to learn guitar") is a fact about the person, not an instruction for
+   every reply, so it is used only when the question itself matches it. */
+const PREF_ACTION = /\b(?:answers?|reply|replies|respond|response|write|explain|use|keep|format|i (?:prefer|like|want)|we (?:prefer|like|want))\b/i;
+const PREF_TARGET = /\b(?:english|french|spanish|german|italian|portuguese|dutch|hindi|arabic|chinese|japanese|korean|russian|turkish|polish|language|bullets?|lists?|tables?|paragraphs?|markdown|format|short|brief|concise|detailed?|depth|longer|tone|formal|casual|friendly|professional|simple|spelling|british|american|units?|metric|imperial|celsius|fahrenheit|step by step|examples?)\b/i;
+
+/** True only for a sentence that changes how answers are written (language, format, length, tone, name). */
+export function isResponsePreference(text) {
+  const t = String(text || '');
+  if (/\bcall me\b|\bmy (?:preferred )?name is\b/i.test(t)) return true;
+  const action = PREF_ACTION.exec(t), target = PREF_TARGET.exec(t);
+  return !!action && !!target && Math.abs(action.index - target.index) <= 90;
+}
+
+/* A standing preference belongs to one dimension. Two memories about the same dimension ("answers in French" then
+   "answer in English") are a correction, so only the newest one is sent. */
+const PREF_DIMENSIONS = [
+  ['language', /\b(?:english|french|spanish|german|italian|portuguese|dutch|hindi|arabic|chinese|japanese|korean|russian|turkish|polish|language)\b/i],
+  ['length', /\b(?:short|brief|concise|detailed?|depth|longer)\b/i],
+  ['tone', /\b(?:tone|formal|casual|friendly|professional|humorous|serious)\b/i],
+  ['format', /\b(?:bullets?|lists?|tables?|paragraphs?|markdown|format)\b/i],
+  ['spelling', /\b(?:british|american|spelling|oxford)\b/i],
+  ['units', /\b(?:metric|imperial|celsius|fahrenheit)\b/i],
+  ['name', /\b(?:call me|my (?:preferred )?name is)\b/i]
+];
+/** Which preference a memory sets, or '' when it is not a standing preference. */
+export const preferenceDimension = text => (PREF_DIMENSIONS.find(([, re]) => re.test(String(text || '')))?.[0]) || '';
+
+/* Two memories with the same words are one fact, however often the person said it. */
+const signature = text => [...new Set(tokens(text).map(stem))].sort().join(' ');
 
 /* Extract only explicit, low-risk facts the user states about themself. Never infer from tone,
    uploaded material, or questions. Sensitive topics are deliberately excluded. */
@@ -56,10 +85,17 @@ export function preferredName(memories) {
 export function retrieveMemory(memories, query, { max = 12, pid = null } = {}) {
   const pool = (memories || []).filter(m => m && m.t && (!m.pid || m.pid === pid)), qs = tokens(query);
   const ranked = pool.map((m, i) => ({ m, i, v: score(qs, m.t) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.i - b.i);
-  const out = ranked.slice(0, max).map(x => x.m);
+  const out = [], seen = new Set();
+  const keep = m => { const k = signature(m.t); if (!k || seen.has(k)) return; seen.add(k); out.push(m); };
+  for (const x of ranked.slice(0, max)) keep(x.m);
+  const dimensions = new Set(out.map(m => preferenceDimension(m.t)).filter(Boolean));
   for (const m of pool) {
     if (out.length >= max) break;
-    if (STANDING_PREFERENCE.test(m.t) && !out.includes(m)) out.push(m);
+    if (!isResponsePreference(m.t)) continue;
+    const dim = preferenceDimension(m.t);
+    if (dim ? dimensions.has(dim) : out.includes(m)) continue;
+    if (dim) dimensions.add(dim);
+    keep(m);
   }
   return out.map(m => m.t);
 }

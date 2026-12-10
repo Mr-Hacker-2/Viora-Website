@@ -114,8 +114,8 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Emojis in every reply** (`assets/x/persona.js`): Warm uses at least one emoji in every reply, usually 2 to 4; Very expressive uses several. Serious or distressing topics get one gentle emoji (💙) and a calm tone. Emojis never appear in code, URLs, quotes, citations or numbers. Visitors who chose Plain in Settings (`viora_tone`) keep it, and rewrite tools (Humanizer) stay plain.
 - **Guardrails in the prompt**: no emojis inside code blocks, URLs, quotes, citations or numbers, and none when the user is upset or the topic is a serious medical, legal or safety matter. Rewrite tools (Humanizer) stay plain.
 - Removed the "emojis are optional" lines in the base prompt and the Flash guide that worked against the setting.
-- **Model**: the website only sends `context.instructions`; the server (`Viora-auth/server.js`) picks the NVIDIA model and appends these instructions to its system prompt. Pro Search already leads with `nvidia/nemotron-3-ultra-550b-a55b`.
-- Service worker cache bumped to `viora-shell-v5` so returning visitors get the new prompt.
+- **Model**: the website sends `context.instructions` plus per-request flags (`think`, `responseLevel`, `continuation`, `plugins`, `linux`, optional `max_tokens`); the server (`Viora-auth/server.js`) picks the NVIDIA model, applies the level's budget and review rule, and appends these instructions to its system prompt. Pro Search already leads with `nvidia/nemotron-3-ultra-550b-a55b`.
+- Service worker cache bumped so returning visitors get the new prompt (the current name is `viora-shell-v15` in `sw.js`).
 
 ---
 ## v8 upgrade notes: Humanizer
