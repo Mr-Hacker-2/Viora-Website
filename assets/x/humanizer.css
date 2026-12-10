@@ -1,184 +1,104 @@
-/* Humanizer split-screen writing studio */
+/* Humanizer studio, in the Viora look: calm surfaces, one accent (the person's own, violet by default), rounded cards.
+   Layout: a small heading, then draft and rewrite side by side. The rewrite button is always in view on desktop. */
 :root[data-model="humanize"] #humanizer-studio[hidden],:root[data-model="humanize"] #thread[hidden],:root[data-model="humanize"] #composer[hidden]{display:none!important}
 :root[data-model="humanize"] #humanizer-studio{
-  grid-column:1;grid-row:2;min-width:0;min-height:0;
-  display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;
-  padding:clamp(18px,3vw,38px);background:
-    radial-gradient(100% 58% at 50% -8%,color-mix(in srgb,var(--rose) 15%,transparent),transparent 70%),
-    linear-gradient(180deg,color-mix(in srgb,var(--ink-2) 88%,var(--rose)),var(--ink));
+  --hz-violet:var(--accent,#7a58ff);--hz-grad:linear-gradient(135deg,var(--hz-violet),color-mix(in srgb,var(--hz-violet) 55%,#3f8cff));
+  --hz-field:color-mix(in srgb,var(--ink) 65%,var(--ink-2));
+  grid-column:1;grid-row:2;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px;overflow:auto;overscroll-behavior:contain;
+  padding:8px clamp(12px,2.2vw,28px) max(18px,env(safe-area-inset-bottom));
+  background:radial-gradient(70% 40% at 50% 0,color-mix(in srgb,var(--hz-violet) 11%,transparent),transparent 75%);
 }
-:root[data-model="humanize"] #humanizer-studio .hz-hero,
-:root[data-model="humanize"] #humanizer-studio .hz-grid{width:min(100%,1280px);margin-inline:auto}
-:root[data-model="humanize"] #humanizer-studio .hz-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px}
-:root[data-model="humanize"] #humanizer-studio .hz-eyebrow{display:flex;align-items:center;gap:9px;color:var(--rose);font-size:11px;font-weight:750;letter-spacing:.13em}
-:root[data-model="humanize"] #humanizer-studio .hz-eyebrow i,
-:root[data-model="humanize"] #humanizer-studio .hz-live i{width:7px;height:7px;border-radius:50%;background:var(--rose);box-shadow:0 0 12px color-mix(in srgb,var(--rose) 65%,transparent)}
-:root[data-model="humanize"] #humanizer-studio .hz-hero h2{margin:10px 0 7px;color:var(--paper);font-size:clamp(25px,3vw,38px);line-height:1.08;letter-spacing:-.045em}
-:root[data-model="humanize"] #humanizer-studio .hz-hero p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
-:root[data-model="humanize"] #humanizer-studio .hz-hero-mark{display:grid;place-items:center;flex:0 0 76px;height:76px;border:1px solid color-mix(in srgb,var(--rose) 35%,var(--line));border-radius:25px;color:var(--rose);background:linear-gradient(145deg,color-mix(in srgb,var(--rose) 18%,var(--raised)),var(--ink-2));box-shadow:0 15px 42px color-mix(in srgb,var(--rose) 12%,transparent);font:700 27px/1 var(--serif)}
-:root[data-model="humanize"] #humanizer-studio .hz-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
-:root[data-model="humanize"] #humanizer-studio .hz-card{display:flex;flex-direction:column;min-width:0;min-height:clamp(420px,58vh,700px);padding:17px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--ink-2) 95%,var(--rose)),var(--ink-2));box-shadow:var(--shadow-lg);overflow:hidden}
-:root[data-model="humanize"] #humanizer-studio .hz-input-card{border-top:2px solid color-mix(in srgb,var(--rose) 62%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card{border-top:2px solid var(--rose);background:linear-gradient(160deg,color-mix(in srgb,var(--rose) 8%,var(--ink-2)),var(--ink-2) 44%)}
-:root[data-model="humanize"] #humanizer-studio .hz-card-head{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:10px}
-:root[data-model="humanize"] #humanizer-studio .hz-step{color:var(--faint);font-size:10px;font-weight:750;letter-spacing:.12em}
-:root[data-model="humanize"] #humanizer-studio .hz-card-head h3{margin:4px 0 0;color:var(--paper);font-size:17px;font-weight:650;letter-spacing:-.02em}
-:root[data-model="humanize"] #humanizer-studio .hz-card-icon{color:var(--rose);font-size:22px}
-:root[data-model="humanize"] #humanizer-studio .hz-live{display:flex;align-items:center;gap:7px;color:var(--rose);font-size:9px;font-weight:750;letter-spacing:.1em}
-:root[data-model="humanize"] #humanizer-studio #hz-input,
-:root[data-model="humanize"] #humanizer-studio #hz-output{display:block;flex:1;width:100%;min-height:260px;resize:vertical;border:1px solid var(--line);border-radius:13px;padding:15px;background:color-mix(in srgb,var(--ink) 70%,transparent);color:var(--paper);font:400 14px/1.72 var(--sans);outline:none}
-:root[data-model="humanize"] #humanizer-studio #hz-input:focus{border-color:color-mix(in srgb,var(--rose) 74%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--rose) 12%,transparent)}
-:root[data-model="humanize"] #humanizer-studio #hz-output{background:color-mix(in srgb,var(--ink) 47%,transparent)}
-:root[data-model="humanize"] #humanizer-studio #hz-output::placeholder,
-:root[data-model="humanize"] #humanizer-studio #hz-input::placeholder{color:var(--faint)}
-:root[data-model="humanize"] #humanizer-studio .hz-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-top:13px;color:var(--muted);font-size:11px}
-:root[data-model="humanize"] #humanizer-studio .hz-style{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--muted);font-size:11px}
-:root[data-model="humanize"] #humanizer-studio .hz-style select{max-width:145px;padding:8px 25px 8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--paper);font:inherit}
-:root[data-model="humanize"] #humanizer-studio .hz-run{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--rose),color-mix(in srgb,var(--rose) 68%,#7c5bff));color:var(--on-accent,#fff);font:650 12px/1 var(--sans);cursor:pointer;box-shadow:0 5px 16px color-mix(in srgb,var(--rose) 22%,transparent);transition:transform .15s,filter .15s}
-:root[data-model="humanize"] #humanizer-studio .hz-run:hover{transform:translateY(-1px);filter:brightness(1.08)}
-:root[data-model="humanize"] #humanizer-studio .hz-run:disabled{opacity:.7;cursor:wait}
-:root[data-model="humanize"] #humanizer-studio .hz-run.is-stop{background:var(--raised);color:var(--paper);box-shadow:none;border:1px solid var(--line)}
-:root[data-model="humanize"] #humanizer-studio .hz-small{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--raised);color:var(--paper);font:600 11px/1 var(--sans);cursor:pointer}
-:root[data-model="humanize"] #humanizer-studio .hz-small:disabled{opacity:.45;cursor:not-allowed}
-:root[data-model="humanize"] #humanizer-studio #hz-status{flex:1;min-width:145px}
-@media(max-width:760px){
-  :root[data-model="humanize"] #humanizer-studio{padding:18px 14px}
-  :root[data-model="humanize"] #humanizer-studio .hz-grid{grid-template-columns:minmax(0,1fr)}
-  :root[data-model="humanize"] #humanizer-studio .hz-card{min-height:320px}
-  :root[data-model="humanize"] #humanizer-studio #hz-input,
-  :root[data-model="humanize"] #humanizer-studio #hz-output{min-height:200px}
-}
-@media(max-width:480px){
-  :root[data-model="humanize"] #humanizer-studio .hz-hero-mark{display:none}
-  :root[data-model="humanize"] #humanizer-studio .hz-tools{gap:8px}
-  :root[data-model="humanize"] #humanizer-studio .hz-style{margin-left:0}
-  :root[data-model="humanize"] #humanizer-studio .hz-run{width:100%}
-}
+:root[data-model="humanize"] #humanizer-studio *{box-sizing:border-box}
+#humanizer-studio :is(.hz-hero,.hz-tabs,.hz-grid){width:100%;max-width:1240px;margin-inline:auto}
+#humanizer-studio .hz-hero{flex:0 0 auto;display:flex;align-items:center;gap:12px}
+#humanizer-studio .hz-hero-mark{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:13px;background:var(--hz-grad);color:#fff;font-weight:750;font-size:17px}
+#humanizer-studio .hz-hero h2{margin:0;color:var(--paper);font-size:21px;font-weight:700;letter-spacing:-.025em;line-height:1.2}
+#humanizer-studio .hz-hero p{margin:1px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
 
-/* Live "working" state and the what-changed panel */
-:root[data-model="humanize"] #humanizer-studio .hz-progress{height:3px;margin:-2px 0 10px;border-radius:3px;overflow:hidden;background:transparent}
-:root[data-model="humanize"] #humanizer-studio .hz-progress i{display:block;height:100%;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,var(--rose),transparent);opacity:0;transform:translateX(-110%)}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-progress i{opacity:1;animation:hz-slide 1.25s ease-in-out infinite}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working{border-color:color-mix(in srgb,var(--rose) 55%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-live i{animation:hz-pulse 1s ease-in-out infinite}
-:root[data-model="humanize"] #humanizer-studio .hz-signals{margin-top:12px;padding:11px 12px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--ink) 40%,transparent)}
-:root[data-model="humanize"] #humanizer-studio .hz-sig-row{display:flex;flex-wrap:wrap;gap:7px}
-:root[data-model="humanize"] #humanizer-studio .hz-sig{display:inline-flex;align-items:baseline;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--muted);font-size:11px;white-space:nowrap}
-:root[data-model="humanize"] #humanizer-studio .hz-sig b{color:var(--paper);font-weight:650}
-:root[data-model="humanize"] #humanizer-studio .hz-sig.is-good{border-color:color-mix(in srgb,var(--rose) 45%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-sig.is-good::before{content:"\2713";color:var(--rose);font-weight:700}
-:root[data-model="humanize"] #humanizer-studio .hz-style+.hz-style{margin-left:0}
-:root[data-model="humanize"] #humanizer-studio .hz-sig.is-warn{border-color:color-mix(in srgb,#e0a100 55%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-sig.is-warn::before{content:"!";color:#c98a00;font-weight:800}
-:root[data-model="humanize"] #humanizer-studio .hz-sig-warn{margin:9px 0 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#e0a100 12%,transparent);color:var(--paper);font-size:11px;line-height:1.45}
-:root[data-model="humanize"] #humanizer-studio .hz-sig-note{margin:8px 0 0;color:var(--faint);font-size:10.5px;line-height:1.45}
-:root[data-model="humanize"] #humanizer-studio .hz-voice{margin-top:10px;border:1px dashed var(--line);border-radius:13px;padding:0 12px;color:var(--muted);font-size:12px}
-:root[data-model="humanize"] #humanizer-studio .hz-voice.is-on{border-style:solid;border-color:color-mix(in srgb,var(--rose) 45%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-voice summary{cursor:pointer;padding:10px 0;color:var(--paper);font-weight:600;list-style-position:inside}
-:root[data-model="humanize"] #humanizer-studio .hz-voice summary span{margin-left:6px;color:var(--faint);font-weight:500;font-size:11px}
-:root[data-model="humanize"] #humanizer-studio .hz-voice.is-on summary span{color:var(--rose)}
-:root[data-model="humanize"] #humanizer-studio .hz-voice p{margin:0 0 8px;font-size:11px;line-height:1.45}
-:root[data-model="humanize"] #humanizer-studio #hz-voice{display:block;box-sizing:border-box;width:100%;min-height:96px;max-height:220px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--paper);font:inherit;font-size:13px;line-height:1.5;resize:vertical}
-:root[data-model="humanize"] #humanizer-studio .hz-voice-note{margin:10px 0 0;padding:8px 11px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:11px;line-height:1.45}
-:root[data-model="humanize"] #humanizer-studio .hz-voice-note.is-on{border-style:solid;border-color:color-mix(in srgb,var(--rose) 45%,var(--line));color:var(--paper)}
-:root[data-model="humanize"] #humanizer-studio .hz-voice-note.is-on::before{content:"\2713  ";color:var(--rose);font-weight:700}
-@keyframes hz-slide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-@keyframes hz-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
-@media (prefers-reduced-motion:reduce){:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-progress i,:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-live i{animation:none;opacity:1;transform:none;width:100%}}
+#humanizer-studio .hz-grid{flex:1 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+#humanizer-studio .hz-card{display:flex;flex-direction:column;min-width:0;min-height:440px;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--ink-2);box-shadow:var(--nl-shadow,0 10px 30px rgba(60,40,160,.08));transition:border-color .2s,box-shadow .2s}
+#humanizer-studio .hz-card:focus-within{border-color:color-mix(in srgb,var(--hz-violet) 45%,var(--line))}
+#humanizer-studio .hz-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;margin:0 2px 8px}
+#humanizer-studio .hz-card-head h3{margin:0;color:var(--paper);font-size:15px;font-weight:650}
+#humanizer-studio #hz-count{color:var(--muted);font-size:12px;white-space:nowrap}
+#humanizer-studio :is(#hz-input,#hz-output){display:block;flex:1 1 auto;width:100%;min-height:190px;resize:none;padding:14px 15px;border:1px solid transparent;border-radius:14px;background:var(--hz-field);color:var(--paper);font:400 15px/1.7 var(--sans);outline:none;transition:border-color .2s,box-shadow .2s}
+#humanizer-studio :is(#hz-input,#hz-output)::placeholder{color:var(--faint)}
+#humanizer-studio #hz-input:focus{border-color:color-mix(in srgb,var(--hz-violet) 60%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--hz-violet) 13%,transparent)}
 
+#humanizer-studio .hz-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding-top:12px;color:var(--muted);font-size:12px}
+#humanizer-studio .hz-style{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:1 1 130px;min-width:0;color:var(--muted);font-size:11.5px;font-weight:600}
+#humanizer-studio .hz-style select{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:11px;background:var(--ink-2);color:var(--paper);font:500 13px var(--sans);cursor:pointer}
+#humanizer-studio .hz-style input[type=range]{width:100%;min-height:38px;accent-color:var(--hz-violet)}
+#humanizer-studio .hz-more{flex:1 1 100%}
+#humanizer-studio .hz-more summary{width:max-content;cursor:pointer;color:var(--muted);font-size:12.5px;font-weight:600}
+#humanizer-studio .hz-more summary:hover{color:var(--paper)}
+#humanizer-studio .hz-more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-items:end;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px}
+#humanizer-studio .hz-check{display:inline-flex;align-items:center;gap:7px;min-height:30px;color:var(--paper);font-size:12.5px}
+#humanizer-studio .hz-check input{accent-color:var(--hz-violet)}
+#humanizer-studio .hz-actions{display:flex;flex:1 1 100%;gap:10px;align-items:center}
+#humanizer-studio .hz-run{display:flex;flex:1;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:13px;background:var(--hz-grad);color:#fff;font:700 14px var(--sans);cursor:pointer;box-shadow:0 8px 22px color-mix(in srgb,var(--hz-violet) 28%,transparent);transition:transform .15s,filter .15s}
+#humanizer-studio .hz-run:hover{transform:translateY(-1px);filter:brightness(1.07)}
+#humanizer-studio .hz-run.is-stop{border:1px solid var(--line);background:var(--raised);color:var(--paper);box-shadow:none}
+#humanizer-studio .hz-small{min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:var(--ink-2);color:var(--paper);font:600 12.5px var(--sans);cursor:pointer;transition:border-color .15s,background .15s}
+#humanizer-studio .hz-actions .hz-small{min-height:44px}
+#humanizer-studio .hz-small:hover:not(:disabled){border-color:var(--hz-violet);background:var(--raised)}
+#humanizer-studio .hz-small:disabled{opacity:.4;cursor:default}
+#humanizer-studio #hz-status{flex:1 1 100%;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+#humanizer-studio .hz-output-tools .hz-small{flex:1 1 auto}
+#humanizer-studio :is(button,select,textarea,input,summary):focus-visible{outline:2px solid var(--hz-violet);outline-offset:2px}
 
-/* Keep the Humanizer panels balanced while allowing the studio itself to scroll. */
-:root[data-model="humanize"] #humanizer-studio .hz-grid{min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1.5vw,20px)}
-:root[data-model="humanize"] #humanizer-studio .hz-card{min-width:0}
-:root[data-model="humanize"] #humanizer-studio .hz-tools{row-gap:10px}
-:root[data-model="humanize"] #humanizer-studio .hz-status{overflow-wrap:anywhere}
-@media(max-width:760px){
-  :root[data-model="humanize"] #humanizer-studio .hz-grid{grid-template-columns:minmax(0,1fr)}
-  :root[data-model="humanize"] #humanizer-studio .hz-card{min-height:320px}
-}
-@media(max-height:640px) and (min-width:761px){
-  :root[data-model="humanize"] #humanizer-studio .hz-card{min-height:360px}
-  :root[data-model="humanize"] #humanizer-studio #hz-input,
-  :root[data-model="humanize"] #humanizer-studio #hz-output{min-height:180px}
-}
+#humanizer-studio .hz-live{display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:var(--raised);color:var(--muted);font-size:10.5px;font-weight:750;letter-spacing:.08em}
+#humanizer-studio .hz-live i{width:6px;height:6px;border-radius:50%;background:var(--hz-violet)}
+#humanizer-studio .hz-progress{height:3px;margin:-4px 2px 6px;border-radius:3px;overflow:hidden}
+#humanizer-studio .hz-progress i{display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,var(--hz-violet),transparent);opacity:0}
+#humanizer-studio .hz-output-card.is-working{border-color:color-mix(in srgb,var(--hz-violet) 55%,var(--line))}
+#humanizer-studio .hz-output-card.is-working .hz-progress i{opacity:1;animation:hz-slide 1.25s ease-in-out infinite}
+#humanizer-studio .hz-output-card.is-working .hz-live i{animation:hz-pulse 1s ease-in-out infinite}
+#humanizer-studio .hz-output-card.is-incomplete{border-color:color-mix(in srgb,#e0a100 65%,var(--line))}
+#humanizer-studio .hz-output-card.is-incomplete .hz-live{color:#c98a00}
+#humanizer-studio .hz-output-card.is-incomplete #hz-status{color:var(--paper)}
 
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-incomplete{border-color:color-mix(in srgb,#e0a100 65%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-incomplete .hz-live{color:#c98a00}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-incomplete #hz-status{color:var(--paper)}
+/* voice */
+#humanizer-studio .hz-voice-note{margin:8px 2px 0;color:var(--muted);font-size:11.5px;line-height:1.45}
+#humanizer-studio .hz-voice-note.is-on{color:var(--paper)}
+#humanizer-studio .hz-voice-note.is-on::before{content:"\2713  ";color:var(--hz-violet);font-weight:700}
+#humanizer-studio .hz-voice{flex:0 0 auto;margin-top:8px;padding:0 12px;border:1px solid var(--line);border-radius:13px;color:var(--muted);font-size:12px}
+#humanizer-studio .hz-voice.is-on{border-color:color-mix(in srgb,var(--hz-violet) 45%,var(--line))}
+#humanizer-studio .hz-voice summary{cursor:pointer;padding:10px 0;color:var(--paper);font-weight:600}
+#humanizer-studio .hz-voice summary span{margin-left:6px;color:var(--faint);font-weight:500;font-size:11px}
+#humanizer-studio .hz-voice p{margin:0 0 8px;font-size:11px;line-height:1.45}
+#humanizer-studio #hz-voice{display:block;width:100%;min-height:84px;max-height:200px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--hz-field);color:var(--paper);font:13px/1.5 var(--sans);resize:vertical}
 
-/* Writing studio finish: gentle depth, active focus and a clear live state. */
-:root[data-model="humanize"] #humanizer-studio .hz-hero-mark{animation:hz-mark-float 5s ease-in-out infinite;transition:transform .25s,box-shadow .25s}
-:root[data-model="humanize"] #humanizer-studio .hz-hero-mark:hover{transform:rotate(-5deg) translateY(-3px);box-shadow:0 20px 48px color-mix(in srgb,var(--rose) 20%,transparent)}
-:root[data-model="humanize"] #humanizer-studio .hz-card{position:relative;transition:transform .22s,border-color .22s,box-shadow .22s}
-:root[data-model="humanize"] #humanizer-studio .hz-card:hover{transform:translateY(-2px);box-shadow:0 20px 54px color-mix(in srgb,var(--rose) 10%,#0005)}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working{box-shadow:0 0 0 1px color-mix(in srgb,var(--rose) 18%,transparent),0 20px 56px color-mix(in srgb,var(--rose) 13%,#0005)}
-:root[data-model="humanize"] #humanizer-studio .hz-live{padding:6px 9px;border:1px solid color-mix(in srgb,var(--rose) 26%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--rose) 8%,var(--ink-2))}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-live{animation:hz-live-glow 1.8s ease-in-out infinite}
-:root[data-model="humanize"] #humanizer-studio #hz-output{transition:border-color .2s,box-shadow .2s,background .2s}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card:not(.is-working):not(.is-incomplete) #hz-output:not(:placeholder-shown){border-color:color-mix(in srgb,var(--rose) 26%,var(--line))}
-:root[data-model="humanize"] #humanizer-studio .hz-run:not(:disabled):active,:root[data-model="humanize"] #humanizer-studio .hz-small:not(:disabled):active{transform:scale(.98)}
-@keyframes hz-mark-float{0%,100%{translate:0 0}50%{translate:0 -4px}}
-@keyframes hz-live-glow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rose) 0%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--rose) 12%,transparent)}}
-@media(prefers-reduced-motion:reduce){:root[data-model="humanize"] #humanizer-studio .hz-hero-mark,:root[data-model="humanize"] #humanizer-studio .hz-card,:root[data-model="humanize"] #humanizer-studio .hz-output-card.is-working .hz-live{animation:none!important;transition:none!important}}
+/* what changed */
+#humanizer-studio .hz-signals{flex:0 0 auto;max-height:230px;overflow:auto;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:13px}
+#humanizer-studio .hz-sig-row{display:flex;flex-wrap:wrap;gap:6px}
+#humanizer-studio .hz-sig{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border-radius:999px;background:var(--raised);color:var(--muted);font-size:11px;white-space:nowrap}
+#humanizer-studio .hz-sig b{color:var(--paper);font-weight:650}
+#humanizer-studio .hz-sig.is-good::before{content:"\2713";color:var(--hz-violet);font-weight:700}
+#humanizer-studio .hz-sig.is-warn{background:color-mix(in srgb,#e0a100 16%,transparent)}
+#humanizer-studio .hz-sig.is-warn::before{content:"!";color:#c98a00;font-weight:800}
+#humanizer-studio .hz-sig-warn{margin:9px 0 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#e0a100 12%,transparent);color:var(--paper);font-size:11.5px;line-height:1.45}
+#humanizer-studio .hz-sig-note{margin:8px 0 0;color:var(--faint);font-size:10.5px;line-height:1.45}
+#humanizer-studio .hz-issues{margin-top:8px;color:var(--muted);font-size:11.5px;line-height:1.5}
+#humanizer-studio .hz-issues summary{cursor:pointer;color:var(--paper);font-weight:600}
+#humanizer-studio .hz-issues ul{display:grid;gap:6px;margin:8px 0 0;padding-left:18px}
+#humanizer-studio .hz-issues li{overflow-wrap:anywhere}
+#humanizer-studio .hz-issues b{color:var(--paper);font-weight:650}
+#humanizer-studio .hz-issues span{margin-left:4px}
+#humanizer-studio .hz-issues em{display:block;color:var(--faint);font-style:normal}
+#humanizer-studio .hz-issues em::before{content:"e.g. "}
 
-
-/* extra controls, reset, and the mobile Original / Rewritten switch */
-#humanizer-studio .hz-more{flex:1 1 100%;margin:2px 0}
-#humanizer-studio .hz-more summary{cursor:pointer;font-size:13px;opacity:.8}
-#humanizer-studio .hz-more-grid{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:8px 0}
-#humanizer-studio .hz-check{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+/* narrower screens: one card at a time, switched with Original / Rewritten */
 #humanizer-studio .hz-tabs{display:none}
-@media(max-width:760px){
-  #humanizer-studio .hz-tabs{display:flex;gap:6px;margin:0 0 10px;padding:4px;border-radius:12px;background:color-mix(in srgb,currentColor 7%,transparent)}
-  #humanizer-studio .hz-tabs button{flex:1;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:600;min-height:40px}
-  #humanizer-studio .hz-tabs button[aria-selected="true"]{background:var(--accent,#7c5cff);color:#fff}
-  :root[data-model="humanize"] #humanizer-studio .hz-grid[data-view="in"] .hz-output-card,:root[data-model="humanize"] #humanizer-studio .hz-grid[data-view="out"] .hz-input-card{display:none}
-}
-
-
-/* Humanizer studio refinement: stable editor sizing, readable controls, and responsive tool groups. */
-:root[data-model="humanize"] #humanizer-studio{scrollbar-gutter:stable}
-:root[data-model="humanize"] #humanizer-studio .hz-hero{padding:clamp(16px,2vw,24px);border:1px solid color-mix(in srgb,var(--rose) 22%,var(--line));border-radius:22px;background:linear-gradient(120deg,color-mix(in srgb,var(--rose) 9%,var(--ink-2)),color-mix(in srgb,var(--ink-2) 96%,transparent))}
-:root[data-model="humanize"] #humanizer-studio .hz-grid{align-items:stretch}
-:root[data-model="humanize"] #humanizer-studio .hz-card{min-height:clamp(480px,62vh,760px);padding:clamp(14px,1.5vw,20px)}
-:root[data-model="humanize"] #humanizer-studio .hz-card-head{gap:12px}
-:root[data-model="humanize"] #humanizer-studio #hz-input,:root[data-model="humanize"] #humanizer-studio #hz-output{box-sizing:border-box;min-height:300px;line-height:1.8;tab-size:2}
-:root[data-model="humanize"] #humanizer-studio .hz-tools{align-items:center;gap:10px 12px}
-:root[data-model="humanize"] #humanizer-studio .hz-style{margin-left:0;flex:1 1 145px;min-width:125px;justify-content:space-between}
-:root[data-model="humanize"] #humanizer-studio .hz-style select{box-sizing:border-box;width:min(100%,170px);max-width:170px;min-height:38px}
-:root[data-model="humanize"] #humanizer-studio .hz-tools input[type="range"]{max-width:120px}
-:root[data-model="humanize"] #humanizer-studio .hz-small,:root[data-model="humanize"] #humanizer-studio .hz-run{min-height:40px}
-:root[data-model="humanize"] #humanizer-studio :is(button,select,textarea,input,summary):focus-visible{outline:2px solid color-mix(in srgb,var(--rose) 80%,white);outline-offset:2px}
-:root[data-model="humanize"] #humanizer-studio .hz-output-card #hz-output{flex:1 1 auto;min-height:300px}
-:root[data-model="humanize"] #humanizer-studio .hz-signals{flex:0 0 auto}
 @media(max-width:900px){
-  :root[data-model="humanize"] #humanizer-studio .hz-grid{grid-template-columns:minmax(0,1fr)}
-  :root[data-model="humanize"] #humanizer-studio .hz-card{min-height:390px}
+  #humanizer-studio .hz-tabs{display:flex;flex:0 0 auto;gap:4px;padding:4px;border-radius:14px;background:var(--raised)}
+  #humanizer-studio .hz-tabs button{flex:1;min-height:38px;border:0;border-radius:11px;background:transparent;color:var(--paper);font:600 13px var(--sans)}
+  #humanizer-studio .hz-tabs button[aria-selected="true"]{background:var(--hz-grad,var(--accent));color:#fff}
+  #humanizer-studio .hz-grid{grid-template-columns:minmax(0,1fr)}
+  :root[data-model="humanize"] #humanizer-studio .hz-grid[data-view="in"] .hz-output-card,:root[data-model="humanize"] #humanizer-studio .hz-grid[data-view="out"] .hz-input-card{display:none}
+  #humanizer-studio .hz-card{min-height:400px}
+  #humanizer-studio .hz-hero p{display:none}
 }
-@media(max-width:760px){
-  :root[data-model="humanize"] #humanizer-studio{padding:14px 12px max(20px,env(safe-area-inset-bottom))}
-  :root[data-model="humanize"] #humanizer-studio .hz-hero{padding:16px;margin-bottom:14px;border-radius:17px}
-  :root[data-model="humanize"] #humanizer-studio .hz-hero h2{font-size:clamp(23px,7vw,30px)}
-  :root[data-model="humanize"] #humanizer-studio .hz-card{min-height:360px;padding:13px;border-radius:16px}
-  :root[data-model="humanize"] #humanizer-studio #hz-input,:root[data-model="humanize"] #humanizer-studio #hz-output{min-height:220px;font-size:14px}
-  :root[data-model="humanize"] #humanizer-studio .hz-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
-  :root[data-model="humanize"] #humanizer-studio .hz-tools>*{min-width:0}
-  :root[data-model="humanize"] #humanizer-studio .hz-style{width:100%;gap:6px;flex-wrap:wrap}
-  :root[data-model="humanize"] #humanizer-studio .hz-style select{width:100%;max-width:none}
-  :root[data-model="humanize"] #humanizer-studio .hz-run{grid-column:1/-1;width:100%}
-  :root[data-model="humanize"] #humanizer-studio #hz-status{grid-column:1/-1;min-width:0}
-}
-@media(max-width:420px){
-  :root[data-model="humanize"] #humanizer-studio .hz-tools{grid-template-columns:minmax(0,1fr)}
-  :root[data-model="humanize"] #humanizer-studio .hz-run,:root[data-model="humanize"] #humanizer-studio #hz-status{grid-column:auto}
-}
-
-/* Writing checks: the draft's own problems, listed beside the before/after chips. */
-:root[data-model="humanize"] #humanizer-studio .hz-issues{margin-top:10px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--ink) 35%,transparent);color:var(--muted);font-size:11.5px;line-height:1.5}
-:root[data-model="humanize"] #humanizer-studio .hz-issues summary{cursor:pointer;padding:10px 0;color:var(--paper);font-weight:600;list-style-position:inside}
-:root[data-model="humanize"] #humanizer-studio .hz-issues ul{margin:0 0 10px;padding-left:18px;display:grid;gap:6px}
-:root[data-model="humanize"] #humanizer-studio .hz-issues li{overflow-wrap:anywhere}
-:root[data-model="humanize"] #humanizer-studio .hz-issues b{color:var(--paper);font-weight:650}
-:root[data-model="humanize"] #humanizer-studio .hz-issues span{margin-left:4px}
-:root[data-model="humanize"] #humanizer-studio .hz-issues em{display:block;margin-top:2px;color:var(--faint);font-style:normal}
-:root[data-model="humanize"] #humanizer-studio .hz-issues em::before{content:"e.g. ";color:var(--rose)}
+@keyframes hz-slide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@keyframes hz-pulse{50%{opacity:.4;transform:scale(.75)}}
+@media(prefers-reduced-motion:reduce){#humanizer-studio *{animation:none!important;transition:none!important}}

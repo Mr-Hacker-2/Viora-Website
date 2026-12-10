@@ -45,7 +45,6 @@
 html[data-model="search"] { --accent: var(--sky); }
 html[data-model="math"] { --accent: var(--mint); }
 html[data-model="automate"] { --accent: var(--amber); }
-html[data-model="humanize"] { --accent: var(--rose); }
 
 /* Every UI-chrome icon (not the assistant's own words) is drawn from
    src/lib/icons.js as one of these — never emoji. Sized per context below. */

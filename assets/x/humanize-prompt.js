@@ -42,6 +42,9 @@ export const NATURAL_RULES = [
   'Do not end with a recap or a closing remark that the draft does not have.',
   'Do not default to groups of three or to "not only X but also Y" constructions.',
   'Prefer commas and full stops to em dashes and semicolons.',
+  'Rebuild a stiff sentence around who did what, with a plain verb, instead of swapping words for synonyms.',
+  'Delete throat-clearing openers such as "In today\'s world" or "It is important to note that" and start with the point.',
+  'Use contractions where the style is not formal.',
   'Copy quoted text word for word.'
 ].join(' ');
 /* The 5th grade style. Patterns taken from scored Grade 5 work samples (Oregon Department of Education); no student's text is copied. */
