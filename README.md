@@ -154,3 +154,13 @@ answered the sign-up questions sees a required popup with 5 multiple-choice ques
 so change them in one place. Answers are saved to B2 and given to the AI as background about the person.
 `login.html?mode=signup` opens the page on the Sign up tab.
 Setup is on the auth server: see `Viora-auth/README.md` for the `B2_*` environment variables.
+
+## The `/test` page
+
+`test/index.html` is the development copy of `app.html`. It is the same chat code with four different head lines: a
+`<base href="/">`, a `noindex` robots tag, a "(test)" title, and `/test/new-look.css`. `tests/test-route.test.mjs`
+guards that: it fails if `/test` loses a line that `app.html` has, if it gains anything except those four lines, or if
+the inline chat module differs from production. Production is never redirected to `/test`.
+
+Changes tried on `/test` first must be copied to `app.html` before release; the test tells you when the two pages
+drift apart.
