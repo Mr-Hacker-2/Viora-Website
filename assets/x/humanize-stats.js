@@ -1,5 +1,7 @@
 /* Humanizer "what changed" panel. These are measurements of the text itself, not an AI-detector score:
-   detectors disagree with each other, so Viora does not pretend to know what any one of them will say. */
+   detectors disagree with each other, so Viora does not pretend to know what any one of them will say.
+   The writing checks come from humanize-analysis.js and are measured on the draft as well as the rewrite. */
+import { writingIssues, compareWriting, LONG_SENTENCE } from './humanize-analysis.js';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Stock words and phrases that language models overuse (the same list the Humanizer prompt is told to avoid). */
@@ -107,13 +109,28 @@ export function signalsHtml(before, after) {
   ];
   const depth = rewriteDepth(b, a), facts = factCheck(b, a);
   items.splice(1, 0, { k: 'Words changed', v: Math.round(depth * 100) + '%', good: null, tip: 'Share of the rewrite that is new or reordered compared with your draft.' });
+  /* Writing checks: the same measurements on the draft and on the rewrite. Counts, never a quality score. */
+  const cmp = compareWriting(b, a), issues = writingIssues(b);
+  const pair = x => `${x.before} → ${x.after}`;
+  const lower = x => (x.before === 0 && x.after === 0 ? null : x.after < x.before || x.after === 0);
+  items.push(
+    { k: 'Repeated phrases', v: pair(cmp.repeatedPhrases), good: lower(cmp.repeatedPhrases), tip: 'Four-word groups that appear more than once in your draft; extra repeats are counted.' },
+    { k: 'Repeated openers', v: pair(cmp.repeatedOpeners), good: lower(cmp.repeatedOpeners), tip: 'Sentences that begin with the same word.' },
+    { k: 'Long sentences', v: pair(cmp.longSentences), good: lower(cmp.longSentences), tip: `Sentences of ${LONG_SENTENCE} words or more.` },
+    { k: 'Filler words', v: pair(cmp.filler), good: lower(cmp.filler), tip: 'Stock connectors and inflated words, such as furthermore, in order to, delve or leverage.' },
+    { k: 'Hedging', v: pair(cmp.hedges), good: null, tip: 'Words such as may, perhaps, seems or generally. Some hedging can be honest, so this is a count, not a fault.' },
+    { k: 'Reading ease', v: cmp.readability.before == null || cmp.readability.after == null ? 'too short to measure' : pair(cmp.readability), good: cmp.readability.before != null && cmp.readability.after != null ? cmp.readability.after >= cmp.readability.before : null, tip: 'An approximate reading-ease score (0 to 100, higher is easier). It uses an estimated syllable count, so treat it as a rough guide.' }
+  );
   if (facts.total) items.push({ k: 'Facts kept', v: facts.kept + ' of ' + facts.total, good: !facts.missing.length, warn: !!facts.missing.length, tip: 'Numbers, names, links and citations from your draft that also appear in the rewrite.' });
   if (facts.added.length) items.push({ k: 'New numbers', v: String(facts.added.length), warn: true, tip: 'Numbers in the rewrite that are not in your draft.' });
   if (A.dashes || B.dashes) items.push({ k: 'Em dashes', v: arrow(A.dashes, B.dashes), good: B.dashes < A.dashes || B.dashes === 0, tip: 'Em dashes are a common machine-writing habit.' });
   const chips = items.map(i => `<span class="hz-sig${i.good === true ? ' is-good' : ''}${i.warn ? ' is-warn' : ''}"${i.tip ? ` title="${esc(i.tip)}"` : ''}><b>${esc(i.k)}</b><span>${esc(i.v)}</span></span>`).join('');
+  const issueHtml = issues.length
+    ? `<details class="hz-issues"><summary>What to improve in your draft (${issues.length})</summary><ul>${issues.map(i => `<li><b>${esc(i.title)}</b> <span>${esc(i.detail)}</span>${i.examples.length ? `<em>${i.examples.map(x => '“' + esc(x) + '”').join(' ')}</em>` : ''}</li>`).join('')}</ul></details>`
+    : '';
   const warn = [
     facts.missing.length ? `In your draft but not the rewrite: ${esc(list(facts.missing))}.` : '',
     facts.added.length ? `Not in your draft: ${esc(list(facts.added))}.` : ''
   ].filter(Boolean).join(' ');
-  return `<div class="hz-sig-row">${chips}</div>${warn ? `<p class="hz-sig-warn" role="note">Check before using. ${warn}</p>` : ''}<p class="hz-sig-note">Measured from your text. This is not an AI-detector score; detectors disagree with each other.</p>`;
+  return `<div class="hz-sig-row">${chips}</div>${issueHtml}${warn ? `<p class="hz-sig-warn" role="note">Check before using. ${warn}</p>` : ''}<p class="hz-sig-note">Measured from your text. This is not an AI-detector score; detectors disagree with each other.</p>`;
 }
