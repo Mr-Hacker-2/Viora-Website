@@ -56,7 +56,8 @@ test('Pro Search exposes real Quick and Deep modes and streams server activity i
   assert.match(html, /m\.research\.sourceAnalysisStatus = outcome === 'done' \? 'completed' : 'incomplete'/);
   assert.match(html, /if \(Array\.isArray\(e\.viora_sources\)\)/);
   assert.match(html, /AI provider did not complete the answer/);
-  assert.match(html, /const canResearch = !humanizerOnly && web && !!A\[eff\]\.web/);
+  // Research is also refused when the message names an app, because that request is handled by the app tool loop.
+  assert.match(html, /const canResearch = !humanizerOnly && !appMention && web && !!A\[eff\]\.web/);
   assert.match(html, /webEnabled: web2/);
   assert.match(html, /const web2 = !humanizerOnly && !!\(A\[a\]\.web && web\)/);
   assert.match(html, /const verifyAnswer = useWeb \|\| eff === 'search'/);
@@ -70,6 +71,13 @@ test('research report copy includes source status and evidence limits', async ()
   assert.match(html, /Claim support was not independently verified/);
   assert.match(html, /Sources provided for analysis/);
   assert.match(html, /Search queries: '\s*\+\s*m\.research\.queries\.join/);
+});
+
+test('server quality notes are shown under the answer and are escaped', async () => {
+  const html = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(html, /else if \(j\.viora_notes\) \{ m\.note = \[m\.note, \.\.\.\(j\.viora_notes\.notes \|\| \[\]\)\.slice\(0, 3\)\.map\(String\)\]/);
+  assert.match(html, /esc\(note\)/);
+  assert.match(html, /else if \(j\.viora_quality\)/);
 });
 
 test('conversation titles use the completed first exchange through a non-blocking fast AI path', async () => {

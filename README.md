@@ -114,8 +114,8 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Emojis in every reply** (`assets/x/persona.js`): Warm uses at least one emoji in every reply, usually 2 to 4; Very expressive uses several. Serious or distressing topics get one gentle emoji (💙) and a calm tone. Emojis never appear in code, URLs, quotes, citations or numbers. Visitors who chose Plain in Settings (`viora_tone`) keep it, and rewrite tools (Humanizer) stay plain.
 - **Guardrails in the prompt**: no emojis inside code blocks, URLs, quotes, citations or numbers, and none when the user is upset or the topic is a serious medical, legal or safety matter. Rewrite tools (Humanizer) stay plain.
 - Removed the "emojis are optional" lines in the base prompt and the Flash guide that worked against the setting.
-- **Model**: the website only sends `context.instructions`; the server (`Viora-auth/server.js`) picks the NVIDIA model and appends these instructions to its system prompt. Pro Search already leads with `nvidia/nemotron-3-ultra-550b-a55b`.
-- Service worker cache bumped to `viora-shell-v5` so returning visitors get the new prompt.
+- **Model**: the website sends `context.instructions` plus per-request flags (`think`, `responseLevel`, `continuation`, `plugins`, `linux`, optional `max_tokens`); the server (`Viora-auth/server.js`) picks the NVIDIA model, applies the level's budget and review rule, and appends these instructions to its system prompt. Pro Search already leads with `nvidia/nemotron-3-ultra-550b-a55b`.
+- Service worker cache bumped so returning visitors get the new prompt (the current name is `viora-shell-v15` in `sw.js`).
 
 ---
 ## v8 upgrade notes: Humanizer
@@ -154,3 +154,13 @@ answered the sign-up questions sees a required popup with 5 multiple-choice ques
 so change them in one place. Answers are saved to B2 and given to the AI as background about the person.
 `login.html?mode=signup` opens the page on the Sign up tab.
 Setup is on the auth server: see `Viora-auth/README.md` for the `B2_*` environment variables.
+
+## The `/test` page
+
+`test/index.html` is the development copy of `app.html`. It is the same chat code with four different head lines: a
+`<base href="/">`, a `noindex` robots tag, a "(test)" title, and `/test/new-look.css`. `tests/test-route.test.mjs`
+guards that: it fails if `/test` loses a line that `app.html` has, if it gains anything except those four lines, or if
+the inline chat module differs from production. Production is never redirected to `/test`.
+
+Changes tried on `/test` first must be copied to `app.html` before release; the test tells you when the two pages
+drift apart.

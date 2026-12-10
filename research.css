@@ -1,4 +1,5 @@
 /* Deep Research — page-specific styles. Shared look lives in assets/x/viora-pages.css. */
+html,body{overflow-x:hidden}
 .tabs{display:flex;gap:2px;overflow-x:auto}
 .row{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
 .row.between{justify-content:space-between}

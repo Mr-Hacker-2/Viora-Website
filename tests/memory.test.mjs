@@ -12,6 +12,38 @@ test('standing response preferences remain available without pulling unrelated p
   assert.deepEqual(retrieveMemory(mem, 'explain photosynthesis'), ['I prefer answers in French']);
 });
 test('empty and malformed input is safe', () => { assert.deepEqual(retrieveMemory(null, 'x'), []); assert.deepEqual(retrieveMemory([null, {}], 'x'), []); });
+test('a like or hobby is not a standing instruction for every answer', () => {
+  const pool = [{ t: 'I like chess' }, { t: 'I prefer answers in French' }, { t: 'My dog is called Biscuit' }];
+  assert.deepEqual(retrieveMemory(pool, 'zebra quantum', { floor: 0 }), ['I prefer answers in French']);
+  assert.deepEqual(retrieveMemory(pool, 'best chess opening', { floor: 0 })[0], 'I like chess', 'but it is used when the question matches');
+});
+test('a newer preference replaces the older one on the same dimension', () => {
+  const pool = [{ t: 'Answer in English from now on.' }, { t: 'I prefer answers in French.' }];
+  assert.deepEqual(retrieveMemory(pool, 'explain photosynthesis', { floor: 0 }), ['Answer in English from now on.']);
+  const two = [{ t: 'Answer in English from now on.' }, { t: 'I prefer answers in French.' }, { t: 'Call me Sam.' }];
+  assert.deepEqual(retrieveMemory(two, 'explain photosynthesis', { floor: 0 }), ['Answer in English from now on.', 'Call me Sam.'], 'different dimensions are kept');
+});
+test('the same memory said twice is sent once', () => {
+  const pool = [{ t: 'I prefer short answers' }, { t: 'I prefer short answers.' }, { t: 'I prefer short answers!' }];
+  assert.deepEqual(retrieveMemory(pool, 'explain hashing', { floor: 0 }), ['I prefer short answers']);
+});
+test('every common way of asking for a different answer is a standing preference', () => {
+  for (const t of ['Please be concise', 'Shorter answers please', 'Explain simply', "Explain like I'm five", 'Give examples', 'No emojis please', 'Speak Spanish to me']) {
+    assert.deepEqual(retrieveMemory([{ t }], 'zebra quantum'), [t], t);
+  }
+});
+test('a learning or work statement is not a language preference', () => {
+  const pool = [{ t: 'I want to learn Spanish' }, { t: 'I use English at work' }, { t: 'Answer in French' }];
+  assert.deepEqual(retrieveMemory(pool, 'zebra quantum'), ['Answer in French']);
+});
+test('preference dimensions are named, and unknown text has none', async () => {
+  const { preferenceDimension } = await import('../assets/x/memory.js');
+  assert.equal(preferenceDimension('I prefer answers in French'), 'language');
+  assert.equal(preferenceDimension('Always answer in bullet points'), 'format');
+  assert.equal(preferenceDimension('Use British spelling'), 'spelling');
+  assert.equal(preferenceDimension('Call me Sam'), 'name');
+  assert.equal(preferenceDimension('I like chess'), '');
+});
 test('long notes are cut to the budget and keep the matching part', () => {
   const notes = Array.from({ length: 40 }, (_, i) => i === 25 ? 'The deployment password rotation policy is quarterly.' : 'Filler paragraph number ' + i + ' ' + 'lorem '.repeat(40)).join('\n\n');
   const out = retrieveNotes(notes, 'password rotation policy', { budget: 1500 });
