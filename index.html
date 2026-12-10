@@ -7,35 +7,69 @@
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/v5.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("viora_theme")||"light"}catch(e){}</script>
 <style>
-/* Home view: the welcome look from /test, on the public home page. */
-.view-switch{display:flex;gap:6px;padding:18px 0 0}
-.view-switch button{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:9px 18px;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
-.view-switch button:hover{color:var(--text);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
-.view-switch button[aria-pressed="true"]{background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 28%,transparent)}
-#home-main{min-height:calc(100dvh - 140px);display:flex;align-items:center;justify-content:center;padding:26px 0 52px}
-.vh{position:relative;width:min(820px,100% - 40px);margin:0 auto;text-align:center}
-.vh-glow{position:absolute;left:50%;top:-30px;width:min(540px,100%);height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 20%,transparent),transparent);pointer-events:none}
-.vh-main{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px}
-.vh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
-.vh-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
-.vh-logo{display:grid;place-items:center;width:76px;height:76px;margin:6px 0 2px;border-radius:24px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 18%,var(--card)),var(--card));box-shadow:0 16px 44px color-mix(in srgb,var(--accent) 16%,transparent)}
-.vh-logo img{width:46px;height:46px}
-.vh-line{margin:0;font:350 clamp(30px,5vw,44px)/1.12 var(--sans);letter-spacing:-.045em;color:var(--text)}
-.vh-sub{margin:0;max-width:46ch;color:var(--muted);font-size:16px;line-height:1.55}
-.vh-caps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.vh-caps span{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:13px;font-weight:600}
-.vh .cta-row{margin-top:8px}
-.vh-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:36px 0 12px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);text-align:left}
-.vh-head span:last-child{letter-spacing:0;text-transform:none;font-weight:500;font-size:12.5px}
-.vh-prompts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.vh-prompt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:left;color:var(--text);font-size:14.5px;line-height:1.4;transition:transform .16s,box-shadow .16s,border-color .16s}
-.vh-prompt:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 42%,var(--line));box-shadow:var(--shadow)}
-.vh-prompt b{display:block;font-weight:600}
-.vh-prompt small{color:var(--muted);font-size:12.5px}
-.vh-prompt i{font-style:normal;color:var(--muted)}
-.vh-foot{margin:22px 0 0;color:var(--faint);font-size:12.5px}
-@media(max-width:680px){.vh-prompts{grid-template-columns:1fr}.vh-head span:last-child{display:none}#home-main{min-height:0;padding:18px 0 40px}}
-@media(prefers-reduced-motion:reduce){.vh-prompt{transition:none}}
+/* Home: the /test landing page, scoped so the marketing page keeps its own look. */
+body[data-view="home"] #site-header,body[data-view="home"] #site-footer{display:none!important}
+#home-main{--bg:#07080f;--text:#f4f5fb;--muted:#a3a8c3;--line:#ffffff17;--blue:#4d7cff;--violet:#8b5cf6;color-scheme:dark;position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#home-main *{box-sizing:border-box}
+#home-main [hidden]{display:none!important}
+#home-main a{color:inherit;text-decoration:none}
+#home-main button{font:inherit;color:inherit;cursor:pointer}
+#home-main a:focus-visible,#home-main button:focus-visible{outline:2px solid #9db4ff;outline-offset:3px}
+#home-main .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#home-main .sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#home-main .glow{position:absolute;border-radius:50%;animation:lh-drift 18s ease-in-out infinite alternate}
+#home-main .g1{width:80vmax;height:60vmax;left:-30vmax;top:-30vmax;background:radial-gradient(closest-side,#3b5bff33,transparent)}
+#home-main .g2{width:70vmax;height:60vmax;right:-28vmax;top:-18vmax;background:radial-gradient(closest-side,#8b5cf62e,transparent);animation-delay:-9s}
+#home-main .horizon{position:absolute;left:50%;top:74%;width:max(180vw,1100px);aspect-ratio:1;translate:-50% 0;border-radius:50%;background:var(--bg);border-top:2px solid #b9c8ff;box-shadow:0 -2px 18px 2px #7f9bffcc,0 -18px 70px 14px #4d6bffa6,0 -60px 160px 50px #6d3df266,inset 0 24px 70px -20px #4d6bff80;animation:lh-breathe 7s ease-in-out infinite}
+#home-main .bar{position:relative;z-index:2;display:flex;align-items:center;gap:32px;width:min(1200px,100%);margin:0 auto;padding:18px 24px}
+#home-main .brand{display:flex;align-items:center;gap:10px;font-family:inherit;font-weight:750;font-size:20px;letter-spacing:-.02em}
+#home-main .links{display:flex;gap:26px;font-size:14px;color:var(--muted)}
+#home-main .links a:hover{color:var(--text)}
+#home-main .actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+#home-main .btn{padding:8px 16px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;transition:background .2s,transform .2s}
+#home-main .quiet:hover{background:#ffffff12}
+#home-main .solid{background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff}
+#home-main .solid:hover{transform:translateY(-1px)}
+#home-main .menu,#home-main .menu-only{display:none}
+#home-main .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:820px;margin:0 auto;padding:32px 20px 72px;text-align:center}
+#home-main h1{width:100%;max-width:none;margin:0;font-family:inherit;font-weight:700;font-size:clamp(34px,5.4vw,56px);line-height:1.1;letter-spacing:-.04em;text-wrap:balance;animation:lh-rise .6s both}
+#home-main h1 em{white-space:nowrap;padding-right:.06em;background:linear-gradient(100deg,#7aa2ff,#b794ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#home-main .sub{max-width:560px;margin:16px 0 34px;color:var(--muted);font-size:clamp(15px,2vw,18px);text-wrap:balance;animation:lh-rise .6s .08s both}
+#home-main .composer{width:100%;padding:14px 14px 12px;text-align:left;border:1px solid var(--line);border-radius:22px;background:#12141fe6;box-shadow:0 24px 60px -20px #000c;transition:border-color .25s,box-shadow .25s,transform .25s;animation:lh-rise .6s .16s both}
+#home-main .composer:focus-within{border-color:#7f9bff99;box-shadow:0 0 0 4px #4d7cff26,0 24px 70px -18px #4d6bff80}
+#home-main .composer textarea{display:block;width:100%;min-height:64px;max-height:220px;padding:6px 8px;border:0;outline:0;resize:none;background:none;color:var(--text);font:inherit;font-size:17px}
+#home-main .composer textarea::placeholder{color:#7d829e}
+#home-main .composer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:8px}
+#home-main .keys{font-size:12px;color:#7d829e}
+#home-main .send{flex:0 0 40px;display:grid;place-items:center;width:40px;height:40px;margin-left:auto;border:0;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--violet));transition:opacity .2s,transform .2s,filter .2s}
+#home-main .send svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#home-main .send:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.12)}
+#home-main .send:disabled{opacity:.35;cursor:default}
+#home-main .sending{transform:scale(.99)}
+#home-main .sending .send{animation:lh-pulse .8s ease-in-out infinite}
+#home-main .ideas{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px;animation:lh-rise .6s .24s both}
+#home-main .ideas button{padding:8px 15px;border:1px solid var(--line);border-radius:999px;background:#0d0f19cc;color:#c9cde2;font-size:13.5px;transition:border-color .2s,color .2s,transform .2s}
+#home-main .ideas button:hover{border-color:#7f9bff80;color:#fff;transform:translateY(-2px)}
+#home-main .foot{display:flex;justify-content:center;gap:22px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px;color:var(--muted)}
+.back-home{display:inline-flex;align-items:center;gap:8px;margin:18px 0 0;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:13px;font-weight:600}
+.back-home:hover{color:var(--text)}
+@keyframes lh-rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes lh-drift{to{transform:translate3d(4vmax,3vmax,0)}}
+@keyframes lh-breathe{50%{filter:brightness(1.18)}}
+@keyframes lh-pulse{50%{transform:scale(.9)}}
+@media(max-width:720px){
+#home-main .bar{padding:14px 16px;gap:12px}
+#home-main .wide-only{display:none}
+#home-main .links{display:none;position:absolute;top:100%;left:12px;right:12px;flex-direction:column;gap:0;padding:8px;border:1px solid var(--line);border-radius:14px;background:#12141f}
+#home-main .links.open{display:flex}
+#home-main .links a{padding:11px 12px}
+#home-main .links .menu-only{display:block}
+#home-main .menu{display:grid;gap:5px;place-content:center;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:none}
+#home-main .menu span{width:16px;height:2px;background:var(--text)}
+#home-main .hero{padding:24px 16px 48px}
+#home-main .horizon{top:82%}
+}
+@media(prefers-reduced-motion:reduce){#home-main *{animation:none!important;transition:none!important}}
 </style>
 <title>Viora — The AI your browser was missing</title>
 <meta name="description" content="Viora brings AI chat, deep web research, math &amp; code, and natural writing into one browser workspace. Free, no API key.">
@@ -43,37 +77,52 @@
 <meta property="og:description" content="Four focused AI assistants in one free browser workspace. Chat, research with sources, solve math &amp; code, and humanize text.">
 <meta name="theme-color" content="#fbfaff"><meta name="twitter:card" content="summary"><meta property="og:type" content="website"><meta property="og:image" content="assets/icon-128.png">
 </head>
-<body data-page="home">
+<body data-page="home" data-view="home">
 <noscript><style>.rv{opacity:1!important;transform:none!important}</style></noscript>
 <header id="site-header"></header>
-<div class="wrap view-switch" role="group" aria-label="Home page view">
-  <button type="button" id="view-home" aria-pressed="true" aria-controls="home-main">Home</button>
-  <button type="button" id="view-extension" aria-pressed="false" aria-controls="extension-main">Viora Extension</button>
-</div>
 <main id="home-main">
-
-<section class="vh" aria-labelledby="vh-title">
-  <div class="vh-glow" aria-hidden="true"></div>
-  <div class="vh-main">
-    <div class="vh-eyebrow"><span class="vh-dot" aria-hidden="true"></span>Welcome to Viora</div>
-    <div class="vh-logo"><img src="assets/mark.png" alt="Viora" width="64" height="64"></div>
-    <h1 class="vh-line" id="vh-title">What are we working on?</h1>
-    <p class="vh-sub">One workspace for thinking, writing, research, files, images, video, and code.</p>
-    <div class="vh-caps" aria-label="Viora capabilities"><span><span data-i="zap"></span>Fast answers</span><span><span data-i="globe"></span>Web research</span><span><span data-i="file"></span>File understanding</span></div>
-    <div class="cta-row"><a class="btn btn-primary btn-lg" href="app.html">Open Viora <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-lg" href="#" data-install>Add to Chrome</a></div>
-  </div>
-  <div class="vh-head"><span>Jump right in</span><span>Choose a prompt, then ask in the app</span></div>
-  <div class="vh-prompts">
-    <a class="vh-prompt" href="app.html"><span><b>Summarize this page</b><small>Flash</small></span><i aria-hidden="true">↗</i></a>
-    <a class="vh-prompt" href="app.html"><span><b>Compare two laptops, with sources</b><small>Deep Search</small></span><i aria-hidden="true">↗</i></a>
-    <a class="vh-prompt" href="app.html"><span><b>Why does this code crash?</b><small>Math &amp; Code</small></span><i aria-hidden="true">↗</i></a>
-    <a class="vh-prompt" href="app.html"><span><b>Make this email sound like me</b><small>Humanizer</small></span><i aria-hidden="true">↗</i></a>
-  </div>
-  <p class="vh-foot">Viora can make mistakes. Check important details and cited sources.</p>
-</section>
-
+  <div class="sky" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i><i class="horizon"></i></div>
+  <header class="bar">
+    <a class="brand" href="#home"><img src="assets/mark.png" alt="" width="30" height="30">Viora</a>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="#assistants">Assistants</a>
+      <a href="#features">Features</a>
+      <a href="help.html">Help</a>
+      <a href="#extension">Viora Extension</a>
+      <a class="menu-only" href="login.html" data-guest>Log in</a>
+    </nav>
+    <div class="actions">
+      <a class="btn quiet wide-only" href="login.html" data-guest>Log in</a>
+      <a class="btn solid" href="signup.html" data-guest>Sign up</a>
+      <a class="btn solid" href="app.html" data-member hidden>Open Viora</a>
+      <button class="menu" id="menu" type="button" aria-label="Menu" aria-controls="links" aria-expanded="false"><span></span><span></span></button>
+    </div>
+  </header>
+  <section class="hero" aria-labelledby="lh-title">
+    <h1 id="lh-title">What can I <em>help you</em> with today?</h1>
+    <p class="sub">Chat with Viora AI to get answers, learn something new, write, brainstorm, research and get everyday things done.</p>
+    <form class="composer" id="composer" novalidate>
+      <label class="sr-only" for="prompt">Your message to Viora</label>
+      <textarea id="prompt" rows="2" placeholder="Ask Viora anything..." maxlength="8000" enterkeyhint="send"></textarea>
+      <div class="composer-row">
+        <span class="keys" id="note" role="status"></span>
+        <button class="send" id="send" type="submit" aria-label="Send message" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+        </button>
+      </div>
+    </form>
+    <div class="ideas" aria-label="Ideas to start with">
+      <button type="button" data-idea="Explain this to me in simple terms: ">Learn something</button>
+      <button type="button" data-idea="Help me write a friendly, clear message about ">Help me write</button>
+      <button type="button" data-idea="Brainstorm ideas with me for ">Brainstorm</button>
+      <button type="button" data-idea="Research this and summarize what matters: ">Research a topic</button>
+      <button type="button" data-idea="Help me make a simple plan for ">Plan my week</button>
+    </div>
+  </section>
+  <footer class="foot"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></footer>
 </main>
 <section id="extension-main" aria-label="Viora Extension" hidden>
+<div class="wrap"><a class="back-home" href="#home">← Back to home</a></div>
 
 <section class="hero">
   <div class="wrap hero-grid">
@@ -316,33 +365,28 @@ pick('search',true);
 </script>
 <script>document.querySelectorAll('[data-install]').forEach(a=>{a.href=VIORA.installUrl;a.target='_blank';a.rel='noopener noreferrer'})</script>
 <script src="assets/x/site-notices.js" defer></script>
+<script type="module" src="assets/x/landing.js"></script>
 <script>
 (()=>{
   const home = document.getElementById('home-main'), ext = document.getElementById('extension-main');
-  const homeBtn = document.getElementById('view-home'), extBtn = document.getElementById('view-extension');
-  if (!home || !ext || !homeBtn || !extBtn) return;
+  if (!home || !ext) return;
   const sections = new Set(['assistants', 'try', 'features', 'how', 'safety', 'faq', 'contact']);
   const navLink = document.querySelector('#nav-links a[href="index.html#extension"]');
+  const meta = document.querySelector('meta[name="theme-color"]');
   function show(view, target) {
     const onExt = view === 'extension';
     home.hidden = onExt; ext.hidden = !onExt;
-    homeBtn.setAttribute('aria-pressed', String(!onExt)); extBtn.setAttribute('aria-pressed', String(onExt));
+    document.body.dataset.view = onExt ? 'extension' : 'home';
+    if (meta) meta.setAttribute('content', onExt ? '#fbfaff' : '#07080f');
     if (navLink) { if (onExt) navLink.setAttribute('aria-current', 'page'); else navLink.removeAttribute('aria-current'); }
     const el = target && document.getElementById(target);
-    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+    if (onExt && el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
   }
   function fromHash() {
     const id = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (id === 'extension' || sections.has(id)) show('extension', sections.has(id) ? id : '');
     else show('home');
   }
-  function go(view, hash) {
-    if (location.hash !== hash) history.pushState(null, '', hash);
-    show(view);
-  }
-  homeBtn.addEventListener('click', () => go('home', '#home'));
-  extBtn.addEventListener('click', () => go('extension', '#extension'));
-  for (const [btn, next] of [[homeBtn, extBtn], [extBtn, homeBtn]]) btn.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); next.focus(); next.click(); } });
   addEventListener('hashchange', fromHash);
   addEventListener('popstate', fromHash);
   fromHash();
