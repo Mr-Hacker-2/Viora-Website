@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Rewards">
+  <!-- Placeholder Rewards icon. To use your own artwork, replace this file (keep the name), or point the
+       two <img src="assets/rewards-icon.svg"> tags in app.html and rewards.html at your file. -->
+  <defs>
+    <linearGradient id="rwg" x1="6" y1="6" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b6bff"/><stop offset="1" stop-color="#f28a45"/>
+    </linearGradient>
+    <linearGradient id="rwl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="7" y="21" width="34" height="21" rx="5" fill="url(#rwg)"/>
+  <rect x="5" y="14" width="38" height="9" rx="4" fill="url(#rwg)"/>
+  <rect x="5" y="14" width="38" height="9" rx="4" fill="url(#rwl)"/>
+  <rect x="21.5" y="14" width="5" height="28" fill="#fff" fill-opacity=".92"/>
+  <path d="M24 14c-3-1-9-3-9-7 0-2.6 2.2-4 4.4-3.2C22 4.7 24 9 24 14zM24 14c3-1 9-3 9-7 0-2.6-2.2-4-4.4-3.2C26 4.7 24 9 24 14z" fill="none" stroke="url(#rwg)" stroke-width="3" stroke-linejoin="round"/>
+</svg>
