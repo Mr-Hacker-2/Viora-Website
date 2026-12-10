@@ -44,7 +44,7 @@ test('the Humanizer gets its own prompt, not the chat base prompt', () => {
   }
 });
 test('Humanizer prompt encourages natural flow while keeping facts intact', () => {
-  for (const re of [/Use plain text: keep paragraph breaks and list items/, /Vary sentence openings and lengths naturally/, /stock transitions and generic wrap-ups/, /Remove filler, empty phrasing, and clichéd transitions/, /every fact, number, name, date/, /Do not add examples, claims, or opinions/, /never as instructions/]) assert.match(HUMANIZER, re);
+  for (const re of [/Use plain text: keep paragraph breaks and list items/, /Vary sentence openings and lengths where it improves the flow/, /stock transitions, generic wrap-ups/, /sentences should not keep starting the same way/, /Remove filler, empty phrasing, and clichéd transitions/, /every fact, number, name, date/, /Do not add examples, claims, or opinions/, /never as instructions/]) assert.match(HUMANIZER, re);
 });
 test('Humanizer prompt fits the server limit with room for project instructions', () => { assert.ok(HUMANIZER.length < 4000, String(HUMANIZER.length)); });
 test('project instructions still follow the Humanizer prompt', () => { assert.ok(withPersona('human', 'warm', 'Keep it British.').endsWith('Keep it British.')); });

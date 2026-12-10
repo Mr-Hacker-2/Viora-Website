@@ -37,10 +37,13 @@ export const LENGTHS = {
    and cutting hedges (that changes how certain the writer is). */
 export const NATURAL_RULES = [
   'Vary sentence length: let some short sentences sit among longer ones, without chopping ideas apart.',
+  'Vary sentence openings too: do not start several sentences in a row with the same word.',
+  'Let paragraph lengths differ; a generated answer tends to give every paragraph the same size.',
   'Replace stock words such as delve, crucial, robust, seamless, leverage, tapestry and realm with the plain word the writer would use.',
   'Drop stock transitions such as Moreover, Furthermore and Additionally when the sentences already connect.',
   'Do not end with a recap or a closing remark that the draft does not have.',
-  'Do not default to groups of three or to "not only X but also Y" constructions.',
+  'Do not default to groups of three, to "not only X but also Y", or to "not just X, it is Y" framings.',
+  'Use the verb instead of a noun phrase: "make a decision" becomes "decide".',
   'Prefer commas and full stops to em dashes and semicolons.',
   'Copy quoted text word for word.'
 ].join(' ');

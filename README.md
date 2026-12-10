@@ -130,6 +130,7 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Link logos** (`decorateLinks` in `assets/x/sources.js`): every web link in an answer now gets a tiny site logo, not only citations that match the search results. It reuses the existing icon logic (provider icon, then icon service, then a globe), skips unsafe or non-http(s) links, and never decorates a link twice. The privacy note under v2 applies: the icon service sees which domains appear in answers.
 - **Humanizer working state**: the output card shows a moving progress bar, a pulsing WORKING / DONE badge and a live word count while it writes.
 - **Humanizer "what changed" panel** (`assets/x/humanize-stats.js`): after each rewrite, shows length, sentence variety, AI-style phrases and em dashes before and after. These are measurements of the text, not an AI-detector score, and the panel says so.
+- **Natural-writing checks** (`Viora-auth/humanize-control.js`): a rewrite that keeps every fact is then held against stock phrases, flat sentence rhythm, one repeated sentence opener and paragraphs of equal length. Only habits the rewrite adds count, so the writer's own style is never an error. One more attempt is made, and the better result is shown. Viora has no detector score, and the help page says so.
 
 ---
 ## v10 upgrade notes: Pro Search 2.0
