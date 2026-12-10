@@ -47,3 +47,15 @@ test('student styles drop the instructions that hold on to the original wording'
   assert.ok(!g.includes('keep the original wording') && !g.includes('academic writing') && !g.includes(TONES.formal));
   assert.ok(g.includes('Rewrite every sentence'));
 });
+
+test('natural rules cover opener and paragraph variety, not only sentence length', () => {
+  for (const re of [/do not start several sentences/i, /paragraph lengths differ/i, /not just X/i, /Use the verb instead of a noun phrase/]) assert.match(NATURAL_RULES, re);
+  assert.match(HUMANIZER, /sentences should not keep starting the same way/);
+});
+
+test('the help page does not claim a ZeroGPT score or a detector guarantee', async () => {
+  const html = await readFile(new URL('../help.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /ZeroGPT score when available/);
+  assert.doesNotMatch(html, /Yes\. It beats every AI detector/i);
+  assert.match(html, /cannot see ZeroGPT or any other detector/i);
+});

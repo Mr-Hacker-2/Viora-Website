@@ -142,6 +142,7 @@ if (header) {
     <a class="brand" href="index.html" aria-label="Viora home"><img src="assets/mark.png" alt="" width="30" height="30">Viora</a>
     <nav class="nav-links" id="nav-links" aria-label="Main">
       <a href="app.html">Open app</a>
+      <a href="index.html#extension">Viora Extension</a>
       <a href="index.html#assistants">Assistants</a>
       <a href="index.html#features">Features</a>
       <a href="index.html#how">How it works</a>

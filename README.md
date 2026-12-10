@@ -130,6 +130,7 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Link logos** (`decorateLinks` in `assets/x/sources.js`): every web link in an answer now gets a tiny site logo, not only citations that match the search results. It reuses the existing icon logic (provider icon, then icon service, then a globe), skips unsafe or non-http(s) links, and never decorates a link twice. The privacy note under v2 applies: the icon service sees which domains appear in answers.
 - **Humanizer working state**: the output card shows a moving progress bar, a pulsing WORKING / DONE badge and a live word count while it writes.
 - **Humanizer "what changed" panel** (`assets/x/humanize-stats.js`): after each rewrite, shows length, sentence variety, AI-style phrases and em dashes before and after. These are measurements of the text, not an AI-detector score, and the panel says so.
+- **Natural-writing checks** (`Viora-auth/humanize-control.js`): a rewrite that keeps every fact is then held against stock phrases, flat sentence rhythm, one repeated sentence opener and paragraphs of equal length. Only habits the rewrite adds count, so the writer's own style is never an error. One more attempt is made, and the better result is shown. Viora has no detector score, and the help page says so.
 
 ---
 ## v10 upgrade notes: Pro Search 2.0
@@ -140,6 +141,12 @@ Same palette, type and shapes as the extension's side panel / tab:
 - **Reports**: research replies can be copied with their question and source list or exported as Markdown, including search execution status, relevant sources, page retrieval errors, and evidence limitations.
 - **Evidence limits**: Viora still does not independently verify claim-by-claim citation support or conduct an open-ended search loop. Search providers include Google Books for title-specific book searches, Bing RSS and Google News RSS, with DuckDuckGo HTML as fallback. Search is bounded and source ranking uses heuristics; verify consequential claims independently.
 - **Backend**: the interface is in this repository; query expansion, ranking, guarded page retrieval, progress state, and cancellation are in the separate `Viora-auth` repository. Deploy both repositories for the full workflow.
+
+## v11 upgrade notes: the home page opens on the app welcome
+
+- The public home (`index.html`) now opens on the same welcome look as the app (`/test`): logo, "What are we working on?", capability chips, and four prompt cards that open `app.html`.
+- The previous marketing page is unchanged and sits behind the **Viora Extension** switch (`#extension`). The header link and the old deep links (`#assistants`, `#features`, `#how`) open that view and scroll to the section.
+- `tests/home-views.test.mjs` keeps the switch, the hidden default and the deep links wired.
 
 ## Writing documents
 
