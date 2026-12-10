@@ -1836,7 +1836,7 @@ async function send(text) {
         try {
           const history = NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content }));
           more = await NP.request(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
-            body: JSON.stringify({ assistant: askAssistant === 'human' ? 'humanize' : askAssistant, web: false, researchMode: 'quick', think: thinkRequestFlag(smartThink(thinkAsked), askAssistant), responseLevel: smartLevel, context, messages: [...history, { role: 'assistant', content: m.content }, { role: 'user', content: 'Your last message was cut off. Continue exactly from the last word you wrote, finishing the sentence and the answer. Do not repeat anything and do not add an introduction.' }], page: null, images: [], video: null, audio: null, intelligence: { review: false } }) },
+            body: JSON.stringify({ continuation: true, assistant: askAssistant === 'human' ? 'humanize' : askAssistant, web: false, researchMode: 'quick', think: thinkRequestFlag(smartThink(thinkAsked), askAssistant), responseLevel: smartLevel, context, messages: [...history, { role: 'assistant', content: m.content }, { role: 'user', content: 'Your last message was cut off. Continue exactly from the last word you wrote, finishing the sentence and the answer. Do not repeat anything and do not add an introduction.' }], page: null, images: [], video: null, audio: null, intelligence: { review: false } }) },
             { signal: ctl.signal, onWait: t => { m.wait = t; paint(); } });
         } catch (e) { if (e.name === 'AbortError') throw e; break; }
         if (!more.ok) break;
