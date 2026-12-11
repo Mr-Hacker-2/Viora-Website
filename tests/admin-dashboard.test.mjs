@@ -108,6 +108,18 @@ test('overview metrics remain available when optional health and activity endpoi
   assert.equal($('#recent-events').textContent, 'Audit log is unavailable: Audit storage is unavailable.');
 });
 
+test('the overview shows the latest accounts and links to the full list', async () => {
+  const html = await readFile(new URL('../admin/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<h3>Recent accounts<\/h3>/, 'overview has a recent accounts card');
+  assert.match(html, /id="recent-users"/, 'card has its own list');
+  assert.match(html, /id="recent-users-all"/, 'card can open the Users view');
+  assert.match(html, /async function loadRecentUsers\(\)/, 'recent accounts loader exists');
+  assert.match(html, /api\('\/api\/admin\/users\?page=1&perPage=5'\)/, 'loader reads the newest five accounts');
+  assert.match(html, /user\.createdAt/, 'rows show when the account was created');
+  assert.match(html, /user\.lastLoginAt/, 'rows show the last sign-in');
+  assert.match(html, /loadRecentUsers\(\);/, 'loader is started with the overview');
+});
+
 test('service status is degraded when a required dependency is unavailable', async () => {
   const html = await readFile(new URL('../admin/index.html', import.meta.url), 'utf8');
   const start = html.indexOf('function setServiceStatus(h){');
