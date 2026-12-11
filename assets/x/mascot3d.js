@@ -47,9 +47,11 @@ function lookFor(character) {
 
 function mat(colorValue, kind = 'soft', extra = {}) {
   const p = MATERIAL_KIND[kind] || MATERIAL_KIND.soft;
+  const base = color(colorValue);
+  const plush = kind === 'soft' ? { sheen: .85, sheenRoughness: .45, sheenColor: base.clone().lerp(new THREE.Color('#ffffff'), .55) } : {};
   return new THREE.MeshPhysicalMaterial({
-    color: color(colorValue), roughness: p.roughness, metalness: p.metalness,
-    clearcoat: p.clearcoat, clearcoatRoughness: .26, envMapIntensity: 1.05, ...extra
+    color: base, roughness: p.roughness, metalness: p.metalness,
+    clearcoat: p.clearcoat, clearcoatRoughness: .22, envMapIntensity: 1.2, ...plush, ...extra
   });
 }
 function glowMat(colorValue, extra = {}) {
@@ -150,16 +152,16 @@ function newRenderer(el) {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.13;
+  renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   return renderer;
 }
 function addLights(scene) {
-  const hemi = new THREE.HemisphereLight(0xfff9ff, 0x2b2240, 1.45);
+  const hemi = new THREE.HemisphereLight(0xfff6ff, 0x24193c, 1.05);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff2df, 2.35);
+  const key = new THREE.DirectionalLight(0xfff0d8, 2.9);
   key.position.set(3.5, 6.2, 4.2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -167,18 +169,20 @@ function addLights(scene) {
   key.shadow.camera.top = 5; key.shadow.camera.bottom = -2;
   key.shadow.camera.near = .5; key.shadow.camera.far = 18;
   key.shadow.bias = -.0007;
-  key.shadow.radius = 4;
+  key.shadow.radius = 5;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0x9f8dff, .85);
+  const fill = new THREE.DirectionalLight(0x8f7dff, .7);
   fill.position.set(-4, 2.5, 3.5); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0x76e8ff, 1.2);
-  rim.position.set(-1.5, 4, -5); scene.add(rim);
-  const low = new THREE.PointLight(0xffa8d8, 1.1, 8);
+  const rim = new THREE.DirectionalLight(0x6fe9ff, 2.1);
+  rim.position.set(-3, 4, -5); scene.add(rim);
+  const rim2 = new THREE.DirectionalLight(0xff8ad8, 1.5);
+  rim2.position.set(3.4, 3, -4.6); scene.add(rim2);
+  const low = new THREE.PointLight(0xffa8d8, 1.2, 8);
   low.position.set(1.6, .5, 2.4); scene.add(low);
-  return { key, fill, rim, low };
+  return { key, fill, rim, rim2, low };
 }
 function addFloor(scene) {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ color: 0x1a0f30, opacity: .24 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ color: 0x120a26, opacity: .34 }));
   floor.rotation.x = -PI / 2; floor.position.y = .002; floor.receiveShadow = true;
   scene.add(floor);
 }
@@ -195,8 +199,10 @@ function makeEye(parent, x, y, z, r, materials, scale = 1) {
   eye.position.set(x, y, z);
   parent.add(eye);
   mesh(eye, ball(r, 1, 1.08, .48, 24, 18), materials.white, 0, 0, 0, { shadow: false });
-  const pupil = mesh(eye, ball(r * .46, 1, 1.04, .45, 20, 16), materials.pupil, 0, -.004, r * .42, { shadow: false });
-  mesh(eye, ball(r * .15, 1, 1, .7, 12, 10), materials.shine, -r * .18, r * .18, r * .62, { shadow: false });
+  mesh(eye, ball(r * .66, 1, 1.04, .45, 24, 18), materials.iris, 0, -.004, r * .36, { shadow: false });
+  const pupil = mesh(eye, ball(r * .5, 1, 1.04, .45, 22, 16), materials.pupil, 0, -.004, r * .44, { shadow: false });
+  mesh(eye, ball(r * .2, 1, 1, .7, 14, 10), materials.shine, -r * .2, r * .22, r * .66, { shadow: false });
+  mesh(eye, ball(r * .09, 1, 1, .7, 10, 8), materials.shine, r * .2, -r * .16, r * .64, { shadow: false });
   eye.scale.setScalar(scale);
   return { group: eye, pupil };
 }
@@ -517,6 +523,7 @@ function createModel(character, wear = []) {
     dark: mat(look.dark || '#22182f', 'soft', { roughness: .5 }),
     white: mat('#fffefb', 'gloss'),
     pupil: mat(look.eye, 'gloss'),
+    iris: mat('#' + color(look.accent).lerp(color(look.eye), .5).getHexString(), 'gloss', { emissive: color(look.accent).lerp(color(look.eye), .5), emissiveIntensity: .12 }),
     shine: mat('#ffffff', 'gloss'),
     blush: new THREE.MeshBasicMaterial({ color: color(look.cheek || '#ffb9d6'), transparent: true, opacity: .42, depthWrite: false })
   };
@@ -653,7 +660,7 @@ function createModel(character, wear = []) {
     }
     /* eyes */
     const eyeSpacing = look.shape === 'oni' ? .31 : look.threeEyes ? .26 : .25;
-    const eyeR = look.shape === 'oni' ? .115 : look.threeEyes ? .15 : .17;
+    const eyeR = look.shape === 'oni' ? .125 : look.threeEyes ? .16 : .19;
     for (const side of [-1, 1]) {
       const eye = makeEye(head, side * eyeSpacing, look.shape === 'oni' ? .12 : .08, faceZ * .98, eyeR, mats, 1);
       if (look.shape === 'oni') eye.group.rotation.z = side * -.2;
@@ -670,8 +677,8 @@ function createModel(character, wear = []) {
     for (const side of [-1, 1]) mesh(head, ball(.13, 1, .55, .18), mats.blush, side * (eyeSpacing + .13), -.18, faceZ * .88, { shadow: false });
     /* brows */
     if (look.shape !== 'dragon') {
-      model.browL = makeBrow(head, -eyeSpacing, .255, faceZ * .97, mats.accent, -1);
-      model.browR = makeBrow(head, eyeSpacing, .255, faceZ * .97, mats.accent, 1);
+      model.browL = makeBrow(head, -eyeSpacing, .3, faceZ * .97, mats.accent, -1);
+      model.browR = makeBrow(head, eyeSpacing, .3, faceZ * .97, mats.accent, 1);
     }
     /* mouth */
     const mouthZ = faceZ * (look.shape === 'dragon' ? 1.27 : 1.02);
