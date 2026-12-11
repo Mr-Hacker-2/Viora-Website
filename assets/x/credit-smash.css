@@ -120,7 +120,7 @@
 
 .vsmash-hammer {
   position: absolute;
-  right: -6px;
+  right: -30px;
   top: 42px;
   width: 96px;
   height: 126px;
@@ -128,21 +128,21 @@
   transform: translate(18px, 48px) rotate(-38deg) scale(.68);
   transform-origin: 30% 88%;
   transition: transform .4s cubic-bezier(.18,.9,.26,1.12), opacity .1s ease;
-  z-index: 4;
+  z-index: 6;
 }
 .vsmash[data-phase="hammer"] .vsmash-hammer {
-  opacity: 1;
+  opacity: 1 !important;
   transform: translate(4px, 8px) rotate(-58deg) scale(1);
+  transition: transform .4s cubic-bezier(.18,.9,.26,1.12);
 }
 .vsmash[data-phase="impact"] .vsmash-hammer {
-  opacity: 1;
+  opacity: 1 !important;
   transform: translate(38px, 96px) rotate(48deg) scale(1.06);
-  transition-duration: .11s;
-  transition-timing-function: cubic-bezier(.7,0,1,.6);
+  transition: transform .11s cubic-bezier(.7,0,1,.6);
 }
 .vsmash[data-phase="sorry"] .vsmash-hammer,
 .vsmash[data-phase="escape"] .vsmash-hammer {
-  opacity: 0;
+  opacity: 0 !important;
   transform: translate(10px, 142px) rotate(76deg) scale(.9);
   transition: transform .3s ease-in, opacity .16s ease;
 }
@@ -464,7 +464,7 @@
 }
 
 @media (max-width: 700px) {
-  .vsmash-hammer { width: 82px; height: 108px; top: 34px; right: -4px; }
+  .vsmash-hammer { width: 82px; height: 108px; top: 34px; right: -22px; }
   .vsmash-head { width: 78px; height: 40px; border-radius: 13px; }
   .vsmash-handle { left: 33px; top: 23px; width: 12px; height: 82px; }
   .vsmash-card { padding: 24px 18px 18px; border-radius: 22px; }
