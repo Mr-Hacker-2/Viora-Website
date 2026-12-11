@@ -42,7 +42,7 @@ test('the character and theme appear in the app, home page and profile', async (
   const account = await read('account.html');
   assert.match(app, /data-vchar="chip"/, 'the app header shows the character');
   assert.match(app, /assets\/x\/character\.js/, 'the app loads the character script');
-  assert.match(home, /data-vchar="home"/, 'the home page has a character stage');
+  assert.doesNotMatch(home, /data-vchar="home"/, 'the home page no longer shows a character');
   assert.match(home, /assets\/x\/character\.js/, 'the home page loads the character script');
   assert.match(account, /data-vchar="profile"/, 'the profile shows the character');
   assert.match(account, /href="customize\.html"/, 'the profile links to customization');
