@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0913">
+<meta name="description" content="Viora Community: communities, channels, friends and Viora AI together in one place.">
+<title>Viora Community</title>
+<link rel="icon" href="assets/icon-128.png">
+<link rel="stylesheet" href="assets/x/community.css?v=20261211-1">
+<script type="module" src="community.js?v=20261211-1"></script>
+</head>
+<body>
+<div id="gate" class="vc-gate" hidden>
+  <div class="vc-gate-card">
+    <img src="assets/mark.png" alt="" width="44" height="44">
+    <h1>Sign in to Viora Community</h1>
+    <p>Communities, conversations and friends belong to your Viora account.</p>
+    <a class="vc-btn primary" href="login.html">Sign in</a>
+    <a class="vc-link" href="app.html">Back to Viora</a>
+  </div>
+</div>
+
+<div id="app" class="vc-app" hidden>
+  <aside class="vc-rail" aria-label="Your communities">
+    <a class="vc-brand" href="app.html" title="Viora home" aria-label="Viora home">
+      <img src="assets/mark.png" alt="" width="28" height="28">
+    </a>
+    <div class="vc-rail-sep" aria-hidden="true"></div>
+    <div id="rail-list" class="vc-rail-list"></div>
+    <button type="button" class="vc-rail-btn add" id="rail-add" title="Create a community" aria-label="Create a community" data-icon="plus"></button>
+    <button type="button" class="vc-rail-btn" id="rail-discover" title="Discover communities" aria-label="Discover communities" data-icon="globe"></button>
+    <div class="vc-rail-bottom">
+      <button type="button" class="vc-rail-btn on" id="rail-home" title="Home" aria-label="Home" data-icon="home"></button>
+      <button type="button" class="vc-rail-btn" id="rail-friends" title="Friends" aria-label="Friends" data-icon="user"></button>
+      <button type="button" class="vc-rail-btn" id="rail-notifs" title="Notifications" aria-label="Notifications" data-icon="bolt"><span id="rail-badge" class="vc-badge" hidden></span></button>
+      <button type="button" class="vc-rail-btn" id="rail-reminders" title="Reminders" aria-label="Reminders" data-icon="clock"></button>
+      <button type="button" class="vc-rail-btn" id="rail-settings" title="Settings" aria-label="Settings" data-icon="gear"></button>
+    </div>
+  </aside>
+
+  <aside class="vc-side" id="side" aria-label="Channels and conversations">
+    <div class="vc-side-head">
+      <button type="button" class="vc-icon vc-side-back" id="side-close" aria-label="Close navigation" data-icon="close"></button>
+      <div class="vc-side-title" id="side-title">Viora Community</div>
+      <button type="button" class="vc-icon" id="side-actions" aria-label="Community actions" data-icon="more"></button>
+    </div>
+    <div class="vc-side-scroll" id="side-scroll"></div>
+    <div class="vc-me">
+      <span class="vc-avatar sm" id="me-avatar"></span>
+      <div class="vc-me-copy"><b id="me-name">You</b><small id="me-status">Online</small></div>
+      <button type="button" class="vc-icon" id="me-settings" aria-label="Your settings" data-icon="gear"></button>
+    </div>
+  </aside>
+
+  <main class="vc-main">
+    <header class="vc-top">
+      <button type="button" class="vc-icon vc-open-side" id="open-side" aria-label="Open navigation" data-icon="panel"></button>
+      <div class="vc-top-title">
+        <b id="view-title">Home</b>
+        <small id="view-sub">Everything in one place</small>
+      </div>
+      <div class="vc-search-wrap">
+        <form id="search-form" class="vc-search" role="search">
+          <span data-icon="search"></span>
+          <input id="search-input" type="search" placeholder="Search messages, people, communities" aria-label="Search messages, people and communities" autocomplete="off">
+          <kbd>Enter</kbd>
+        </form>
+        <div id="quick-results" class="vc-quick" hidden></div>
+      </div>
+      <button type="button" class="vc-icon" id="members-toggle" title="Members" aria-label="Show members" data-icon="user"></button>
+      <button type="button" class="vc-icon" id="notif-btn" title="Notifications" aria-label="Notifications" data-icon="bolt"><span id="notif-dot" class="vc-dot" hidden></span></button>
+    </header>
+    <div id="view" class="vc-view" aria-live="polite"></div>
+  </main>
+
+  <aside class="vc-members" id="members" aria-label="Members"></aside>
+  <div class="vc-scrim" id="scrim" hidden></div>
+</div>
+
+<div id="modal-root" class="vc-modal-root"></div>
+<div id="toast" class="vc-toast" role="status" aria-live="polite" hidden></div>
+<div id="lightbox" class="vc-lightbox" hidden><button type="button" class="vc-icon" data-close-lightbox aria-label="Close image" data-icon="close"></button><img id="lightbox-img" alt=""></div>
+</body>
+</html>

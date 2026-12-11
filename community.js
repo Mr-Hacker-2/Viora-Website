@@ -1,0 +1,1499 @@
+/* Viora Community — the browser side of the community service in viora-auth/community.js.
+   Everything shown here comes from the server: communities, channels, messages, friends, notifications and
+   Viora AI actions. localStorage holds only the existing Viora session token, never conversation data. */
+import { ic } from './assets/x/ic.js';
+import { render as md, esc } from './md.js';
+
+const API = 'https://viora-auth-website.onrender.com';
+const BASE = API + '/api/community';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const token = (() => { try { return JSON.parse(localStorage.getItem('viora_session') || 'null')?.token || ''; } catch { return ''; } })();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const state = {
+  me: null, communities: [], dms: [], friends: [], requests: { incoming: [], outgoing: [] }, blocked: [],
+  notifications: { items: [], unread: 0 }, reminders: [], discover: [], discoverQuery: '',
+  settings: { notifications: {} }, capabilities: {}, view: { type: 'home' },
+  messages: [], hasMore: false, channel: null, communityDetails: null, memberList: [],
+  typing: {}, aiLive: null, friendTab: 'all', friendResults: [], pendingAttachments: [], replyTo: null,
+  draft: '', es: null, reconnectTimer: 0, refreshTimer: 0, loadingOlder: false, modalOnClose: null,
+  pendingInvite: '', activeEmojiMessage: ''
+};
+/* ---------- chat ---------- */
+const REACTIONS = ['💜', '😂', '👍', '🔥', '🎉', '😮', '❤️', '👀'];
+const AI_SNIPPETS = [
+  ['Remind me tomorrow to ', 'Remind me tomorrow to go to the doctor'],
+  ['Make a checklist for ', 'Make a checklist for our science project'],
+  ['Research ', 'Research the best affordable laptops for students'],
+  ['Help us schedule a meeting this weekend', 'Help us schedule a meeting this weekend'],
+  ['Email my friend about ', 'Email my friend about my appointment'],
+  ['Explain ', 'Explain how artificial intelligence works']
+];
+const getMessage = id => state.messages.find(m => m.id === id) || null;
+
+function renderChat() {
+  const view = $('#view');
+  if (!view) return;
+  const oldInput = $('#composer-input');
+  if (oldInput) state.draft = oldInput.value;
+  if (state.view.type === 'channel' && !currentCommunity()) { state.view = { type: 'home' }; return renderView(); }
+  if (state.view.type === 'dm' && !currentDM()) { state.view = { type: 'home' }; return renderView(); }
+  const c = currentCommunity(), ch = currentChannel(), dm = currentDM();
+  const name = ch ? '#' + ch.name : dm?.name || 'Conversation';
+  const sub = ch ? (c?.name || '') + (ch.type === 'private' ? ' · private' : ch.type === 'announcement' ? ' · announcements' : '') : dm ? (dm.type === 'group' ? dm.members.length + ' people' : 'Direct message') : '';
+  const headAvatar = ch ? `<span class="vc-avatar" style="border-radius:11px;background:#2a1b4b;color:#d8b4fe;font-size:12px">${ic(ch.type === 'private' ? 'lock' : ch.type === 'announcement' ? 'bolt' : 'chat')}</span>` : avatar({ name: dm?.name || '', avatar: dm?.avatar }, 'sm');
+  const banner = c?.bannerUrl ? `<div class="vc-chat-banner"><img src="${esc(c.bannerUrl)}" alt=""></div>` : '';
+  view.innerHTML = `<div class="vc-chat">${banner}
+    <div class="vc-chat-head">${headAvatar}<div class="vc-row-copy"><b>${esc(name)}</b><small>${esc(sub)}</small></div>
+      <span class="vc-chip purple" title="Viora AI reads a message only when you address it">${ic('bot')} Viora AI</span>
+      <div class="vc-chat-tools">${ch && canManage() ? `<button type="button" class="vc-icon" data-act="channel-menu" aria-label="Channel options" title="Channel options">${ic('more')}</button>` : ''}<button type="button" class="vc-icon" data-act="members" aria-label="Members" title="Members">${ic('user')}</button></div>
+    </div>
+    <div class="vc-chat-scroll" id="chat-scroll"><div class="vc-load-old" id="load-old" hidden><button type="button" class="vc-btn sm ghost" data-act="load-old">Load older messages</button></div><div id="chat-msgs"></div><div class="vc-typing" id="typing-line"></div><div id="ai-live"></div></div>
+    ${composerHtml(ch, dm)}
+  </div>`;
+  const scroller = $('#chat-scroll');
+  if (scroller) scroller.addEventListener('scroll', () => { if (scroller.scrollTop < 70 && state.hasMore && !state.loadingOlder) loadOlder(); });
+  const input = $('#composer-input');
+  if (input) { input.value = state.draft || ''; autoGrow(input); }
+  renderComposerExtras();
+  paintMessages({ stick: true });
+}
+
+function composerHtml(ch, dm) {
+  const placeholder = ch ? 'Message #' + ch.name : dm ? 'Message ' + (dm.type === 'group' ? dm.name : dm.members.find(m => m.id !== state.me?.id)?.name || 'your friend') : 'Message';
+  return `<div class="vc-composer"><form id="composer-form" autocomplete="off">
+    <div id="reply-bar"></div>
+    <div class="vc-ai-menu" id="ai-menu" hidden>${AI_SNIPPETS.map(([text, label]) => `<button type="button" data-act="snippet" data-text="${esc(text)}">${esc(label)}</button>`).join('')}</div>
+    <div class="vc-pending" id="pending"></div>
+    <div class="vc-composer-row">
+      <button type="button" class="vc-icon" data-act="attach" aria-label="Attach a file" title="Attach a file">${ic('upload')}</button>
+      <input id="file-input" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,application/pdf,text/plain,text/markdown,application/zip,.md,.txt,.mp4,.webm">
+      <textarea id="composer-input" rows="1" placeholder="${esc(placeholder)}" aria-label="Write a message"></textarea>
+      <button type="button" class="vc-icon" data-act="emoji-input" aria-label="Add an emoji" title="Add an emoji">${ic('sparkle')}</button>
+      <button type="submit" class="vc-composer-send" id="composer-send" aria-label="Send message">${ic('send')}</button>
+    </div>
+    <div class="vc-composer-note" id="composer-note"><span><b>/Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
+  </form></div>`;
+}
+
+function autoGrow(input) { if (!input) return; input.style.height = 'auto'; input.style.height = Math.min(170, input.scrollHeight) + 'px'; }
+
+function renderComposerExtras() {
+  const pending = $('#pending'), bar = $('#reply-bar'), menu = $('#ai-menu'), input = $('#composer-input'), note = $('#composer-note');
+  if (pending) pending.innerHTML = state.pendingAttachments.map((a, i) => `<span class="vc-chip">${ic('note')}<span>${esc(a.name)}</span><button type="button" data-act="remove-attachment" data-index="${i}" aria-label="Remove ${esc(a.name)}">${ic('close')}</button></span>`).join('');
+  if (bar) bar.innerHTML = state.replyTo ? `<div class="vc-replybar"><span>Replying to <b>${esc(state.replyTo.author?.name || 'message')}</b>${state.replyTo.content ? ` · <i>${esc(state.replyTo.content.slice(0, 90))}</i>` : ''}</span><button type="button" class="vc-icon" data-act="cancel-reply" aria-label="Cancel reply">${ic('close')}</button></div>` : '';
+  if (menu) menu.hidden = !(input && input.value.trim().startsWith('/'));
+  const channel = currentChannel();
+  const can = !channel || channel.canPost !== false;
+  if (input) { input.disabled = !can; input.placeholder = can ? input.placeholder : 'Only admins and moderators can post in this channel'; }
+  const send = $('#composer-send'); if (send) send.disabled = !can || (!input?.value.trim() && !state.pendingAttachments.length);
+  if (note) note.innerHTML = can ? '<span><b>/Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>' : `<span>${ic('lock')} Only admins and moderators can post in an announcement channel.</span>`;
+}
+
+function updateComposerState() { renderComposerExtras(); }
+
+function typingHtml() {
+  const now = Date.now();
+  const names = Object.values(state.typing).filter(t => t.until > now).map(t => t.name);
+  if (!names.length) return '';
+  return `${esc(names.slice(0, 3).join(', '))} ${names.length === 1 ? 'is' : 'are'} typing…`;
+}
+function aiLiveHtml() {
+  if (!state.aiLive || state.aiLive.until < Date.now()) return '';
+  return `<div class="vc-ai-status"><span class="vc-ai-dots"><i></i><i></i><i></i></span>${esc(state.aiLive.label || 'Viora is working on your request…')}</div>`;
+}
+function paintLive() {
+  const t = $('#typing-line'), a = $('#ai-live');
+  if (t) t.innerHTML = typingHtml();
+  if (a) a.innerHTML = aiLiveHtml();
+}
+
+function paintMessages({ stick = null } = {}) {
+  const holder = $('#chat-msgs');
+  if (!holder) return;
+  const scroller = $('#chat-scroll');
+  const near = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160 : true;
+  let html = '', lastDay = '';
+  for (const m of state.messages) {
+    const day = dayKey(m.createdAt);
+    if (day && day !== lastDay) { html += `<div class="vc-date">${esc(dayLabel(m.createdAt))}</div>`; lastDay = day; }
+    html += messageHtml(m);
+  }
+  if (!state.messages.length) {
+    const ch = currentChannel();
+    html = `<div class="vc-empty" style="margin:28px auto;max-width:460px"><b>${state.view.type === 'channel' ? 'This is the start of #' + esc(ch?.name || 'the channel') : 'Say hello'}</b>${state.view.type === 'channel' ? 'Share a message, a file, or ask <b>/Viora</b> for help.' : 'Only the people in this conversation can see it.'}<div style="margin-top:10px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap"><span class="vc-pill">/Viora Remind me tomorrow…</span><span class="vc-pill">/Viora Make a checklist…</span></div></div>`;
+  }
+  holder.innerHTML = html;
+  const older = $('#load-old'); if (older) older.hidden = !state.hasMore;
+  paintLive();
+  if (scroller && (stick === true || (stick === null && near))) scroller.scrollTop = scroller.scrollHeight;
+}
+
+function messageHtml(m) {
+  if (!m) return '';
+  const mine = m.author?.id === state.me?.id;
+  const canDelete = !m.deleted && (mine || (state.view.type === 'channel' && canModerate())) && !m.ai;
+  const canEdit = !m.deleted && mine && !m.ai;
+  const av = m.ai ? `<span class="vc-msg-av vc-msg-ai">${ic('sparkle')}</span>` : `<span class="vc-msg-av" style="${m.author?.avatar ? '' : 'background:' + colorOf(m.author?.name || '')}">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="" loading="lazy">` : esc(initials(m.author?.name))}</span>`;
+  const head = `<div class="vc-msg-head"><b>${esc(m.author?.name || 'Viora AI')}</b>${m.ai ? `<span class="vc-chip purple" style="padding:0 6px;font-size:9.5px">${ic('bot')} AI</span>` : ''}${m.private ? `<span class="vc-private" title="Only you can see this">${ic('lock')} private</span>` : ''}<time datetime="${esc(m.createdAt)}">${esc(fmtTime(m.createdAt))}</time>${m.editedAt ? `<span class="vc-count">(edited)</span>` : ''}</div>`;
+  const reply = m.replyTo ? `<div class="vc-reply"><b>${esc(m.replyTo.author)}</b><span>${esc(m.replyTo.content || 'A message')}</span></div>` : '';
+  const body = m.deleted ? `<div class="vc-deleted">This message was deleted.</div>` : `<div class="vc-msg-md">${md(m.content || '')}</div>`;
+  const reactions = !m.deleted && m.reactions && Object.keys(m.reactions).length ? `<div class="vc-reactions">${Object.entries(m.reactions).map(([emoji, ids]) => `<button type="button" class="vc-react ${(ids || []).includes(state.me?.id) ? 'mine' : ''}" data-act="react" data-mid="${esc(m.id)}" data-emoji="${esc(emoji)}" title="${ids.length} reaction${ids.length === 1 ? '' : 's'}">${emoji}<em>${ids.length}</em></button>`).join('')}<button type="button" class="vc-react add" data-act="react-menu" data-mid="${esc(m.id)}" aria-label="Add a reaction">${ic('plus')}</button></div>` : '';
+  const actions = `<div class="vc-msg-actions">${m.deleted ? '' : `<button type="button" data-act="react-menu" data-mid="${esc(m.id)}" title="React" aria-label="React">${ic('sparkle')}</button><button type="button" data-act="reply" data-mid="${esc(m.id)}" title="Reply" aria-label="Reply">${ic('undo')}</button>`}${canEdit ? `<button type="button" data-act="edit-message" data-mid="${esc(m.id)}" title="Edit" aria-label="Edit">${ic('edit')}</button>` : ''}${canDelete ? `<button type="button" data-act="delete-message" data-mid="${esc(m.id)}" title="Delete" aria-label="Delete">${ic('trash')}</button>` : ''}</div>`;
+  return `<div class="vc-msg ${m.ai ? 'ai' : ''} ${m.deleted ? 'deleted' : ''}" data-mid="${esc(m.id)}">${av}<div class="vc-msg-body">${head}${reply}${body}${attachmentsHtml(m)}${tasksHtml(m)}${pollHtml(m)}${actionHtml(m)}${reactions}</div>${actions}</div>`;
+}
+
+function attachmentsHtml(m) {
+  if (!m.attachments?.length || m.deleted) return '';
+  return `<div class="vc-attachments">${m.attachments.map(a => a.contentType?.startsWith('image/') ? `<button type="button" class="vc-attach-img" data-act="lightbox" data-url="${esc(a.url)}" aria-label="Open ${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></button>` : a.contentType?.startsWith('video/') ? `<video class="vc-attach-video" src="${esc(a.url)}" controls preload="metadata" playsinline></video>` : `<a class="vc-attach-file" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}">${ic('note')}<span>${esc(a.name)}</span><small>${fmtSize(a.size)}</small></a>`).join('')}</div>`;
+}
+function tasksHtml(m) {
+  if (!m.tasks?.length || m.deleted) return '';
+  return `<div class="vc-tasks">${m.tasks.map(t => `<button type="button" class="vc-task ${t.done ? 'done' : ''}" data-act="task" data-mid="${esc(m.id)}" data-task="${esc(t.id)}"><span class="vc-task-box"></span><span>${esc(t.text)}${t.doneBy ? `<small>Done by ${esc(t.doneBy)}</small>` : ''}</span></button>`).join('')}</div>`;
+}
+function pollHtml(m) {
+  if (!m.poll?.options?.length || m.deleted) return '';
+  const total = m.poll.options.reduce((n, o) => n + (o.votes?.length || 0), 0);
+  return `<div class="vc-poll"><b>${esc(m.poll.question || 'Vote')}</b>${m.poll.options.map(o => { const n = o.votes?.length || 0, pct = total ? Math.round(n / total * 100) : 0, mine = (o.votes || []).includes(state.me?.id); return `<button type="button" class="vc-poll-opt ${mine ? 'mine' : ''}" data-act="vote" data-mid="${esc(m.id)}" data-option="${esc(o.id)}"><span class="fill" style="width:${pct}%"></span><span>${esc(o.label)}</span><em>${n} · ${pct}%</em></button>`; }).join('')}<div class="vc-count" style="margin-top:6px">${total} vote${total === 1 ? '' : 's'} · vote by clicking an option</div></div>`;
+}
+function actionHtml(m) {
+  const a = m.action;
+  if (!a || m.deleted) return '';
+  if (a.kind === 'email') {
+    const d = a.draft || {};
+    const status = a.status === 'confirm' ? '<span class="vc-chip warn">Needs your confirmation</span>' : a.status === 'sent' ? '<span class="vc-chip ok">Sent</span>' : a.status === 'cancelled' ? '<span class="vc-chip">Cancelled</span>' : '<span class="vc-chip bad">Not connected</span>';
+    return `<div class="vc-action-card"><header><b>${ic('mail')} Email draft</b>${status}</header><div class="vc-draft"><div><b>To:</b> ${esc(d.to || 'Not selected')}</div><div><b>Subject:</b> ${esc(d.subject || '')}</div><pre>${esc(d.body || '')}</pre></div>${a.status === 'confirm' ? `<div class="vc-action-btns"><button type="button" class="vc-btn sm primary" data-act="confirm-action" data-id="${esc(a.id)}">${ic('mail')} Confirm and send</button><button type="button" class="vc-btn sm ghost" data-act="decline-action" data-id="${esc(a.id)}">Keep as draft</button></div><div class="vc-hint" style="margin-top:6px">Nothing is sent until you confirm.</div>` : a.status === 'unavailable' ? `<div class="vc-hint" style="margin-top:6px">${esc(a.reason || 'No email integration is connected.')} Copy the draft above and send it yourself.</div>` : a.status === 'sent' ? `<div class="vc-hint" style="margin-top:6px">Sent after your confirmation.</div>` : ''}</div>`;
+  }
+  if (a.kind === 'reminder') {
+    const status = a.status === 'due' ? 'Due now' : a.status === 'scheduled' ? 'Scheduled' : titleCase(a.status || '');
+    return `<div class="vc-action-card"><header><b>${ic('clock')} Private reminder</b><span class="vc-chip ${a.status === 'due' ? 'warn' : 'purple'}">${esc(status)}</span></header><div class="vc-hint">${a.dueAt ? esc(new Date(a.dueAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''} · only you can see this reminder.</div></div>`;
+  }
+  return '';
+}
+/* ---------- navigation and conversation loading ---------- */
+function updateHash() {
+  let hash = '';
+  if (state.view.type === 'channel') hash = '#c=' + enc(state.view.communityId) + '&ch=' + enc(state.view.channelId);
+  else if (state.view.type === 'dm') hash = '#dm=' + enc(state.view.dmId);
+  try { history.replaceState(null, '', location.pathname + location.search + hash); } catch {}
+}
+function parseHash() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (p.get('c') && p.get('ch')) return { type: 'channel', communityId: p.get('c'), channelId: p.get('ch') };
+  if (p.get('dm')) return { type: 'dm', dmId: p.get('dm') };
+  return { type: 'home' };
+}
+function setView(view) {
+  state.view = view;
+  state.messages = []; state.hasMore = false; state.typing = {}; state.aiLive = null;
+  state.replyTo = null; state.pendingAttachments = []; state.draft = ''; state.channel = null;
+  state.communityDetails = null; state.memberList = [];
+  closeSide(); updateHash(); renderShell(); renderView();
+  const scroller = $('#chat-scroll'); if (scroller) scroller.scrollTop = scroller.scrollHeight;
+}
+function openHome() { setView({ type: 'home' }); }
+function openFriends(tab = 'all') { state.friendTab = tab; setView({ type: 'friends' }); }
+function openChannel(communityId, channelId) {
+  const c = communityById(communityId);
+  if (!c) return toast('That community is not in your list.', true);
+  const ch = channelId ? c.channels.find(x => x.id === channelId) : c.channels.find(x => x.type === 'text') || c.channels[0];
+  if (!ch) return toast('This community has no channel you can open.', true);
+  setView({ type: 'channel', communityId: c.id, channelId: ch.id });
+  loadCommunityDetails(c.id, true);
+  loadMessages();
+}
+function openCommunity(id) {
+  const c = communityById(id);
+  if (!c) return openDiscover();
+  openChannel(c.id, (c.channels.find(x => x.type === 'text') || c.channels[0])?.id);
+}
+function openDM(id) {
+  if (!state.dms.some(d => d.id === id)) return toast('That conversation is not in your list.', true);
+  setView({ type: 'dm', dmId: id });
+  loadMessages();
+}
+function openDiscover() {
+  setView({ type: 'discover' });
+  api('/discover?q=' + enc(state.discoverQuery || '')).then(d => { state.discover = d.communities || []; if (state.view.type === 'discover') renderView(); }).catch(e => toast(e.message, true));
+}
+async function openReminders() {
+  setView({ type: 'reminders' });
+  try { state.reminders = (await api('/reminders')).reminders || []; if (state.view.type === 'reminders') renderView(); } catch (e) { toast(e.message, true); }
+}
+
+async function loadMessages(before = '') {
+  if (!isChat()) return;
+  const path = state.view.type === 'channel' ? `/channels/${enc(state.view.channelId)}/messages` + (before ? '?before=' + enc(before) : '') : `/dms/${enc(state.view.dmId)}/messages` + (before ? '?before=' + enc(before) : '');
+  try {
+    const data = await api(path);
+    const incoming = Array.isArray(data.messages) ? data.messages : [];
+    if (before) state.messages = [...incoming, ...state.messages.filter(m => !incoming.some(x => x.id === m.id))];
+    else state.messages = incoming;
+    state.hasMore = !!data.hasMore;
+    if (data.channel) { state.channel = data.channel; const c = currentCommunity(); if (c) { const ch = c.channels.find(x => x.id === data.channel.id); if (ch) Object.assign(ch, data.channel); } }
+    if (data.conversation) { const i = state.dms.findIndex(d => d.id === data.conversation.id); if (i >= 0) state.dms[i] = { ...state.dms[i], ...data.conversation }; else state.dms.push(data.conversation); }
+    paintMessages({ stick: !before });
+    updateComposerState();
+    if (!before) markRead();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadOlder() {
+  if (state.loadingOlder || !state.hasMore || !state.messages.length) return;
+  state.loadingOlder = true;
+  const scroller = $('#chat-scroll');
+  const height = scroller?.scrollHeight || 0, top = scroller?.scrollTop || 0;
+  const first = state.messages[0]?.id;
+  await loadMessages(first);
+  state.loadingOlder = false;
+  if (scroller) scroller.scrollTop = scroller.scrollHeight - height + top;
+}
+
+async function loadCommunityDetails(id, quiet = false) {
+  try {
+    const data = await api(`/communities/${enc(id)}`);
+    if (!data.community) return;
+    state.communityDetails = { id, members: data.members || [], permissions: data.permissions || {} };
+    state.memberList = data.members || [];
+    if (state.view.type === 'channel' && state.view.communityId === id) { renderMembers(); renderSidebar(); }
+  } catch (e) { if (!quiet) toast(e.message, true); }
+}
+
+function pushMessage(m) {
+  if (!m || !m.id) return false;
+  if (state.messages.some(x => x.id === m.id)) return false;
+  state.messages.push(m);
+  return true;
+}
+
+function markRead() {
+  if (!isChat()) return;
+  if (state.view.type === 'channel') { const ch = currentChannel(); if (ch) ch.unread = 0; }
+  else { const dm = currentDM(); if (dm) dm.unread = 0; }
+  renderSidebar(); renderBadges();
+  const scope = scopeOfView(); if (!scope) return;
+  const path = scope.scopeType === 'channel' ? `/channels/${enc(scope.scopeId)}/read` : `/dms/${enc(scope.scopeId)}/read`;
+  api(path, { method: 'POST' }).catch(() => {});
+}
+
+function bumpUnread(scopeType, scopeId) {
+  if (scopeType === 'channel') {
+    if (state.view.type === 'channel' && state.view.channelId === scopeId) return;
+    for (const c of state.communities) { const ch = c.channels.find(x => x.id === scopeId); if (ch) { ch.unread = (ch.unread || 0) + 1; break; } }
+  } else if (scopeType === 'dm') {
+    if (state.view.type === 'dm' && state.view.dmId === scopeId) return;
+    const dm = state.dms.find(d => d.id === scopeId); if (dm) dm.unread = (dm.unread || 0) + 1;
+  }
+  renderSidebar();
+}
+
+function pickUnread() {
+  const dm = state.dms.find(d => d.unread > 0);
+  if (dm) return openDM(dm.id);
+  for (const c of state.communities) { const ch = c.channels.find(x => x.unread > 0); if (ch) return openChannel(c.id, ch.id); }
+  const c = state.communities.find(x => x.channels.length);
+  if (c) openCommunity(c.id); else toast('Nothing unread right now.');
+}
+
+/* ---------- sending, typing, attachments ---------- */
+const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'application/pdf', 'text/plain', 'text/markdown', 'application/zip'];
+const MAX_UPLOAD = 15 * 1024 * 1024;
+function fileType(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (ext === 'md') return 'text/markdown';
+  if (ext === 'txt' || !file.type && ext === 'txt') return 'text/plain';
+  if (ext === 'zip' && !file.type) return 'application/zip';
+  return file.type || '';
+}
+function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || '').replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(new Error('That file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+async function uploadFile(file, scopeType, scopeId) {
+  if (!file) return null;
+  if (file.size > MAX_UPLOAD) throw new Error('Files must be smaller than 15 MB.');
+  const contentType = fileType(file);
+  if (!ALLOWED_TYPES.includes(contentType)) throw new Error('Use a PNG, JPEG, WebP, GIF, MP4, WebM, PDF, TXT, MD or ZIP file.');
+  const data = await readBase64(file);
+  const out = await api('/media', { method: 'POST', body: { name: file.name, contentType, data, scope: { type: scopeType, id: scopeId || '' } } });
+  return out.attachment;
+}
+async function addFiles(files) {
+  if (!files?.length || !isChat()) return;
+  const room = 5 - state.pendingAttachments.length;
+  if (room <= 0) return toast('You can attach up to 5 files to one message.', true);
+  const list = [...files].slice(0, room);
+  for (const file of list) {
+    try {
+      const scope = state.view.type === 'channel' ? ['channel', state.view.channelId] : ['dm', state.view.dmId];
+      const attachment = await uploadFile(file, scope[0], scope[1]);
+      if (attachment) state.pendingAttachments.push({ ...attachment, key: attachment.key });
+    } catch (e) { toast(e.message, true); }
+  }
+  renderComposerExtras();
+  const input = $('#file-input'); if (input) input.value = '';
+}
+let typingAt = 0;
+function sendTyping() {
+  if (!isChat() || Date.now() - typingAt < 2600) return;
+  typingAt = Date.now();
+  const path = state.view.type === 'channel' ? `/channels/${enc(state.view.channelId)}/typing` : `/dms/${enc(state.view.dmId)}/typing`;
+  api(path, { method: 'POST' }).catch(() => {});
+}
+async function sendMessage(event) {
+  event?.preventDefault?.();
+  if (!isChat()) return;
+  const input = $('#composer-input'), send = $('#composer-send');
+  if (!input) return;
+  const channel = currentChannel();
+  if (state.view.type === 'channel' && channel?.canPost === false) return toast('Only admins and moderators can post here.', true);
+  const content = input.value.trim();
+  if (!content && !state.pendingAttachments.length) return;
+  const body = { content, attachments: state.pendingAttachments.map(a => ({ key: a.key, name: a.name, contentType: a.contentType, size: a.size })) };
+  if (state.replyTo) body.replyTo = state.replyTo.id;
+  const path = state.view.type === 'channel' ? `/channels/${enc(state.view.channelId)}/messages` : `/dms/${enc(state.view.dmId)}/messages`;
+  if (send) send.disabled = true;
+  try {
+    const out = await api(path, { method: 'POST', body });
+    pushMessage(out.message);
+    state.draft = ''; state.replyTo = null; state.pendingAttachments = []; input.value = '';
+    autoGrow(input); renderComposerExtras(); paintMessages({ stick: true }); markRead();
+  } catch (e) { toast(e.message, true); }
+  finally { if (send) send.disabled = false; renderComposerExtras(); input.focus(); }
+}
+
+/* ---------- side panels ---------- */
+function openSide() { $('#side').classList.add('open'); $('#scrim').hidden = false; }
+function closeSide() { $('#side').classList.remove('open'); $('#scrim').hidden = true; }
+function toggleMembers() {
+  const app = $('#app');
+  if (innerWidth > 1180) app.classList.toggle('members-off');
+  else app.classList.toggle('members-on');
+}
+/* ---------- live connection ---------- */
+const EVENTS = ['ready', 'message', 'message-update', 'message-delete', 'typing', 'presence', 'ai-status', 'notification', 'unread', 'friend', 'community', 'channel', 'channel-deleted', 'dm', 'community-kick', 'community-delete', 'community-leave'];
+async function connectStream() {
+  if (!token) return;
+  if (state.es) { try { state.es.close(); } catch {} state.es = null; }
+  clearTimeout(state.reconnectTimer);
+  try {
+    const { ticket } = await api('/stream-ticket', { method: 'POST' });
+    const es = new EventSource(`${BASE}/stream?ticket=${enc(ticket)}`);
+    state.es = es;
+    for (const name of EVENTS) es.addEventListener(name, event => { try { handleEvent(name, JSON.parse(event.data || '{}')); } catch {} });
+    es.onopen = () => { if (state.reconnectTimer) { clearTimeout(state.reconnectTimer); state.reconnectTimer = 0; } };
+    es.onerror = () => {
+      try { es.close(); } catch {}
+      if (state.es !== es) return;
+      state.es = null;
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = setTimeout(() => { if (!document.hidden) connectStream(); }, 3500);
+    };
+  } catch (e) {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = setTimeout(() => { if (!document.hidden) connectStream(); }, 6000);
+  }
+}
+function inCurrentScope(data) {
+  if (state.view.type === 'channel') return data.channelId === state.view.channelId || (data.scopeType === 'channel' && data.scopeId === state.view.channelId);
+  if (state.view.type === 'dm') return data.conversationId === state.view.dmId || (data.scopeType === 'dm' && data.scopeId === state.view.dmId);
+  return false;
+}
+function setPresence(userId, status) {
+  const apply = list => { const u = list.find(x => x.id === userId); if (u) u.status = status; };
+  apply(state.friends); apply(state.dms.flatMap(d => d.members || [])); apply(state.memberList); apply(state.friendResults);
+  if (state.communityDetails) apply(state.communityDetails.members);
+}
+function handleEvent(name, data) {
+  if (name === 'ready') return;
+  if (name === 'message') {
+    const m = data.message;
+    if (!m) return;
+    if (inCurrentScope(data)) {
+      const added = pushMessage(m);
+      if (added) { paintMessages(); updateComposerState(); }
+    } else {
+      if (data.channelId) bumpUnread('channel', data.channelId);
+      if (data.conversationId) bumpUnread('dm', data.conversationId);
+      scheduleRefresh(1800);
+    }
+    return;
+  }
+  if (name === 'message-update') {
+    const m = data.message;
+    if (!m) return;
+    if (inCurrentScope(data)) {
+      const i = state.messages.findIndex(x => x.id === m.id);
+      if (i >= 0) state.messages[i] = m; else state.messages.push(m);
+      paintMessages();
+    }
+    return;
+  }
+  if (name === 'message-delete') {
+    if (inCurrentScope(data)) {
+      const m = state.messages.find(x => x.id === data.messageId);
+      if (m) { m.deleted = true; m.content = ''; m.attachments = []; m.tasks = null; m.poll = null; }
+      paintMessages();
+    }
+    return;
+  }
+  if (name === 'typing') {
+    if (data.user && data.user.id !== state.me?.id && inCurrentScope(data)) {
+      state.typing[data.user.id] = { name: data.user.name, until: Date.now() + 3500 };
+      paintLive();
+    }
+    return;
+  }
+  if (name === 'presence') {
+    if (data.userId) { setPresence(data.userId, data.status); renderMembers(); renderSidebar(); }
+    return;
+  }
+  if (name === 'ai-status') {
+    if (inCurrentScope(data)) {
+      state.aiLive = data.state === 'done' ? null : { label: data.label || 'Viora is reading this conversation…', until: Date.now() + 45000 };
+      paintLive();
+    }
+    return;
+  }
+  if (name === 'notification') {
+    const item = data.notification;
+    if (item) {
+      state.notifications.items = [item, ...(state.notifications.items || [])].slice(0, 80);
+      state.notifications.unread = typeof data.unread === 'number' ? data.unread : (state.notifications.unread || 0) + 1;
+      renderBadges();
+      if (['mention', 'friend_request', 'community_invite', 'reminder'].includes(item.type)) toast(item.text);
+    }
+    return;
+  }
+  if (name === 'unread') {
+    if (data.scopeType) bumpUnread(data.scopeType, data.scopeId);
+    else if (data.channelId) bumpUnread('channel', data.channelId);
+    return;
+  }
+  if (name === 'friend') { scheduleRefresh(600); return; }
+  if (name === 'community') {
+    if (data.community && !state.communities.some(c => c.id === data.community.id)) scheduleRefresh(300);
+    else scheduleRefresh(800);
+    return;
+  }
+  if (name === 'channel' && data.channel) { scheduleRefresh(600); return; }
+  if (name === 'channel-deleted') {
+    if (state.view.type === 'channel' && state.view.channelId === data.channelId) openHome();
+    else scheduleRefresh(600);
+    return;
+  }
+  if (name === 'dm') { scheduleRefresh(600); return; }
+  if (name === 'community-kick' || name === 'community-delete' || name === 'community-leave') {
+    if (state.view.type === 'channel' && state.view.communityId === data.communityId) openHome();
+    scheduleRefresh(500);
+  }
+}
+function startLive() {
+  clearInterval(state.liveTimer);
+  state.liveTimer = setInterval(() => { paintLive(); if (state.aiLive && state.aiLive.until < Date.now()) state.aiLive = null; }, 1000);
+}
+/* ---------- delegated actions ---------- */
+function openEmojiPop(button, messageId) {
+  document.querySelector('.vc-emoji-pop')?.remove();
+  const rect = button.getBoundingClientRect();
+  const pop = document.createElement('div');
+  pop.className = 'vc-emoji-pop';
+  pop.innerHTML = REACTIONS.map(e => `<button type="button" data-act="react" data-mid="${esc(messageId)}" data-emoji="${esc(e)}" aria-label="React with ${esc(e)}">${e}</button>`).join('');
+  pop.style.left = Math.max(8, Math.min(innerWidth - 260, rect.left - 80)) + 'px';
+  pop.style.top = Math.max(8, rect.top - 48) + 'px';
+  document.body.append(pop);
+  setTimeout(() => document.addEventListener('click', event => { if (!event.target.closest('.vc-emoji-pop') && !event.target.closest('[data-act="react-menu"]')) pop.remove(); }, { once: true }), 0);
+}
+
+function openSideActions() {
+  if (state.view.type === 'channel') return openChannelMenu();
+  if (state.view.type === 'dm') return openDmMenu();
+  openModal({ title: 'Quick actions', subtitle: 'Start something new', html: `<div class="vc-list"><button type="button" class="vc-result" data-act="create-community"><span class="vc-ico-slot">${ic('plus')}</span><span><b>Create a community</b><small>Your own space, channels and roles</small></span></button><button type="button" class="vc-result" data-act="open-discover"><span class="vc-ico-slot">${ic('globe')}</span><span><b>Discover communities</b><small>Join a public community</small></span></button><button type="button" class="vc-result" data-act="group-chat"><span class="vc-ico-slot">${ic('user')}</span><span><b>New group chat</b><small>Talk with several friends</small></span></button></div>` });
+}
+
+async function doAction(act, el, event) {
+  const id = el.dataset.id || '', mid = el.dataset.mid || '';
+  switch (act) {
+    case 'open-home': return openHome();
+    case 'open-friends': return openFriends(el.dataset.tab || 'all');
+    case 'open-discover': return openDiscover();
+    case 'open-reminders': return openReminders();
+    case 'open-community': { const c = communityById(id); if (c) return openCommunity(id); const found = state.discover.find(x => x.id === id); if (found) return openCommunityPreview(found); return; }
+    case 'friend-invite': return openInviteToFriend(id);
+    case 'open-channel': return openChannel(state.view.communityId, id);
+    case 'open-dm': return openDM(id);
+    case 'open-unread': return pickUnread();
+    case 'create-community': return openCreateCommunity();
+    case 'group-chat': return openGroupChat();
+    case 'community-settings': return openCommunitySettings();
+    case 'invite': return openInvite();
+    case 'new-channel': return openChannelModal();
+    case 'channel-menu': return openChannelMenu();
+    case 'members': return toggleMembers();
+    case 'friend-tab': state.friendTab = el.dataset.tab || 'all'; return renderView();
+    case 'add-friend': return sendFriendRequest(id);
+    case 'accept-request': return acceptFriend(id);
+    case 'decline-request': return declineFriend(id);
+    case 'friend-dm': return startDM(id);
+    case 'friend-menu': return openFriendMenu(id);
+    case 'friend-remove': return removeFriend(id);
+    case 'friend-block': return blockFriend(id);
+    case 'unblock': return unblockUser(id);
+    case 'profile': return openProfile(id);
+    case 'join-community': return joinCommunity(id, el.dataset.visibility || 'public');
+    case 'leave-community': return leaveCommunity();
+    case 'snippet': { const input = $('#composer-input'); if (input) { input.value = el.dataset.text || ''; input.focus(); autoGrow(input); renderComposerExtras(); } return; }
+    case 'reminder-help': { const c = state.communities.find(x => x.channels.length); if (c) { openCommunity(c.id); setTimeout(() => { const input = $('#composer-input'); if (input) { input.value = '/Viora Remind me tomorrow to '; input.focus(); autoGrow(input); renderComposerExtras(); } }, 350); } else toast('Create a community first, then ask Viora for a reminder.'); return; }
+    case 'attach': { const input = $('#file-input'); if (input) input.click(); return; }
+    case 'emoji-input': { const input = $('#composer-input'); if (input) { const at = input.selectionStart || input.value.length; input.value = input.value.slice(0, at) + '💜' + input.value.slice(at); input.focus(); renderComposerExtras(); } return; }
+    case 'remove-attachment': state.pendingAttachments.splice(Number(el.dataset.index), 1); renderComposerExtras(); return;
+    case 'cancel-reply': state.replyTo = null; renderComposerExtras(); return;
+    case 'reply': { const m = getMessage(mid); if (m) { state.replyTo = m; renderComposerExtras(); $('#composer-input')?.focus(); const scroll = $('#chat-scroll'); if (scroll) scroll.scrollTop = scroll.scrollHeight; } return; }
+    case 'react-menu': { event?.stopPropagation?.(); return openEmojiPop(el, mid); }
+    case 'react': return toggleReaction(mid, el.dataset.emoji);
+    case 'edit-message': return openEditMessage(mid);
+    case 'delete-message': return deleteMessageAction(mid);
+    case 'task': return toggleTaskAction(mid, el.dataset.task);
+    case 'vote': return voteAction(mid, el.dataset.option);
+    case 'confirm-action': return confirmAIAction(el.dataset.id, 'confirm');
+    case 'decline-action': return confirmAIAction(el.dataset.id, 'decline');
+    case 'lightbox': return lightbox(el.dataset.url);
+    case 'load-old': return loadOlder();
+    case 'done-reminder': return doneReminder(id);
+    case 'add-dm-member': return openAddDmMember();
+    case 'channel-settings': return openChannelModal(currentChannel());
+    case 'channel-delete': return deleteChannelAction();
+    case 'notif': return followNotification(id);
+    case 'mark-notifs': return markNotificationsRead();
+    case 'jump': return jumpToResult(el);
+    case 'copy-text': return copyText(el.dataset.text || '');
+    case 'open-link': { if (el.dataset.href) location.href = el.dataset.href; return; }
+    default: return;
+  }
+}
+
+document.addEventListener('click', event => {
+  const el = event.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (!act) return;
+  event.preventDefault();
+  doAction(act, el, event).catch(e => toast(e.message || 'That action failed.', true));
+});
+
+/* ---------- submit, typing and change events ---------- */
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (form.id === 'search-form') { event.preventDefault(); return runGlobalSearch($('#search-input')?.value.trim() || ''); }
+  if (form.id === 'composer-form') { event.preventDefault(); return sendMessage(event); }
+  if (form.id === 'friend-search-form') {
+    event.preventDefault();
+    const q = ($('#friend-search')?.value || '').trim();
+    state.friendQuery = q;
+    if (q.length < 2) { state.friendResults = []; const holder = $('#friend-results'); if (holder) holder.innerHTML = renderFriendResults(); return; }
+    try { state.friendResults = (await api('/users?q=' + enc(q))).users || []; const holder = $('#friend-results'); if (holder) holder.innerHTML = renderFriendResults(); }
+    catch (e) { toast(e.message, true); }
+    return;
+  }
+  if (form.id === 'discover-form') {
+    event.preventDefault();
+    state.discoverQuery = ($('#discover-q')?.value || '').trim();
+    try { state.discover = (await api('/discover?q=' + enc(state.discoverQuery))).communities || []; if (state.view.type === 'discover') renderView(); } catch (e) { toast(e.message, true); }
+    return;
+  }
+  if (form.id === 'join-code-form') {
+    event.preventDefault();
+    const code = ($('#join-code')?.value || '').trim();
+    if (!code) return toast('Paste an invitation code first.', true);
+    try { const data = await api('/invites/join', { method: 'POST', body: { code } }); await refresh(); closeModal(); toast('You joined ' + (data.community?.name || 'the community') + '.'); if (data.community?.id) openCommunity(data.community.id); }
+    catch (e) { toast(e.message, true); }
+    return;
+  }
+});
+
+document.addEventListener('input', event => {
+  const el = event.target;
+  if (el.id === 'composer-input') {
+    state.draft = el.value; autoGrow(el); renderComposerExtras(); sendTyping();
+  }
+  if (el.id === 'search-input') { clearTimeout(quickTimer); const q = el.value.trim(); if (q.length >= 2) quickTimer = setTimeout(() => quickSearch(q), 260); else $('#quick-results').hidden = true; }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    if (!$('#lightbox')?.hidden) { $('#lightbox').hidden = true; return; }
+    if (!$('#quick-results')?.hidden) { $('#quick-results').hidden = true; return; }
+    if ($('#modal-root')?.children.length) { closeModal(); return; }
+    closeSide();
+  }
+  if (event.target?.id === 'composer-input' && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(event); }
+});
+document.addEventListener('change', event => {
+  const el = event.target;
+  if (el.id === 'file-input') { addFiles(el.files).catch(e => toast(e.message, true)); }
+  if (el.dataset?.pref) saveNotificationPref(el.dataset.pref, el.checked);
+});
+let quickTimer = 0;
+/* ---------- friends ---------- */
+async function refreshFriendResults() {
+  if (!state.friendQuery || state.friendQuery.length < 2) { state.friendResults = []; return; }
+  try { state.friendResults = (await api('/users?q=' + enc(state.friendQuery))).users || []; } catch {}
+}
+async function sendFriendRequest(userId) {
+  if (!userId) return;
+  try { await api('/friends/requests', { method: 'POST', body: { userId } }); toast('Friend request sent.'); await refresh(); await refreshFriendResults(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function acceptFriend(userId) {
+  try { await api(`/friends/requests/${enc(userId)}/accept`, { method: 'POST' }); toast('You are friends now.'); await refresh(); await refreshFriendResults(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function declineFriend(userId) {
+  try { await api(`/friends/requests/${enc(userId)}/decline`, { method: 'POST' }); toast('Request declined.'); await refresh(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function removeFriend(userId) {
+  if (!await confirmDialog('Remove friend', 'They will no longer be able to message you directly. You can send a new request later.', 'Remove friend')) return;
+  try { await api(`/friends/${enc(userId)}`, { method: 'DELETE' }); toast('Friend removed.'); await refresh(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function blockFriend(userId) {
+  if (!await confirmDialog('Block this person', 'They cannot message you, send a friend request, or invite you to a community. Existing friendship is removed.', 'Block user')) return;
+  try { await api(`/block/${enc(userId)}`, { method: 'POST' }); toast('User blocked.'); await refresh(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function unblockUser(userId) {
+  try { await api(`/block/${enc(userId)}`, { method: 'DELETE' }); toast('User unblocked.'); await refresh(); if (state.view.type === 'friends') renderView(); }
+  catch (e) { toast(e.message, true); }
+}
+async function startDM(userId) {
+  try { const out = await api('/dms', { method: 'POST', body: { userId } }); await refresh(); openDM(out.conversation.id); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* ---------- message actions ---------- */
+async function toggleReaction(mid, emoji) {
+  const scope = scopeOfView(); if (!scope || !emoji) return;
+  document.querySelector('.vc-emoji-pop')?.remove();
+  try {
+    const out = await api(`/messages/${enc(mid)}/reactions`, { method: 'POST', body: { ...scope, emoji } });
+    const i = state.messages.findIndex(m => m.id === mid); if (i >= 0) state.messages[i] = out.message;
+    paintMessages();
+  } catch (e) { toast(e.message, true); }
+}
+function openEditMessage(mid) {
+  const m = getMessage(mid); if (!m) return;
+  const card = openModal({ title: 'Edit message', subtitle: 'The channel will show that it was edited.', html: `<form id="edit-message-form"><div class="vc-field"><label for="edit-text">Message</label><textarea id="edit-text" maxlength="4000">${esc(m.content)}</textarea></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary">Save changes</button></div></form>` });
+  card.querySelector('#edit-message-form').onsubmit = async event => {
+    event.preventDefault();
+    const content = card.querySelector('#edit-text').value.trim();
+    if (!content) return toast('A message cannot be empty.', true);
+    const scope = scopeOfView(); if (!scope) return;
+    try { const out = await api(`/messages/${enc(mid)}`, { method: 'PATCH', body: { ...scope, content } }); const i = state.messages.findIndex(x => x.id === mid); if (i >= 0) state.messages[i] = out.message; closeModal(); paintMessages(); toast('Message edited.'); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+async function deleteMessageAction(mid) {
+  const scope = scopeOfView(); if (!scope) return;
+  if (!await confirmDialog('Delete message', 'This removes the message for everyone in this conversation. This cannot be undone.', 'Delete')) return;
+  try {
+    await api(`/messages/${enc(mid)}`, { method: 'DELETE', body: scope });
+    const m = state.messages.find(x => x.id === mid);
+    if (m) { m.deleted = true; m.content = ''; m.attachments = []; m.tasks = null; m.poll = null; }
+    paintMessages(); toast('Message deleted.');
+  } catch (e) { toast(e.message, true); }
+}
+async function toggleTaskAction(mid, taskId) {
+  const scope = scopeOfView(); if (!scope) return;
+  try { const out = await api(`/messages/${enc(mid)}/tasks/${enc(taskId)}`, { method: 'POST', body: scope }); const i = state.messages.findIndex(m => m.id === mid); if (i >= 0) state.messages[i] = out.message; paintMessages(); }
+  catch (e) { toast(e.message, true); }
+}
+async function voteAction(mid, optionId) {
+  const scope = scopeOfView(); if (!scope) return;
+  try { const out = await api(`/messages/${enc(mid)}/vote`, { method: 'POST', body: { ...scope, optionId } }); const i = state.messages.findIndex(m => m.id === mid); if (i >= 0) state.messages[i] = out.message; paintMessages(); }
+  catch (e) { toast(e.message, true); }
+}
+async function confirmAIAction(actionId, decision) {
+  try {
+    const out = await api('/ai/confirm', { method: 'POST', body: { actionId, decision } });
+    closeModal();
+    toast(decision === 'decline' ? 'Draft cancelled. Nothing was sent.' : out.action?.status === 'sent' ? 'Email sent.' : out.action?.status === 'unavailable' ? 'No email integration is connected, so the draft was kept.' : 'Done.');
+    await loadMessages();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- reminders and notifications ---------- */
+async function doneReminder(id) {
+  try { await api(`/reminders/${enc(id)}/done`, { method: 'POST' }); state.reminders = state.reminders.filter(r => r.id !== id); renderView(); renderSidebar(); toast('Reminder completed.'); }
+  catch (e) { toast(e.message, true); }
+}
+async function markNotificationsRead(ids) {
+  try { await api('/notifications/read', { method: 'POST', body: ids ? { ids } : {} }); state.notifications.items = (state.notifications.items || []).map(n => !ids || ids.includes(n.id) ? { ...n, read: true } : n); state.notifications.unread = ids ? Math.max(0, state.notifications.unread - ids.length) : 0; renderBadges(); }
+  catch (e) { toast(e.message, true); }
+}
+async function followNotification(id) {
+  const item = (state.notifications.items || []).find(n => n.id === id);
+  if (!item) return;
+  markNotificationsRead([id]);
+  closeModal();
+  const link = item.link || {};
+  if (link.channelId) {
+    const c = link.communityId ? communityById(link.communityId) : state.communities.find(x => x.channels.some(ch => ch.id === link.channelId));
+    if (c) return openChannel(c.id, link.channelId);
+  }
+  if (link.dmId) return openDM(link.dmId);
+  if (link.code) return openJoinInvite(link.code);
+  if (item.type === 'friend_request' || item.type === 'friend_accepted') return openFriends(item.type === 'friend_request' ? 'pending' : 'all');
+  if (item.type === 'reminder') return openReminders();
+  openNotifications();
+}
+async function saveNotificationPref(key, value) {
+  try {
+    await api('/settings', { method: 'PATCH', body: { notifications: { [key]: value } } });
+    state.settings.notifications = { ...(state.settings.notifications || {}), [key]: value };
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- search ---------- */
+async function runGlobalSearch(q) {
+  if (!q || q.length < 2) return toast('Type at least two letters to search.', true);
+  clearTimeout(quickTimer);
+  $('#quick-results').hidden = true;
+  try {
+    const data = await api('/search?q=' + enc(q));
+    const results = data.results || [];
+    openModal({
+      title: 'Search results', subtitle: q, wide: true,
+      html: results.length ? results.map(r => `<button type="button" class="vc-result" data-act="jump" data-scope="${esc(r.scopeType)}" data-scope-id="${esc(r.scopeId)}" data-community="${esc(r.communityId || '')}" data-message="${esc(r.messageId)}"><span class="vc-ico-slot">${ic(r.scopeType === 'dm' ? 'chat' : 'search')}</span><span style="min-width:0;flex:1"><b>${esc(r.author)} in ${esc(r.scopeType === 'dm' ? r.channelName : '#' + r.channelName)}</b><small>${esc(r.content)}</small></span><time>${esc(timeAgo(r.createdAt))}</time></button>`).join('') : `<div class="vc-empty"><b>No messages found</b>Try another word, or search for people and communities in the bar above.</div>`,
+      html2: ''
+    });
+  } catch (e) { toast(e.message, true); }
+}
+async function quickSearch(q) {
+  const box = $('#quick-results'); if (!box) return;
+  try {
+    const [people, communities] = await Promise.all([api('/users?q=' + enc(q)), api('/discover?q=' + enc(q))]);
+    const users = (people.users || []).slice(0, 4), list = (communities.communities || []).slice(0, 4);
+    if (!users.length && !list.length) { box.innerHTML = '<div class="vc-side-empty">No people or communities match.</div>'; box.hidden = false; return; }
+    box.innerHTML = `${list.length ? `<h6>Communities</h6>${list.map(c => `<button type="button" data-act="open-community" data-id="${esc(c.id)}">${avatar({ name: c.name, avatar: c.iconUrl }, 'sm')}<span style="min-width:0;flex:1"><b style="font-size:12.5px;display:block">${esc(c.name)}</b><small>${c.memberCount} members · ${esc(c.visibility)}</small></span></button>`).join('')}` : ''}${users.length ? `<h6>People</h6>${users.map(u => `<button type="button" data-act="profile" data-id="${esc(u.id)}">${avatar(u, 'sm')}<span style="min-width:0;flex:1"><b style="font-size:12.5px;display:block">${esc(u.name)}</b><small>${esc(statusLabel(u))}${u.friend ? ' · friend' : ''}</small></span></button>`).join('')}` : ''}<h6>Messages</h6><button type="button" data-act="jump" data-scope="search" data-scope-id="" data-community="" data-message=""><span class="vc-ico-slot">${ic('search')}</span><span style="flex:1"><b style="font-size:12.5px;display:block">Search messages for “${esc(q)}”</b><small>Press Enter</small></span></button>`;
+    box.hidden = false;
+  } catch { box.hidden = true; }
+}
+function jumpToResult(el) {
+  const scope = el.dataset.scope, scopeId = el.dataset.scopeId, messageId = el.dataset.message, communityId = el.dataset.community;
+  closeModal();
+  if (scope === 'search' || !scope || !scopeId) return toast('Press Enter to search messages.', true);
+  if (scope === 'channel') { const c = communityById(communityId) || state.communities.find(x => x.channels.some(ch => ch.id === scopeId)); if (!c) return toast('That community is no longer in your list.', true); openChannel(c.id, scopeId); }
+  else openDM(scopeId);
+  let tries = 0;
+  const seek = async () => {
+    const node = document.querySelector(`[data-mid="${CSS.escape(messageId)}"]`);
+    if (node) { node.classList.add('highlight'); node.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); setTimeout(() => node.classList.remove('highlight'), 2600); return; }
+    if (tries++ > 30) return;
+    if (state.hasMore && !state.loadingOlder && state.messages.length) { try { await loadOlder(); } catch {} }
+    setTimeout(seek, 300);
+  };
+  setTimeout(seek, 450);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied.'); }
+  catch { const box = document.createElement('textarea'); box.value = text; document.body.append(box); box.select(); try { document.execCommand('copy'); toast('Copied.'); } catch { toast('Copy the text yourself.', true); } box.remove(); }
+}
+/* ---------- community creation, invites, joining ---------- */
+function openCreateCommunity() {
+  const card = openModal({
+    title: 'Create a community', subtitle: 'A home for your people, with channels, roles and Viora AI inside.',
+    html: `<form id="create-community-form">
+      <div class="vc-form-grid"><div class="vc-field span2"><label for="cc-name">Name</label><input id="cc-name" maxlength="60" placeholder="Makers Guild" required></div>
+      <div class="vc-field span2"><label for="cc-desc">Description</label><textarea id="cc-desc" maxlength="300" placeholder="What is this community about?"></textarea></div>
+      <div class="vc-field"><label for="cc-visibility">Who can join</label><select id="cc-visibility"><option value="public">Public — anyone can join</option><option value="private">Private — invitation only</option></select></div>
+      <div class="vc-field"><label for="cc-channels">Extra text channels</label><input id="cc-channels" placeholder="projects, music, help"><div class="vc-hint">Separate names with commas. General and announcements are added for you.</div></div>
+      <div class="vc-field span2"><label>Icon (optional)</label><label class="vc-file-drop" for="cc-icon">${avatar({ name: 'Viora' }, 'lg')}<div><b>Choose an icon</b><small>PNG, JPEG, WebP or GIF · up to 5 MB</small></div><input id="cc-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div>
+      <div class="vc-field span2"><label>Banner (optional)</label><label class="vc-file-drop" for="cc-banner"><span class="vc-ico-slot" style="width:44px;height:44px;border-radius:11px;background:#221837;display:grid;place-items:center;color:#c084fc">${ic('camera')}</span><div><b>Choose a banner</b><small>A wide image for the top of the community</small></div><input id="cc-banner" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div></div>
+      <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary" id="cc-submit">Create community</button></div>
+      </form><div class="vc-modal-note">You become the Owner. Invite people with a link, then give trusted members the Admin or Moderator role.</div>`
+  });
+  card.querySelector('#cc-icon').addEventListener('change', event => { const file = event.target.files?.[0]; const drop = card.querySelector('label[for=cc-icon]'); if (file && drop) drop.querySelector('.vc-avatar').outerHTML = avatar({ name: 'Icon', avatar: URL.createObjectURL(file) }, 'lg'); });
+  card.querySelector('#create-community-form').onsubmit = async event => {
+    event.preventDefault();
+    const submit = card.querySelector('#cc-submit'); submit.disabled = true; submit.textContent = 'Creating…';
+    try {
+      const iconFile = card.querySelector('#cc-icon').files?.[0], bannerFile = card.querySelector('#cc-banner').files?.[0];
+      const icon = iconFile ? await uploadFile(iconFile, 'icon', '') : null;
+      const banner = bannerFile ? await uploadFile(bannerFile, 'banner', '') : null;
+      const channels = (card.querySelector('#cc-channels').value || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).map(name => ({ name }));
+      const out = await api('/communities', { method: 'POST', body: { name: card.querySelector('#cc-name').value.trim(), description: card.querySelector('#cc-desc').value.trim(), visibility: card.querySelector('#cc-visibility').value, iconId: icon?.key || '', bannerId: banner?.key || '', channels } });
+      closeModal(); await refresh(); toast('Community created.'); openCommunity(out.community.id);
+    } catch (e) { toast(e.message, true); submit.disabled = false; submit.textContent = 'Create community'; }
+  };
+}
+function openGroupChat() {
+  if (!state.friends.length) return openModal({ title: 'New group chat', subtitle: 'Add a friend first', html: `<div class="vc-empty"><b>No friends yet</b>A group chat is made from your friends. Find someone on Viora first.</div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Close</button><button type="button" class="vc-btn primary" data-act="open-friends" data-tab="add">Find friends</button></div>` });
+  const card = openModal({
+    title: 'New group chat', subtitle: 'Pick at least one friend. Up to 12 people.',
+    html: `<form id="group-form"><div class="vc-field"><label for="group-name">Group name</label><input id="group-name" maxlength="60" placeholder="Study group" required></div>
+      <div class="vc-field"><label>Friends</label><div class="vc-inline-list" style="max-height:260px">${state.friends.map(f => `<label><input type="checkbox" name="member" value="${esc(f.id)}">${avatar(f, 'sm')}<span>${esc(f.name)}</span><small class="vc-count" style="margin-left:auto">${esc(statusLabel(f))}</small></label>`).join('')}</div></div>
+      <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary" id="group-submit">Create group</button></div></form>`
+  });
+  card.querySelector('#group-form').onsubmit = async event => {
+    event.preventDefault();
+    const memberIds = [...card.querySelectorAll('input[name=member]:checked')].map(x => x.value);
+    if (!memberIds.length) return toast('Pick at least one friend.', true);
+    const submit = card.querySelector('#group-submit'); submit.disabled = true; submit.textContent = 'Creating…';
+    try { const out = await api('/dms', { method: 'POST', body: { memberIds, name: card.querySelector('#group-name').value.trim() } }); closeModal(); await refresh(); openDM(out.conversation.id); toast('Group chat created.'); }
+    catch (e) { toast(e.message, true); submit.disabled = false; submit.textContent = 'Create group'; }
+  };
+}
+function openInvite() {
+  const c = currentCommunity();
+  if (!c) return toast('Open a community first.', true);
+  const friends = state.friends.filter(f => !(state.communityDetails?.members || []).some(m => m.id === f.id));
+  api(`/communities/${enc(c.id)}/invite`, { method: 'POST', body: {} }).then(async data => {
+    const url = data.url?.startsWith('http') ? data.url : location.origin + (data.url || '/community.html?invite=' + data.code);
+    const card = openModal({
+      title: 'Invite people to ' + c.name, subtitle: 'The link works for 7 days and up to 100 people.',
+      html: `<div class="vc-field"><label>Invitation link</label><div class="vc-code"><span>${esc(url)}</span><button type="button" class="vc-btn sm" data-act="copy-text" data-text="${esc(url)}">${ic('copy')} Copy</button></div></div>
+        <div class="vc-field"><label>Invitation code</label><div class="vc-code"><span>${esc(data.code)}</span><button type="button" class="vc-btn sm" data-act="copy-text" data-text="${esc(data.code)}">${ic('copy')}</button></div></div>
+        ${friends.length ? `<div class="vc-field"><label for="invite-friend">Tell a friend directly</label><div style="display:flex;gap:6px"><select id="invite-friend">${friends.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><button type="button" class="vc-btn sm primary" id="invite-send">Invite</button></div><div class="vc-hint">They get a notification in Viora Community.</div></div>` : `<div class="vc-modal-note">All your friends are already here. Share the link with anyone else.</div>`}
+        <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Done</button></div>`
+    });
+    const send = card.querySelector('#invite-send');
+    if (send) send.onclick = async () => {
+      try { await api(`/communities/${enc(c.id)}/invite`, { method: 'POST', body: { userId: card.querySelector('#invite-friend').value } }); toast('Invitation notification sent.'); }
+      catch (e) { toast(e.message, true); }
+    };
+  }).catch(e => toast(e.message, true));
+}
+function openJoinInvite(code) {
+  const card = openModal({
+    title: 'You have an invitation', subtitle: 'A Viora Community invitation is waiting.',
+    html: `<div class="vc-empty" style="border-style:solid"><b>Join this community</b>If you are already a member, this opens it.</div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Not now</button><button type="button" class="vc-btn primary" id="accept-invite">Join community</button></div>`
+  });
+  card.querySelector('#accept-invite').onclick = async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = 'Joining…';
+    try { const data = await api('/invites/join', { method: 'POST', body: { code } }); closeModal(); await refresh(); toast('You joined ' + (data.community?.name || 'the community') + '.'); if (data.community?.id) openCommunity(data.community.id); }
+    catch (e) { toast(e.message, true); button.disabled = false; button.textContent = 'Join community'; }
+  };
+}
+async function joinCommunity(id, visibility) {
+  if (visibility === 'private') {
+      return openModal({ title: 'Private community', subtitle: 'Ask a member for an invitation code.', html: `<form id="join-code-form"><div class="vc-field"><label for="join-code">Invitation code</label><input id="join-code" placeholder="Paste the code" required></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary">Join</button></div></form>` });
+  }
+  try { const data = await api(`/communities/${enc(id)}/join`, { method: 'POST', body: {} }); await refresh(); toast('Joined ' + (data.community?.name || 'the community') + '.'); openCommunity(id); }
+  catch (e) { toast(e.message, true); }
+}
+async function leaveCommunity() {
+  const c = currentCommunity();
+  if (!c) return;
+  if (c.role === 'owner') return toast('The owner cannot leave. Transfer ownership or delete the community in settings.', true);
+  if (!await confirmDialog('Leave ' + c.name, 'You will lose access to its channels and messages until someone invites you again.', 'Leave community')) return;
+  try { await api(`/communities/${enc(c.id)}/leave`, { method: 'POST' }); await refresh(); openHome(); toast('You left the community.'); }
+  catch (e) { toast(e.message, true); }
+}
+/* ---------- community and channel settings ---------- */
+async function openCommunitySettings() {
+  const c = currentCommunity(); if (!c) return toast('Open a community first.', true);
+  await loadCommunityDetails(c.id, true);
+  const members = state.communityDetails?.members || [];
+  const manage = canManage(), owner = c.role === 'owner';
+  const card = openModal({
+    title: c.name, subtitle: 'Community settings', wide: true,
+    html: `<div class="vc-tabs small"><span class="vc-tab on">Overview</span><span class="vc-chip purple">${esc(titleCase(c.role))}</span><span class="vc-chip">${c.memberCount} members</span></div>
+      <form id="settings-general"><div class="vc-form-grid"><div class="vc-field"><label for="cs-name">Name</label><input id="cs-name" maxlength="60" value="${esc(c.name)}" ${manage ? '' : 'disabled'}></div>
+      <div class="vc-field"><label for="cs-visibility">Who can join</label><select id="cs-visibility" ${manage ? '' : 'disabled'}><option value="public" ${c.visibility === 'public' ? 'selected' : ''}>Public</option><option value="private" ${c.visibility === 'private' ? 'selected' : ''}>Private (invitation only)</option></select></div>
+      <div class="vc-field span2"><label for="cs-desc">Description</label><textarea id="cs-desc" maxlength="300" ${manage ? '' : 'disabled'}>${esc(c.description || '')}</textarea></div>
+      ${manage ? `<div class="vc-field span2"><label>Community icon and banner</label><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="vc-btn sm ghost" for="cs-icon">${ic('camera')} New icon<input id="cs-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label><label class="vc-btn sm ghost" for="cs-banner">${ic('camera')} New banner<input id="cs-banner" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div><div class="vc-hint">Square images work best for icons. Banners look best wide.</div></div>` : ''}</div>
+      <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Close</button>${manage ? `<button type="submit" class="vc-btn primary" id="cs-save">Save changes</button>` : ''}</div></form>
+      <div class="vc-section-head" style="margin-top:18px"><h2 style="font-size:13px">Invite people</h2><button type="button" class="vc-btn sm primary" id="cs-invite">${ic('plus')} Create invite link</button></div><div id="cs-invite-area"></div>
+      <div class="vc-section-head" style="margin-top:18px"><h2 style="font-size:13px">Members — ${members.length}</h2>${manage ? `<button type="button" class="vc-btn sm ghost" id="cs-invite-friend">${ic('user')} Invite a friend</button>` : ''}</div><div id="cs-members">${members.map(m => `<div class="vc-member-row" data-uid="${esc(m.id)}">${avatar(m, 'sm')}<div style="min-width:0;flex:1"><b style="font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.name)}</b><small class="vc-count">${esc(statusLabel(m))}</small></div>${roleChip(m.role)}${manage && m.role !== 'owner' ? `<select data-role-select="${esc(m.id)}" aria-label="Role for ${esc(m.name)}"><option value="member" ${m.role === 'member' ? 'selected' : ''}>Member</option><option value="moderator" ${m.role === 'moderator' ? 'selected' : ''}>Moderator</option>${owner ? `<option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option>` : ''}</select><button type="button" class="vc-icon" data-remove-member="${esc(m.id)}" aria-label="Remove ${esc(m.name)}" title="Remove member">${ic('close')}</button>` : ''}${owner && m.role === 'admin' ? `<button type="button" class="vc-btn sm ghost" data-transfer="${esc(m.id)}">Make owner</button>` : ''}</div>`).join('')}</div>
+      <div class="vc-section-head" style="margin-top:18px"><h2 style="font-size:13px">Danger zone</h2></div><div class="vc-modal-actions" style="justify-content:flex-start">${owner ? `<button type="button" class="vc-btn danger sm" id="cs-delete">${ic('trash')} Delete community</button>` : `<button type="button" class="vc-btn danger sm" id="cs-leave">${ic('logout')} Leave community</button>`}</div><div class="vc-modal-note">${owner ? 'Only you, the owner, can delete this community. Deleting removes it for every member.' : 'A community can be left at any time. Your messages stay in the community.'}</div>`
+  });
+  const save = card.querySelector('#cs-save');
+  if (save) card.querySelector('#settings-general').onsubmit = async event => {
+    event.preventDefault(); save.disabled = true; save.textContent = 'Saving…';
+    try {
+      const icon = card.querySelector('#cs-icon')?.files?.[0], banner = card.querySelector('#cs-banner')?.files?.[0];
+      const body = { name: card.querySelector('#cs-name').value.trim(), description: card.querySelector('#cs-desc').value.trim(), visibility: card.querySelector('#cs-visibility').value };
+      if (icon) body.iconId = (await uploadFile(icon, 'icon', '')).key;
+      if (banner) body.bannerId = (await uploadFile(banner, 'banner', '')).key;
+      await api(`/communities/${enc(c.id)}`, { method: 'PATCH', body });
+      closeModal(); await refresh(); toast('Community updated.');
+    } catch (e) { toast(e.message, true); save.disabled = false; save.textContent = 'Save changes'; }
+  };
+  const inviteBtn = card.querySelector('#cs-invite');
+  if (inviteBtn) inviteBtn.onclick = async () => {
+    inviteBtn.disabled = true;
+    try {
+      const data = await api(`/communities/${enc(c.id)}/invite`, { method: 'POST', body: {} });
+      const url = data.url?.startsWith('http') ? data.url : location.origin + (data.url || '/community.html?invite=' + data.code);
+      card.querySelector('#cs-invite-area').innerHTML = `<div class="vc-code"><span>${esc(url)}</span><button type="button" class="vc-btn sm" data-act="copy-text" data-text="${esc(url)}">${ic('copy')} Copy</button></div>`;
+    } catch (e) { toast(e.message, true); }
+    inviteBtn.disabled = false;
+  };
+  const inviteFriend = card.querySelector('#cs-invite-friend');
+  if (inviteFriend) inviteFriend.onclick = () => openInvite();
+  card.querySelectorAll('[data-role-select]').forEach(select => {
+    select.onchange = async () => {
+      try { await api(`/communities/${enc(c.id)}/members/${enc(select.dataset.roleSelect)}`, { method: 'PATCH', body: { role: select.value } }); toast('Role updated.'); await loadCommunityDetails(c.id, true); }
+      catch (e) { toast(e.message, true); await openCommunitySettings(); }
+    };
+  });
+  card.querySelectorAll('[data-remove-member]').forEach(button => {
+    button.onclick = async () => {
+      if (!await confirmDialog('Remove member', 'They lose access to this community right away.', 'Remove')) return;
+      try { await api(`/communities/${enc(c.id)}/members/${enc(button.dataset.removeMember)}`, { method: 'DELETE' }); toast('Member removed.'); await refresh(); await openCommunitySettings(); }
+      catch (e) { toast(e.message, true); }
+    };
+  });
+  card.querySelectorAll('[data-transfer]').forEach(button => {
+    button.onclick = async () => {
+      if (!await confirmDialog('Transfer ownership', 'You become an Admin and this person becomes the Owner. This cannot be undone by you alone.', 'Transfer ownership')) return;
+      try { await api(`/communities/${enc(c.id)}/transfer`, { method: 'POST', body: { userId: button.dataset.transfer } }); closeModal(); await refresh(); toast('Ownership transferred.'); }
+      catch (e) { toast(e.message, true); }
+    };
+  });
+  const leave = card.querySelector('#cs-leave'); if (leave) leave.onclick = () => { closeModal(); leaveCommunity(); };
+  const del = card.querySelector('#cs-delete');
+  if (del) del.onclick = async () => {
+    if (!await confirmDialog('Delete ' + c.name, 'Every channel, message and membership will be removed. This cannot be undone.', 'Delete permanently')) return;
+    try { await api(`/communities/${enc(c.id)}`, { method: 'DELETE' }); closeModal(); await refresh(); openHome(); toast('Community deleted.'); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+
+function openChannelModal(channel = null) {
+  const c = currentCommunity(); if (!c) return;
+  if (!canManage()) return toast('Only admins and the owner can manage channels.', true);
+  const edit = !!channel;
+  const members = (state.communityDetails?.members || state.memberList || []).filter(m => m.id !== state.me?.id && m.role !== 'owner');
+  const card = openModal({
+    title: edit ? 'Edit #' + channel.name : 'Create a channel', subtitle: edit ? 'Change the name, topic or who can see a private channel.' : 'Text, announcements, or a private room for selected members.',
+    html: `<form id="channel-form"><div class="vc-form-grid"><div class="vc-field"><label for="ch-name">Channel name</label><input id="ch-name" maxlength="40" value="${esc(edit ? channel.name : '')}" placeholder="projects" required></div><div class="vc-field"><label for="ch-type">Type</label><select id="ch-type" ${edit ? 'disabled' : ''}><option value="text" ${edit && channel.type === 'text' ? 'selected' : ''}>Text channel</option><option value="announcement" ${edit && channel.type === 'announcement' ? 'selected' : ''}>Announcement channel</option><option value="private" ${edit && channel.type === 'private' ? 'selected' : ''}>Private channel</option></select></div><div class="vc-field span2"><label for="ch-topic">Topic (optional)</label><input id="ch-topic" maxlength="120" value="${esc(edit ? channel.topic || '' : '')}" placeholder="What is this channel for?"></div><div class="vc-field span2" id="ch-members-field" ${(edit ? channel.type : 'text') === 'private' ? '' : 'hidden'}><label>Members who can see this channel</label><div class="vc-inline-list" style="max-height:200px">${members.map(m => `<label><input type="checkbox" name="ch-member" value="${esc(m.id)}" ${edit && (channel.members || []).includes(m.id) ? 'checked' : ''}>${avatar(m, 'sm')}<span>${esc(m.name)}</span></label>`).join('') || '<div class="vc-side-empty">No other members yet.</div>'}</div></div></div>
+      <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary" id="ch-submit">${edit ? 'Save channel' : 'Create channel'}</button></div></form>
+      <div class="vc-hint" style="margin-top:8px">${!edit ? 'Admins and moderators can post in announcement channels. Private channels are visible only to the people you pick, plus admins.' : ''}</div>`
+  });
+  const typeSelect = card.querySelector('#ch-type'), memberField = card.querySelector('#ch-members-field');
+  if (typeSelect && memberField && !edit) typeSelect.onchange = () => { memberField.hidden = typeSelect.value !== 'private'; };
+  card.querySelector('#channel-form').onsubmit = async event => {
+    event.preventDefault();
+    const submit = card.querySelector('#ch-submit'); submit.disabled = true;
+    const body = { name: card.querySelector('#ch-name').value.trim(), topic: card.querySelector('#ch-topic').value.trim() };
+    const type = card.querySelector('#ch-type').value;
+    if (!edit) body.type = type;
+    if ((edit ? channel.type : type) === 'private') body.members = [...card.querySelectorAll('input[name=ch-member]:checked')].map(x => x.value);
+    try {
+      if (edit) await api(`/communities/${enc(c.id)}/channels/${enc(channel.id)}`, { method: 'PATCH', body });
+      else { const out = await api(`/communities/${enc(c.id)}/channels`, { method: 'POST', body }); closeModal(); await refresh(); toast('Channel created.'); if (out.channel?.id) openChannel(c.id, out.channel.id); return; }
+      closeModal(); await refresh(); toast('Channel updated.');
+    } catch (e) { toast(e.message, true); submit.disabled = false; }
+  };
+}
+function openChannelMenu() {
+  const c = currentCommunity(), ch = currentChannel(); if (!c || !ch) return;
+  openModal({ title: '#' + ch.name, subtitle: ch.type === 'private' ? 'Private channel' : ch.type === 'announcement' ? 'Announcement channel' : 'Text channel', html: `<div class="vc-list">
+    <button type="button" class="vc-result" data-act="channel-settings"><span class="vc-ico-slot">${ic('edit')}</span><span><b>Edit channel</b><small>Name, topic and private members</small></span></button>
+    <button type="button" class="vc-result" data-act="members"><span class="vc-ico-slot">${ic('user')}</span><span><b>Members</b><small>See who is in the community</small></span></button>
+    <button type="button" class="vc-result" data-act="invite"><span class="vc-ico-slot">${ic('plus')}</span><span><b>Invite people</b><small>Make a link or notify a friend</small></span></button>
+    <button type="button" class="vc-result" data-act="community-settings"><span class="vc-ico-slot">${ic('gear')}</span><span><b>Community settings</b><small>Roles, members and identity</small></span></button>
+    <button type="button" class="vc-result" data-act="channel-delete"><span class="vc-ico-slot" style="color:#fb7185">${ic('trash')}</span><span><b>Delete channel</b><small>Remove this channel for everyone</small></span></button></div>` });
+}
+async function deleteChannelAction() {
+  const c = currentCommunity(), ch = currentChannel(); if (!c || !ch) return;
+  if (!await confirmDialog('Delete #' + ch.name, 'The channel and every message in it are removed for everyone. This cannot be undone.', 'Delete channel')) return;
+  try { await api(`/communities/${enc(c.id)}/channels/${enc(ch.id)}`, { method: 'DELETE' }); await refresh(); const next = currentCommunity()?.channels[0]; if (next) openChannel(c.id, next.id); else openHome(); toast('Channel deleted.'); }
+  catch (e) { toast(e.message, true); }
+}
+function openDmMenu() {
+  const dm = currentDM(); if (!dm) return;
+  openModal({ title: dm.name, subtitle: dm.type === 'group' ? 'Group conversation' : 'Direct message', html: `<div class="vc-list">${dm.type === 'group' ? `<button type="button" class="vc-result" data-act="add-dm-member"><span class="vc-ico-slot">${ic('plus')}</span><span><b>Add people</b><small>Invite more friends into this group</small></span></button>` : ''}<button type="button" class="vc-result" data-act="members"><span class="vc-ico-slot">${ic('user')}</span><span><b>Members</b><small>See who is in this conversation</small></span></button><button type="button" class="vc-result" data-act="open-friends"><span class="vc-ico-slot">${ic('user')}</span><span><b>Friends</b><small>Manage your friends</small></span></button></div>` });
+}
+function openAddDmMember() {
+  const dm = currentDM(); if (!dm || dm.type !== 'group') return;
+  const choices = state.friends.filter(f => !dm.members.some(m => m.id === f.id));
+  if (!choices.length) return toast('All your friends are already in this group.', true);
+  const card = openModal({ title: 'Add people', subtitle: 'Only friends can join a group chat.', html: `<div class="vc-field"><label>Friends</label><div class="vc-inline-list">${choices.map(f => `<label><input type="checkbox" name="dm-member" value="${esc(f.id)}">${avatar(f, 'sm')}<span>${esc(f.name)}</span></label>`).join('')}</div></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="button" class="vc-btn primary" id="dm-add">Add people</button></div>` });
+  card.querySelector('#dm-add').onclick = async () => {
+    const ids = [...card.querySelectorAll('input[name=dm-member]:checked')].map(x => x.value);
+    if (!ids.length) return toast('Pick at least one friend.', true);
+    try { for (const id of ids) await api(`/dms/${enc(dm.id)}/members`, { method: 'POST', body: { userId: id } }); closeModal(); await refresh(); toast('People added.'); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+/* ---------- profiles, notifications and settings ---------- */
+function openProfile(id) {
+  if (id === state.me?.id) return openSettings();
+  const user = userById(id) || { id, name: 'Viora user', status: 'offline' };
+  const friend = !!friendById(id);
+  const incoming = state.requests.incoming.some(u => u.id === id), outgoing = state.requests.outgoing.some(u => u.id === id);
+  const card = openModal({
+    title: user.name, subtitle: statusLabel(user),
+    html: `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">${avatar(user, 'xl')}<div><b style="font-size:16px">${esc(user.name)}</b><p class="vc-small vc-muted">${friend ? 'Friend on Viora' : incoming ? 'Sent you a friend request' : outgoing ? 'Friend request pending' : 'Viora member'}</p></div></div>
+      <div class="vc-list">${friend ? `<button type="button" class="vc-result" id="p-dm"><span class="vc-ico-slot">${ic('chat')}</span><span><b>Send a message</b><small>Open a private conversation</small></span></button>` : incoming ? `<button type="button" class="vc-result" id="p-accept"><span class="vc-ico-slot">${ic('check')}</span><span><b>Accept friend request</b><small>You can then message each other</small></span></button>` : outgoing ? `<div class="vc-modal-note">Your friend request is waiting for an answer.</div>` : `<button type="button" class="vc-result" id="p-add"><span class="vc-ico-slot">${ic('plus')}</span><span><b>Add friend</b><small>Send a friend request</small></span></button>`}
+      ${friend && state.communities.length ? `<button type="button" class="vc-result" id="p-invite"><span class="vc-ico-slot">${ic('globe')}</span><span><b>Invite to a community</b><small>You both share a space</small></span></button>` : ''}
+      ${friend ? `<button type="button" class="vc-result" id="p-remove"><span class="vc-ico-slot" style="color:#fb7185">${ic('trash')}</span><span><b>Remove friend</b><small>Keep the person, end the friendship</small></span></button>` : ''}
+      <button type="button" class="vc-result" id="p-block"><span class="vc-ico-slot" style="color:#fb7185">${ic('shield')}</span><span><b>Block user</b><small>No messages, requests or invites</small></span></button></div>`
+  });
+  card.querySelector('#p-dm')?.addEventListener('click', () => { closeModal(); startDM(id); });
+  card.querySelector('#p-accept')?.addEventListener('click', () => { closeModal(); acceptFriend(id); });
+  card.querySelector('#p-add')?.addEventListener('click', () => { closeModal(); sendFriendRequest(id); });
+  card.querySelector('#p-remove')?.addEventListener('click', () => { closeModal(); removeFriend(id); });
+  card.querySelector('#p-block')?.addEventListener('click', () => { closeModal(); blockFriend(id); });
+  card.querySelector('#p-invite')?.addEventListener('click', () => { closeModal(); openInviteToFriend(id); });
+}
+function openFriendMenu(id) {
+  const user = friendById(id); if (!user) return;
+  openModal({ title: user.name, subtitle: 'Friend actions', html: `<div class="vc-list"><button type="button" class="vc-result" data-act="profile" data-id="${esc(id)}"><span class="vc-ico-slot">${ic('user')}</span><span><b>View profile</b><small>See status and options</small></span></button><button type="button" class="vc-result" data-act="friend-invite" data-id="${esc(id)}"><span class="vc-ico-slot">${ic('globe')}</span><span><b>Invite to a community</b><small>Pick a community you share</small></span></button><button type="button" class="vc-result" data-act="friend-remove" data-id="${esc(id)}"><span class="vc-ico-slot" style="color:#fb7185">${ic('trash')}</span><span><b>Remove friend</b><small>They can send a new request later</small></span></button><button type="button" class="vc-result" data-act="friend-block" data-id="${esc(id)}"><span class="vc-ico-slot" style="color:#fb7185">${ic('shield')}</span><span><b>Block</b><small>Stop all contact</small></span></button></div>` });
+}
+function openInviteToFriend(userId) {
+  if (!state.communities.length) return toast('Join or create a community first.', true);
+  const card = openModal({ title: 'Invite to a community', subtitle: 'They get a notification with an invitation link.', html: `<div class="vc-field"><label for="invite-community">Community</label><select id="invite-community">${state.communities.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="button" class="vc-btn primary" id="send-community-invite">Send invitation</button></div>` });
+  card.querySelector('#send-community-invite').onclick = async event => {
+    const button = event.currentTarget; button.disabled = true;
+    try { await api(`/communities/${enc(card.querySelector('#invite-community').value)}/invite`, { method: 'POST', body: { userId } }); closeModal(); toast('Invitation sent.'); }
+    catch (e) { toast(e.message, true); button.disabled = false; }
+  };
+}
+async function openNotifications() {
+  let data = state.notifications;
+  try { const fresh = await api('/notifications'); data = { items: fresh.items || [], unread: fresh.unread || 0 }; state.notifications = data; renderBadges(); } catch (e) { /* show what we have */ }
+  const icons = { message: 'chat', mention: 'bolt', friend_request: 'user', friend_accepted: 'user', community_invite: 'globe', ai: 'sparkle', reminder: 'clock', system: 'info' };
+  const prefs = [['messages', 'Messages', 'New messages in channels and direct messages'], ['mentions', 'Mentions', 'When someone writes @yourname'], ['friends', 'Friends', 'Requests and accepted requests'], ['invites', 'Community invites', 'Invitations to join a community'], ['ai', 'Viora AI tasks', 'When an AI task finishes'], ['reminders', 'Reminders', 'Your private reminders']];
+  const card = openModal({
+    title: 'Notifications', subtitle: data.unread ? data.unread + ' unread' : 'All caught up', wide: true,
+    html: `<div class="vc-tabs small"><span class="vc-tab on">Recent</span><button type="button" class="vc-tab" data-act="mark-notifs" style="margin-left:auto">Mark all read</button></div>
+      <div class="vc-list" style="max-height:300px;overflow:auto">${(data.items || []).length ? data.items.map(n => `<button type="button" class="vc-notif ${n.read ? '' : 'unread'}" data-act="notif" data-id="${esc(n.id)}"><span class="vc-ico-slot">${ic(icons[n.type] || 'info')}</span><span style="min-width:0;flex:1"><b>${esc(n.text)}</b><small>${esc(timeAgo(n.at))}</small></span>${n.read ? '' : '<span class="vc-dot"></span>'}</button>`).join('') : `<div class="vc-empty"><b>No notifications yet</b>Mentions, friend requests and reminders will appear here.</div>`}</div>
+      <div class="vc-section-head" style="margin-top:16px"><h2 style="font-size:13px">What you get notified about</h2></div>
+      ${prefs.map(([key, label, hint]) => `<label class="vc-switch"><span>${esc(label)}<small>${esc(hint)}</small></span><input type="checkbox" data-pref="${key}" ${state.settings.notifications?.[key] !== false ? 'checked' : ''}></label>`).join('')}`
+  });
+  return card;
+}
+function openSettings() {
+  const prefs = [['messages', 'Messages'], ['mentions', 'Mentions'], ['friends', 'Friends'], ['invites', 'Community invites'], ['ai', 'Viora AI tasks'], ['reminders', 'Reminders']];
+  const card = openModal({
+    title: 'Your settings', subtitle: 'Presence, notifications and account',
+    html: `<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">${avatar(state.me, 'lg')}<div><b style="font-size:15px">${esc(state.me?.name || 'You')}</b><p class="vc-small vc-muted">${esc(state.me?.email || '')}</p></div></div>
+      <div class="vc-field"><label for="presence-select">Your status</label><select id="presence-select"><option value="online" ${state.me?.status !== 'away' ? 'selected' : ''}>Online — available to talk</option><option value="away" ${state.me?.status === 'away' ? 'selected' : ''}>Away — quiet for now</option></select><div class="vc-hint">Closing Viora shows you as offline. Your friends see the change right away.</div></div>
+      <div class="vc-section-head"><h2 style="font-size:13px">Notifications</h2></div>
+      ${prefs.map(([key, label]) => `<label class="vc-switch"><span>${esc(label)}</span><input type="checkbox" data-pref="${key}" ${state.settings.notifications?.[key] !== false ? 'checked' : ''}></label>`).join('')}
+      <div class="vc-section-head" style="margin-top:16px"><h2 style="font-size:13px">Account</h2></div>
+      <div class="vc-list"><a class="vc-result" href="account.html"><span class="vc-ico-slot">${ic('user')}</span><span><b>Profile and account</b><small>Name, photo and account details</small></span></a><a class="vc-result" href="app.html"><span class="vc-ico-slot">${ic('chat')}</span><span><b>Back to Viora AI</b><small>Chat with the main assistant</small></span></a></div>
+      <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" id="sign-out">${ic('logout')} Sign out</button><button type="button" class="vc-btn primary" data-close-modal>Done</button></div>`
+  });
+  const presence = card.querySelector('#presence-select');
+  presence.onchange = async () => {
+    try { await api('/settings', { method: 'PATCH', body: { presence: presence.value } }); if (state.me) state.me.status = presence.value; toast('Status updated.'); }
+    catch (e) { toast(e.message, true); }
+  };
+  card.querySelector('#sign-out').onclick = () => { try { localStorage.removeItem('viora_session'); } catch {} location.href = 'login.html'; };
+  return card;
+}
+function openCommunityPreview(item) {
+  const card = openModal({
+    title: item.name, subtitle: item.memberCount + ' members · ' + titleCase(item.visibility),
+    html: `<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:12px">${avatar({ name: item.name, avatar: item.iconUrl }, 'xl')}<p class="vc-small vc-muted" style="line-height:1.6">${esc(item.description || 'A community on Viora.')}</p></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Close</button><button type="button" class="vc-btn primary" id="preview-join">${item.joined ? 'Open community' : item.visibility === 'private' ? 'Enter invitation' : 'Join community'}</button></div>`
+  });
+  card.querySelector('#preview-join').onclick = async () => {
+    if (item.joined) { closeModal(); return openCommunity(item.id); }
+    if (item.visibility === 'private') { closeModal(); return openJoinPrivate(item.id); }
+    closeModal(); await joinCommunity(item.id, 'public');
+  };
+}
+async function openJoinPrivate(id) {
+  const card = openModal({ title: 'Join a private community', subtitle: 'Enter the invitation code from a member.', html: `<form id="private-join-form"><div class="vc-field"><label for="private-code">Invitation code</label><input id="private-code" placeholder="Paste the code" required></div><div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-close-modal>Cancel</button><button type="submit" class="vc-btn primary">Join</button></div></form>` });
+  card.querySelector('#private-join-form').onsubmit = async event => {
+    event.preventDefault();
+    const code = card.querySelector('#private-code').value.trim();
+    try { await api(`/communities/${enc(id)}/join`, { method: 'POST', body: { code } }); closeModal(); await refresh(); toast('You joined the community.'); openCommunity(id); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+
+/* ---------- startup ---------- */
+function fillIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach(el => {
+    const name = el.dataset.icon;
+    if (name && !el.querySelector('svg')) el.insertAdjacentHTML('afterbegin', ic(name));
+    el.removeAttribute('data-icon');
+  });
+}
+function bindChrome() {
+  $('#rail-add').onclick = openCreateCommunity;
+  $('#rail-discover').onclick = openDiscover;
+  $('#rail-home').onclick = openHome;
+  $('#rail-friends').onclick = () => openFriends('all');
+  $('#rail-notifs').onclick = openNotifications;
+  $('#rail-reminders').onclick = openReminders;
+  $('#rail-settings').onclick = openSettings;
+  $('#side-close').onclick = closeSide;
+  $('#open-side').onclick = openSide;
+  $('#scrim').onclick = closeSide;
+  $('#side-actions').onclick = openSideActions;
+  $('#me-settings').onclick = openSettings;
+  $('#notif-btn').onclick = openNotifications;
+  $('#members-toggle').onclick = toggleMembers;
+  $('#members').addEventListener('click', () => {});
+  $('#lightbox').addEventListener('click', event => { if (event.target.id === 'lightbox' || event.target.closest('[data-close-lightbox]')) $('#lightbox').hidden = true; });
+  document.addEventListener('visibilitychange', () => {
+    if (!token) return;
+    api('/presence', { method: 'POST', body: { status: document.hidden ? 'away' : 'online' } }).catch(() => {});
+    if (!document.hidden && (!state.es || state.es.readyState === 2)) connectStream();
+  });
+  addEventListener('resize', () => { if (innerWidth > 1180) $('#app').classList.remove('members-on'); });
+}
+async function boot() {
+  if (!token) { $('#gate').hidden = false; return; }
+  $('#gate').hidden = true;
+  $('#app').hidden = false;
+  fillIcons();
+  bindChrome();
+  startLive();
+  const data = await refresh({ quiet: false });
+  if (!data) { toast('Viora Community could not load. Check your connection and try again.', true); return; }
+  const initial = parseHash();
+  if (initial.type === 'channel' && communityById(initial.communityId)) openChannel(initial.communityId, initial.channelId);
+  else if (initial.type === 'dm' && currentDM()) openDM(initial.dmId);
+  else openHome();
+  const invite = new URLSearchParams(location.search).get('invite');
+  if (invite) openJoinInvite(invite);
+  connectStream();
+}
+boot().catch(error => { console.error('Community failed to start', error); toast('Viora Community could not start. Please refresh the page.', true); });
+
+/* ---------- small helpers ---------- */
+const enc = encodeURIComponent;
+const initials = name => String(name || 'Viora').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'V';
+const palette = ['#7c3aed', '#db2777', '#0891b2', '#ea580c', '#16a34a', '#4f46e5', '#c026d3', '#0284c7'];
+const colorOf = value => palette[[...String(value || '')].reduce((n, c) => n + c.charCodeAt(0), 0) % palette.length];
+const fmtTime = value => { const d = new Date(value); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const fmtDate = value => { const d = new Date(value); return isNaN(d) ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); };
+const dayKey = value => { const d = new Date(value); return isNaN(d) ? '' : d.toDateString(); };
+const dayLabel = value => { const d = new Date(value); const today = new Date(), yesterday = new Date(Date.now() - 864e5); return d.toDateString() === today.toDateString() ? 'Today' : d.toDateString() === yesterday.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }); };
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' B';
+const titleCase = value => String(value || '').replace(/^./, c => c.toUpperCase());
+const timeAgo = value => { const ms = Date.now() - Date.parse(value); if (!Number.isFinite(ms) || ms < 0) return 'now'; const m = Math.floor(ms / 60e3); if (m < 1) return 'now'; if (m < 60) return m + 'm'; const h = Math.floor(m / 60); if (h < 24) return h + 'h'; const d = Math.floor(h / 24); return d < 7 ? d + 'd' : fmtDate(value); };
+
+function avatar(user, cls = '') {
+  const name = user?.name || 'Viora user';
+  const inner = user?.avatar ? `<img src="${esc(user.avatar)}" alt="" loading="lazy">` : esc(initials(name));
+  return `<span class="vc-avatar ${cls}" style="${user?.avatar ? '' : 'background:linear-gradient(145deg,' + colorOf(name) + ',' + colorOf(name + 'x') + ')'}" title="${esc(name)}">${inner}</span>`;
+}
+const statusDot = user => `<span class="vc-av-status ${user?.status || 'offline'}"></span>`;
+const statusLabel = user => user?.status === 'online' ? 'Online' : user?.status === 'away' ? 'Away' : 'Offline';
+const roleChip = role => `<span class="vc-role ${esc(role)}">${esc(titleCase(role))}</span>`;
+const iconBtn = (name, act, attrs = '', label = '') => `<button type="button" class="vc-icon" data-act="${act}" ${attrs} aria-label="${esc(label || name)}">${ic(name)}</button>`;
+
+function toast(message, bad = false) {
+  const box = $('#toast');
+  box.textContent = message;
+  box.classList.toggle('bad', bad);
+  box.hidden = !message;
+  clearTimeout(toast.timer);
+  if (message) toast.timer = setTimeout(() => { box.hidden = true; }, bad ? 6000 : 3800);
+}
+
+/* The only network helper. A 401 means the Viora session is gone, so the gate comes back. */
+async function api(path, { method = 'GET', body, signal } = {}) {
+  const res = await fetch(BASE + path, {
+    method, signal, cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + token, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    try { localStorage.removeItem('viora_session'); } catch {}
+    $('#app').hidden = true; $('#gate').hidden = false;
+    throw new Error('Please sign in again.');
+  }
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+
+/* ---------- generic modal ---------- */
+function closeModal() {
+  const root = $('#modal-root');
+  const fn = state.modalOnClose;
+  state.modalOnClose = null;
+  root.replaceChildren();
+  if (fn) fn(false);
+}
+function openModal({ title, subtitle = '', html = '', wide = false, onClose = null }) {
+  closeModal();
+  const quick = $('#quick-results'); if (quick) quick.hidden = true;
+  clearTimeout(quickTimer);
+  state.modalOnClose = onClose;
+  const wrap = document.createElement('div');
+  wrap.className = 'vc-modal';
+  wrap.innerHTML = `<div class="vc-modal-card ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="vc-modal-head"><div><h2>${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div><button type="button" class="vc-icon" data-close-modal aria-label="Close">${ic('close')}</button></div>
+    <div class="vc-modal-body">${html}</div></div>`;
+  wrap.addEventListener('click', event => { if (event.target === wrap || event.target.closest('[data-close-modal]')) closeModal(); });
+  $('#modal-root').append(wrap);
+  const first = wrap.querySelector('input:not([type=checkbox]):not([type=file]), textarea, select');
+  if (first) setTimeout(() => first.focus(), 40);
+  return wrap.querySelector('.vc-modal-card');
+}
+function confirmDialog(title, message, confirmLabel = 'Confirm', danger = true) {
+  return new Promise(resolve => {
+    let answered = false;
+    const card = openModal({
+      title,
+      html: `<p style="font-size:13.5px;color:var(--vc-muted);line-height:1.6">${esc(message)}</p>
+        <div class="vc-modal-actions"><button type="button" class="vc-btn ghost" data-cancel>Cancel</button><button type="button" class="vc-btn ${danger ? 'danger' : 'primary'}" data-confirm>${esc(confirmLabel)}</button></div>`,
+      onClose: () => { if (!answered) resolve(false); }
+    });
+    card.querySelector('[data-cancel]').onclick = () => { answered = true; closeModal(); resolve(false); };
+    card.querySelector('[data-confirm]').onclick = () => { answered = true; closeModal(); resolve(true); };
+  });
+}
+function lightbox(url) { $('#lightbox-img').src = url; $('#lightbox').hidden = false; }
+
+/* ---------- data helpers ---------- */
+const currentCommunity = () => state.communities.find(c => c.id === state.view.communityId) || null;
+const currentChannel = () => currentCommunity()?.channels.find(c => c.id === state.view.channelId) || null;
+const currentDM = () => state.dms.find(d => d.id === state.view.dmId) || null;
+const isChat = () => state.view.type === 'channel' || state.view.type === 'dm';
+const myRole = () => currentCommunity()?.role || '';
+const canManage = () => ['owner', 'admin'].includes(myRole());
+const canModerate = () => ['owner', 'admin', 'moderator'].includes(myRole());
+const communityById = id => state.communities.find(c => c.id === id) || null;
+const friendById = id => state.friends.find(f => f.id === id) || null;
+const userById = id => friendById(id) || state.memberList.find(m => m.id === id) || state.friendResults.find(u => u.id === id) || state.requests.incoming.find(u => u.id === id) || state.requests.outgoing.find(u => u.id === id) || null;
+const totalUnread = () => state.communities.reduce((n, c) => n + (c.channels || []).reduce((m, ch) => m + (ch.unread || 0), 0), 0) + state.dms.reduce((n, d) => n + (d.unread || 0), 0);
+const scopeOfView = () => state.view.type === 'channel' ? { scopeType: 'channel', scopeId: state.view.channelId } : state.view.type === 'dm' ? { scopeType: 'dm', scopeId: state.view.dmId } : null;
+
+function applyBootstrap(data) {
+  state.me = data.me || state.me;
+  state.communities = Array.isArray(data.communities) ? data.communities : [];
+  state.dms = Array.isArray(data.dms) ? data.dms : [];
+  state.friends = Array.isArray(data.friends) ? data.friends : [];
+  state.requests = data.requests || { incoming: [], outgoing: [] };
+  state.blocked = data.blocked || [];
+  state.notifications = data.notifications || { items: [], unread: 0 };
+  state.reminders = data.reminders || [];
+  state.discover = data.discover || [];
+  state.settings = { ...(state.me?.settings || {}), notifications: { ...(state.me?.settings?.notifications || {}) } };
+  state.capabilities = data.capabilities || {};
+  if (state.view.type === 'channel') {
+    const c = communityById(state.view.communityId);
+    const ch = c?.channels.find(x => x.id === state.view.channelId);
+    if (!ch) state.view = { type: 'home' };
+    else state.channel = ch;
+  }
+  if (state.view.type === 'dm' && !currentDM()) state.view = { type: 'home' };
+  if (state.me) { $('#me-name').textContent = state.me.name; $('#me-status').textContent = statusLabel(state.me); $('#me-avatar').outerHTML = avatar(state.me, 'sm').replace('class="vc-avatar sm"', 'class="vc-avatar sm" id="me-avatar"'); }
+  renderBadges();
+}
+
+async function refresh({ quiet = true } = {}) {
+  try {
+    const data = await api('/bootstrap');
+    applyBootstrap(data);
+    if (state.view.type === 'channel') await loadCommunityDetails(state.view.communityId, true);
+    renderShell();
+    if (isChat()) { paintMessages(); updateComposerState(); } else renderView();
+    return data;
+  } catch (e) {
+    if (!quiet) toast(e.message, true);
+    return null;
+  }
+}
+
+function scheduleRefresh(ms = 1200) {
+  clearTimeout(state.refreshTimer);
+  state.refreshTimer = setTimeout(() => refresh(), ms);
+}
+
+/* ---------- shell rendering ---------- */
+function renderBadges() {
+  const count = (state.notifications.unread || 0) + (state.requests.incoming || []).length;
+  const dot = $('#notif-dot'), rail = $('#rail-badge');
+  if (dot) dot.hidden = count < 1;
+  if (rail) { rail.hidden = count < 1; rail.textContent = count > 9 ? '9+' : String(count); }
+}
+function renderRail() {
+  const list = $('#rail-list');
+  if (!list) return;
+  list.innerHTML = state.communities.map(c => {
+    const unread = (c.channels || []).reduce((n, ch) => n + (ch.unread || 0), 0);
+    const active = state.view.type === 'channel' && state.view.communityId === c.id;
+    const face = c.iconUrl ? `<img src="${esc(c.iconUrl)}" alt="">` : esc(initials(c.name));
+    return `<button type="button" class="vc-rail-item ${active ? 'on' : ''}" data-act="open-community" data-id="${esc(c.id)}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${face}${unread ? `<span class="vc-badge">${unread > 9 ? '9+' : unread}</span>` : ''}</button>`;
+  }).join('');
+  $('#rail-home').classList.toggle('on', ['home', 'friends', 'discover', 'reminders'].includes(state.view.type));
+  $('#rail-friends').classList.toggle('on', state.view.type === 'friends');
+  $('#rail-reminders').classList.toggle('on', state.view.type === 'reminders');
+}
+function renderShell() {
+  renderRail(); renderTop(); renderMembers(); renderSidebar(); renderBadges();
+}
+
+function renderTop() {
+  const title = $('#view-title'), sub = $('#view-sub');
+  if (state.view.type === 'channel') {
+    const c = currentCommunity(), ch = currentChannel();
+    title.textContent = ch ? '#' + ch.name : 'Channel';
+    sub.textContent = c ? c.name + (ch?.type === 'private' ? ' · private channel' : ch?.type === 'announcement' ? ' · announcements' : '') : '';
+  } else if (state.view.type === 'dm') {
+    const dm = currentDM();
+    title.textContent = dm?.name || 'Conversation';
+    sub.textContent = dm ? (dm.type === 'group' ? dm.members.length + ' people' : statusLabel(dm.members.find(m => m.id !== state.me?.id))) : '';
+  } else {
+    const labels = { home: ['Home', 'Your communities and conversations'], friends: ['Friends', 'People you know on Viora'], discover: ['Discover', 'Find a community to join'], reminders: ['Reminders', 'Private reminders from Viora AI'] };
+    const pair = labels[state.view.type] || labels.home;
+    title.textContent = pair[0]; sub.textContent = pair[1];
+  }
+  $('#members-toggle')?.classList.toggle('on', state.view.type === 'channel');
+  document.title = title.textContent + ' — Viora Community';
+}
+
+function renderSidebar() {
+  const scroll = $('#side-scroll'), title = $('#side-title');
+  if (!scroll) return;
+  if (state.view.type === 'channel') {
+    const c = currentCommunity();
+    if (!c) { scroll.innerHTML = ''; return; }
+    title.textContent = c.name;
+    const group = (label, type) => {
+      const list = c.channels.filter(ch => ch.type === type);
+      if (!list.length) return '';
+      return `<div class="vc-side-section">${esc(label)}${canManage() && type === 'text' ? `<button type="button" data-act="new-channel" aria-label="Create channel">${ic('plus')}</button>` : ''}</div>` + list.map(ch => `<button type="button" class="vc-chan ${state.view.channelId === ch.id ? 'on' : ''}" data-act="open-channel" data-id="${esc(ch.id)}">
+        <span class="vc-ico-slot">${ic(ch.type === 'announcement' ? 'bolt' : ch.type === 'private' ? 'lock' : 'chat')}</span>
+        <span class="vc-chan-name">${esc(ch.name)}</span>${ch.unread ? `<span class="vc-badge">${ch.unread > 9 ? '9+' : ch.unread}</span>` : ''}
+      </button>`).join('');
+    };
+    scroll.innerHTML = group('Text channels', 'text') + group('Announcements', 'announcement') + group('Private channels', 'private') +
+      `<div class="vc-side-cta"><button type="button" class="vc-btn sm ghost" style="flex:1" data-act="invite">${ic('plus')} Invite</button>${canManage() ? `<button type="button" class="vc-btn sm ghost" data-act="community-settings" aria-label="Community settings">${ic('gear')}</button>` : ''}</div>
+      <div class="vc-side-section">${esc(c.name)}</div>
+      <div class="vc-mini">
+        <button type="button" data-act="open-friends">${ic('user')} Friends${state.requests.incoming.length ? `<span class="vc-badge" style="margin-left:auto">${state.requests.incoming.length}</span>` : ''}</button>
+        <button type="button" data-act="open-reminders">${ic('clock')} Reminders${state.reminders.length ? `<span class="vc-chip purple" style="margin-left:auto">${state.reminders.length}</span>` : ''}</button>
+        ${myRole() === 'owner' ? `<button type="button" data-act="community-settings">${ic('gear')} Manage community</button>` : `<button type="button" data-act="leave-community">${ic('logout')} Leave community</button>`}
+      </div>
+      ${state.communities.filter(x => x.id !== c.id).length ? `<div class="vc-side-section">Other communities</div><div class="vc-mini">${state.communities.filter(x => x.id !== c.id).map(x => `<button type="button" data-act="open-community" data-id="${esc(x.id)}">${avatar({ name: x.name, avatar: x.iconUrl }, 'sm')}${esc(x.name)}</button>`).join('')}</div>` : ''}`;
+    return;
+  }
+  if (state.view.type === 'dm') {
+    const dm = currentDM();
+    title.textContent = dm?.name || 'Conversation';
+    scroll.innerHTML = (dm ? `<div class="vc-side-section">Conversation</div>
+      <div class="vc-list">${dm.members.map(m => `<button type="button" class="vc-member" data-act="profile" data-id="${esc(m.id)}"><span class="vc-av-wrap">${avatar(m, 'sm')}${statusDot(m)}</span><span class="vc-member-copy"><b>${esc(m.name)}</b><small>${esc(statusLabel(m))}${m.id === state.me?.id ? ' · you' : ''}</small></span></button>`).join('')}</div>
+      ${dm.type === 'group' ? `<div class="vc-side-cta"><button type="button" class="vc-btn sm ghost" style="flex:1" data-act="add-dm-member">${ic('plus')} Add people</button></div>` : ''}
+      <div class="vc-side-section">Recent conversations</div>${dmList(state.dms.filter(x => x.id !== dm.id))}` : '');
+    return;
+  }
+  title.textContent = 'Viora Community';
+  scroll.innerHTML = `<div class="vc-side-section">Messages<button type="button" data-act="group-chat" aria-label="New group chat">${ic('plus')}</button></div>
+    ${state.dms.length ? dmList(state.dms) : `<div class="vc-side-empty">No conversations yet. Say hello to a friend.</div>`}
+    <div class="vc-side-section">Communities<button type="button" data-act="create-community" aria-label="Create community">${ic('plus')}</button></div>
+    ${state.communities.length ? state.communities.map(c => `<button type="button" class="vc-dm" data-act="open-community" data-id="${esc(c.id)}">${avatar({ name: c.name, avatar: c.iconUrl }, 'sm')}<span class="vc-dm-copy"><b>${esc(c.name)}</b><small>${c.memberCount} member${c.memberCount === 1 ? '' : 's'}</small></span></button>`).join('') : `<div class="vc-side-empty">Create a community or join one.</div>`}
+    <div class="vc-mini">
+      <button type="button" data-act="open-discover">${ic('globe')} Discover communities</button>
+      <button type="button" data-act="open-friends">${ic('user')} Friends${state.requests.incoming.length ? `<span class="vc-badge" style="margin-left:auto">${state.requests.incoming.length}</span>` : ''}</button>
+      <button type="button" data-act="open-reminders">${ic('clock')} Reminders${state.reminders.length ? `<span class="vc-chip purple" style="margin-left:auto">${state.reminders.length}</span>` : ''}</button>
+    </div>`;
+}
+function dmList(list) {
+  return list.map(d => `<button type="button" class="vc-dm ${state.view.type === 'dm' && state.view.dmId === d.id ? 'on' : ''}" data-act="open-dm" data-id="${esc(d.id)}">${avatar({ name: d.name, avatar: d.avatar }, 'sm')}<span class="vc-dm-copy"><b>${esc(d.name)}</b><small>${esc(d.last ? (d.last.ai ? 'Viora AI: ' : d.last.author ? d.last.author + ': ' : '') + d.last.content : 'No messages yet')}</small></span>${d.unread ? `<span class="vc-badge">${d.unread > 9 ? '9+' : d.unread}</span>` : ''}</button>`).join('');
+}
+
+function renderMembers() {
+  const panel = $('#members');
+  if (!panel) return;
+  if (state.view.type === 'channel') {
+    const c = currentCommunity();
+    if (!c) { panel.innerHTML = ''; return; }
+    const members = [...(state.communityDetails?.members || state.memberList || [])];
+    const rows = members.sort((a, b) => (a.status === 'online' ? 0 : 1) - (b.status === 'online' ? 0 : 1));
+    panel.innerHTML = `<h4>Members — ${members.length}</h4>${rows.map(m => `<button type="button" class="vc-member" data-act="profile" data-id="${esc(m.id)}"><span class="vc-av-wrap">${avatar(m, 'sm')}${statusDot(m)}</span><span class="vc-member-copy"><b>${esc(m.name)}</b><small>${esc(statusLabel(m))}</small></span>${roleChip(m.role)}</button>`).join('') || `<div class="vc-side-empty">Members load with the community.</div>`}
+      ${canManage() ? `<div class="vc-member-actions"><button type="button" class="vc-btn sm ghost" data-act="invite">${ic('plus')} Invite people</button><button type="button" class="vc-btn sm ghost" data-act="community-settings">${ic('gear')} Manage community</button></div>` : ''}`;
+    return;
+  }
+  if (state.view.type === 'dm') {
+    const dm = currentDM();
+    panel.innerHTML = dm ? `<h4>Members — ${dm.members.length}</h4>${dm.members.map(m => `<button type="button" class="vc-member" data-act="profile" data-id="${esc(m.id)}"><span class="vc-av-wrap">${avatar(m, 'sm')}${statusDot(m)}</span><span class="vc-member-copy"><b>${esc(m.name)}</b><small>${esc(statusLabel(m))}</small></span></button>`).join('')}${dm.type === 'group' ? `<div class="vc-member-actions"><button type="button" class="vc-btn sm ghost" data-act="add-dm-member">${ic('plus')} Add people</button></div>` : ''}` : '';
+    return;
+  }
+  const online = state.friends.filter(f => f.status !== 'offline');
+  panel.innerHTML = `<h4>Friends — ${state.friends.length}</h4>${state.friends.slice(0, 25).map(f => `<button type="button" class="vc-member" data-act="profile" data-id="${esc(f.id)}"><span class="vc-av-wrap">${avatar(f, 'sm')}${statusDot(f)}</span><span class="vc-member-copy"><b>${esc(f.name)}</b><small>${esc(statusLabel(f))}</small></span></button>`).join('') || `<div class="vc-side-empty">Add friends to see them here.</div>`}
+    <div class="vc-member-actions"><button type="button" class="vc-btn sm ghost" data-act="open-friends">${ic('user')} All friends</button></div>${online.length ? '' : ''}`;
+}
+
+/* ---------- main view ---------- */
+function renderView() {
+  const view = $('#view');
+  if (!view) return;
+  if (state.view.type === 'channel' || state.view.type === 'dm') { renderChat(); return; }
+  if (state.view.type === 'friends') { view.innerHTML = renderFriends(); return; }
+  if (state.view.type === 'discover') { view.innerHTML = renderDiscover(); return; }
+  if (state.view.type === 'reminders') { view.innerHTML = renderReminders(); return; }
+  view.innerHTML = renderHome();
+}
+function renderHome() {
+  const name = state.me?.name?.split(/\s+/)[0] || 'there';
+  const online = state.friends.filter(f => f.status === 'online');
+  const recent = state.dms.slice(0, 5);
+  const firstCommunity = state.communities.find(c => c.channels.length);
+  const openFirst = firstCommunity ? `<button type="button" class="vc-btn" data-act="open-community" data-id="${esc(firstCommunity.id)}">${ic('chat')} Open a chat</button>` : '';
+  return `<section class="vc-page">
+    <div class="vc-hero"><div><span class="vc-chip purple">${ic('sparkle')} Viora Community</span><h1>Welcome back, ${esc(name)}.</h1><p>Communities, friends and Viora AI in one calm place. Start a conversation, build a space, or ask Viora for help without leaving the chat.</p></div>
+      <div class="vc-hero-actions"><button type="button" class="vc-btn primary" data-act="create-community">${ic('plus')} Create community</button><button type="button" class="vc-btn ghost" data-act="open-discover">${ic('globe')} Discover</button></div></div>
+    <div class="vc-grid">
+      <article class="vc-card"><div class="vc-card-head"><h3>${ic('user')} Friends</h3><button type="button" class="vc-link" data-act="open-friends">View all</button></div>
+        ${state.friends.length ? `<div class="vc-list">${state.friends.slice(0, 5).map(f => `<div class="vc-row"><span style="position:relative">${avatar(f, 'sm')}${statusDot(f)}</span><span class="vc-row-copy"><b>${esc(f.name)}</b><small>${esc(statusLabel(f))}</small></span>${f.status !== 'offline' ? `<button type="button" class="vc-btn sm ghost" data-act="friend-dm" data-id="${esc(f.id)}">Message</button>` : ''}</div>`).join('')}</div>` : `<div class="vc-empty"><b>No friends yet</b>Search for people you know and send a friend request.</div>`}
+        ${online.length ? `<div class="vc-count" style="margin-top:8px">${online.length} online now</div>` : ''}
+      </article>
+      <article class="vc-card"><div class="vc-card-head"><h3>${ic('chat')} Recent conversations</h3><button type="button" class="vc-link" data-act="group-chat">New group</button></div>
+        ${recent.length ? `<div class="vc-list">${recent.map(d => `<button type="button" class="vc-row" data-act="open-dm" data-id="${esc(d.id)}">${avatar({ name: d.name, avatar: d.avatar }, 'sm')}<span class="vc-row-copy"><b>${esc(d.name)}</b><small>${esc(d.last?.content || 'No messages yet')}</small></span>${d.unread ? `<span class="vc-badge">${d.unread > 9 ? '9+' : d.unread}</span>` : `<time class="vc-count">${d.last ? timeAgo(d.last.at) : ''}</time>`}</button>`).join('')}</div>` : `<div class="vc-empty"><b>Quiet for now</b>Message a friend or invite people into a group chat.</div>`}
+      </article>
+      <article class="vc-card"><div class="vc-card-head"><h3>${ic('layers')} Your communities</h3><button type="button" class="vc-link" data-act="create-community">New</button></div>
+        ${state.communities.length ? `<div class="vc-list">${state.communities.slice(0, 4).map(c => { const unread = (c.channels || []).reduce((n, ch) => n + (ch.unread || 0), 0); return `<button type="button" class="vc-row" data-act="open-community" data-id="${esc(c.id)}">${avatar({ name: c.name, avatar: c.iconUrl }, 'sm')}<span class="vc-row-copy"><b>${esc(c.name)}</b><small>${c.memberCount} members · ${esc(titleCase(c.role))}</small></span>${unread ? `<span class="vc-badge">${unread}</span>` : ''}</button>`; }).join('')}</div>` : `<div class="vc-empty"><b>No communities yet</b>Create your own space or join a public one.</div>`}
+      </article>
+      <article class="vc-card"><div class="vc-card-head"><h3>${ic('sparkle')} Viora AI</h3>${state.capabilities.ai ? `<span class="vc-chip ok">Ready</span>` : `<span class="vc-chip warn">Limited</span>`}</div>
+        <p class="vc-small vc-muted" style="line-height:1.55">Type <b>/Viora</b> inside any channel or direct message. Viora reads only when you mention it. Reminders stay private, and nothing is sent without confirmation.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="vc-pill">Reminders</span><span class="vc-pill">Checklists</span><span class="vc-pill">Research</span><span class="vc-pill">Meeting polls</span><span class="vc-pill">Answers</span></div>
+        <div style="margin-top:12px">${openFirst || `<button type="button" class="vc-btn sm ghost" data-act="create-community">${ic('plus')} Create a community to start</button>`}</div>
+      </article>
+    </div>
+    ${totalUnread() ? `<div class="vc-section"><div class="vc-card" style="display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:14px">${totalUnread()} unread message${totalUnread() === 1 ? '' : 's'}</b><p class="vc-small vc-muted">Pick up where you left off.</p></div><button type="button" class="vc-btn primary" data-act="open-unread">Open unread</button></div></div>` : ''}
+  </section>`;
+}
+
+function renderFriends() {
+  const tabs = [['all', 'All', state.friends.length], ['online', 'Online', state.friends.filter(f => f.status === 'online').length], ['pending', 'Pending', state.requests.incoming.length + state.requests.outgoing.length], ['add', 'Add friend', 0], ['blocked', 'Blocked', state.blocked.length]];
+  const list = state.friendTab === 'pending' ? `
+    <div class="vc-search-head">Incoming requests</div>${state.requests.incoming.length ? state.requests.incoming.map(u => `<div class="vc-row">${avatar(u, 'sm')}<span class="vc-row-copy"><b>${esc(u.name)}</b><small>Wants to be friends</small></span><button type="button" class="vc-btn sm primary" data-act="accept-request" data-id="${esc(u.id)}">Accept</button><button type="button" class="vc-btn sm ghost" data-act="decline-request" data-id="${esc(u.id)}">Decline</button></div>`).join('') : `<div class="vc-empty"><b>Nothing waiting</b>New requests will appear here.</div>`}
+    <div class="vc-search-head" style="margin-top:14px">Sent requests</div>${state.requests.outgoing.length ? state.requests.outgoing.map(u => `<div class="vc-row">${avatar(u, 'sm')}<span class="vc-row-copy"><b>${esc(u.name)}</b><small>Waiting for an answer</small></span><span class="vc-chip">Pending</span></div>`).join('') : `<div class="vc-empty">You have not sent a request that is waiting.</div>`}`
+    : state.friendTab === 'blocked' ? (state.blocked.length ? `<div class="vc-list">${state.blocked.map(id => `<div class="vc-row">${avatar({ name: 'Blocked user' })}<span class="vc-row-copy"><b>Blocked user</b><small>${esc(id.slice(0, 12))}…</small></span><button type="button" class="vc-btn sm ghost" data-act="unblock" data-id="${esc(id)}">Unblock</button></div>`).join('')}</div>` : `<div class="vc-empty"><b>No blocked users</b>People you block cannot message you or send requests.</div>`)
+    : state.friendTab === 'add' ? `<form class="vc-field" id="friend-search-form" style="grid-template-columns:1fr auto;display:flex;gap:8px;align-items:center"><input id="friend-search" type="search" placeholder="Search Viora by name" value="${esc(state.friendQuery || '')}" aria-label="Search Viora users"><button class="vc-btn primary" type="submit">Search</button></form><div id="friend-results">${renderFriendResults()}</div>`
+    : `<div class="vc-list">${state.friends.filter(f => state.friendTab !== 'online' || f.status === 'online').map(f => `<div class="vc-row"><span style="position:relative">${avatar(f, 'sm')}${statusDot(f)}</span><span class="vc-row-copy"><b>${esc(f.name)}</b><small>${esc(statusLabel(f))}</small></span>
+      <div class="vc-row-actions"><button type="button" class="vc-btn sm ghost" data-act="friend-dm" data-id="${esc(f.id)}">Message</button><button type="button" class="vc-icon" data-act="friend-menu" data-id="${esc(f.id)}" aria-label="Friend actions">${ic('more')}</button></div></div>`).join('') || `<div class="vc-empty"><b>${state.friendTab === 'online' ? 'Nobody is online' : 'No friends yet'}</b>Search for people you know, or invite someone from a community.</div>`}</div>`;
+  return `<section class="vc-page"><div class="vc-hero" style="padding:22px"><div><span class="vc-chip purple">${ic('user')} Friends</span><h1>People you know</h1><p>Send requests, see who is around and start a private conversation.</p></div><div class="vc-hero-actions"><button type="button" class="vc-btn" data-act="group-chat">${ic('plus')} New group chat</button><button type="button" class="vc-btn ghost" data-act="friend-tab" data-tab="add">${ic('search')} Add friend</button></div></div>
+    <div class="vc-tabs">${tabs.map(([id, label, n]) => `<button type="button" class="vc-tab ${state.friendTab === id ? 'on' : ''}" data-act="friend-tab" data-tab="${id}">${label}${n ? ` <span class="vc-count">${n}</span>` : ''}</button>`).join('')}</div>
+    <div class="vc-grid"><div class="vc-card">${list}</div><div class="vc-card"><div class="vc-card-head"><h3>Friends on Viora</h3></div><p class="vc-small vc-muted" style="line-height:1.6">Only friends can start a direct message with you. You can block anyone, and a blocked person cannot message you or send a new request.</p><div class="vc-member-actions"><button type="button" class="vc-btn sm ghost" data-act="open-discover">${ic('globe')} Find communities</button><button type="button" class="vc-btn sm ghost" data-act="open-reminders">${ic('clock')} Reminders</button></div></div></div>
+  </section>`;
+}
+function renderFriendResults() {
+  if (!state.friendResults.length) return state.friendQuery && state.friendQuery.length >= 2 ? `<div class="vc-empty">No people found for “${esc(state.friendQuery)}”.</div>` : `<div class="vc-empty">Type at least two letters of a name.</div>`;
+  return `<div class="vc-list">${state.friendResults.map(u => `<div class="vc-row"><span style="position:relative">${avatar(u, 'sm')}${statusDot(u)}</span><span class="vc-row-copy"><b>${esc(u.name)}</b><small>${esc(statusLabel(u))}${u.friend ? ' · friend' : u.incoming ? ' · sent you a request' : u.outgoing ? ' · request sent' : ''}</small></span>
+    ${u.friend ? `<button type="button" class="vc-btn sm ghost" data-act="friend-dm" data-id="${esc(u.id)}">Message</button>` : u.incoming ? `<button type="button" class="vc-btn sm primary" data-act="accept-request" data-id="${esc(u.id)}">Accept</button>` : u.outgoing ? `<span class="vc-chip">Pending</span>` : `<button type="button" class="vc-btn sm primary" data-act="add-friend" data-id="${esc(u.id)}">Add friend</button>`}
+    <button type="button" class="vc-icon" data-act="profile" data-id="${esc(u.id)}" aria-label="View profile">${ic('more')}</button></div>`).join('')}</div>`;
+}
+
+function renderDiscover() {
+  const list = state.discover;
+  return `<section class="vc-page"><div class="vc-hero" style="padding:22px"><div><span class="vc-chip purple">${ic('globe')} Discover</span><h1>Find your people</h1><p>Public communities are open to join. A private one needs an invitation code from a member.</p></div><div class="vc-hero-actions"><button type="button" class="vc-btn primary" data-act="create-community">${ic('plus')} Create community</button><button type="button" class="vc-btn ghost" data-act="open-home">${ic('home')} Home</button></div></div>
+    <form id="discover-form" class="vc-field" style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><input id="discover-q" type="search" placeholder="Search public communities" value="${esc(state.discoverQuery || '')}" aria-label="Search public communities"><button type="submit" class="vc-btn primary">${ic('search')} Search</button></form>
+    <div class="vc-grid wide">${list.length ? list.map(c => `<article class="vc-card"><div class="vc-community-card">${avatar({ name: c.name, avatar: c.iconUrl }, 'lg')}<div style="min-width:0;flex:1"><b>${esc(c.name)}</b><p>${esc(c.description || 'A community on Viora.')}</p><div class="vc-card-actions"><span class="vc-count">${c.memberCount} member${c.memberCount === 1 ? '' : 's'}</span><span class="vc-chip ${c.visibility === 'private' ? 'warn' : 'ok'}">${c.visibility === 'private' ? 'Private' : 'Public'}</span>${c.joined ? `<button type="button" class="vc-btn sm" data-act="open-community" data-id="${esc(c.id)}">Open</button>` : `<button type="button" class="vc-btn sm primary" data-act="join-community" data-id="${esc(c.id)}" data-visibility="${esc(c.visibility)}">Join</button>`}</div></div></div></article>`).join('') : `<div class="vc-empty" style="grid-column:1/-1"><b>No public communities found</b>Try a different search, create your own, or join with an invitation code.</div>`}</div>
+    ${state.capabilities.ai ? `<div class="vc-card" style="margin-top:16px;display:flex;gap:12px;align-items:flex-start"><span class="vc-chip purple">${ic('sparkle')} Viora AI</span><p class="vc-small vc-muted" style="line-height:1.6">Every community can use Viora inside its channels. Type <b>/Viora</b> to make a checklist, plan a meeting, research a topic or set a private reminder.</p></div>` : ''}
+  </section>`;
+}
+
+function renderReminders() {
+  return `<section class="vc-page"><div class="vc-hero" style="padding:22px"><div><span class="vc-chip purple">${ic('clock')} Private</span><h1>Reminders</h1><p>Only you can see these. Viora sends the reminder here and in a private notification.</p></div><div class="vc-hero-actions"><button type="button" class="vc-btn primary" data-act="reminder-help">${ic('plus')} Make a reminder</button></div></div>
+    <div class="vc-card">${state.reminders.length ? `<div class="vc-list">${state.reminders.map(r => `<div class="vc-row"><span class="vc-ico-slot" style="width:34px;height:34px;border-radius:10px;background:#221837;color:#c084fc;display:grid;place-items:center">${ic('clock')}</span><span class="vc-row-copy"><b>${esc(r.text)}</b><small>${esc(new Date(r.dueAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.firedAt ? ' · sent' : ''}</small></span><button type="button" class="vc-btn sm ghost" data-act="done-reminder" data-id="${esc(r.id)}">Done</button></div>`).join('')}</div>` : `<div class="vc-empty"><b>No reminders waiting</b>Inside a channel or direct message, type <b>/Viora Remind me tomorrow to …</b></div>`}</div>
+  </section>`;
+}
