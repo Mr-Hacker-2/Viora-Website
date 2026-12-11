@@ -56,5 +56,5 @@ test('the chat app mounts the ring, sends a per-message credit id and explains a
   assert.match(html, /assets\/x\/credits\.css/);
   assert.match(html, /initCredits\(\{ api: API, token: S\.token/);
   assert.match(html, /creditRequestId, context:/);
-  assert.match(html, /r\.status === 402 && window\.VioraCredits/);
+  assert.match(html, /if \(r\.status === 402\) \{[\s\S]{0,320}?VioraCreditSmash\?\.play[\s\S]{0,320}?VioraCredits\.outOfCreditsMessage/);
 });

@@ -1,0 +1,487 @@
+/* Viora out-of-credits scene. The module owns the DOM; these rules only style it.
+   Everything uses the app theme vars so light and dark both read cleanly. */
+
+.vsmash {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--paper, #f6f2ff);
+  font-family: var(--sans, system-ui, sans-serif);
+  isolation: isolate;
+}
+.vsmash[data-card="true"] {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--ink, #0d0818) 42%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.vsmash-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.vsmash[data-reduced="true"] .vsmash-scene { display: none; }
+.vsmash[data-reduced="true"] .vsmash-card { animation: none; }
+.viora-no-motion .vsmash-card { animation: none; }
+
+.vsmash-glow {
+  position: fixed;
+  left: var(--vsmash-cx, 50%);
+  top: calc(var(--vsmash-top, 80vh) - 40px);
+  width: min(560px, 90vw);
+  height: min(360px, 46vh);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--accent, #8b6bff) 18%, transparent), transparent 68%);
+  filter: blur(16px);
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+.vsmash.is-live .vsmash-glow { opacity: 1; }
+.vsmash[data-card="true"] .vsmash-glow { opacity: 0; }
+
+.vsmash-actor {
+  position: fixed;
+  left: var(--vsmash-cx, 50%);
+  top: var(--vsmash-actor-top, 60vh);
+  width: var(--vsmash-actor-w, 224px);
+  height: var(--vsmash-actor-h, 222px);
+  z-index: 3;
+  opacity: 0;
+  transform: translate(-50%, 135%) scale(.72) rotate(-5deg);
+  transform-origin: 50% 100%;
+  transition: transform .62s cubic-bezier(.17,.9,.26,1.15), opacity .2s ease;
+  will-change: transform, opacity;
+}
+.vsmash-actor:before {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 2%;
+  height: 15%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--accent, #8b6bff) 35%, transparent), transparent 70%);
+  filter: blur(8px);
+  opacity: .7;
+  z-index: -1;
+}
+.vsmash.is-live[data-phase="jump"] .vsmash-actor,
+.vsmash.is-live[data-phase="hammer"] .vsmash-actor,
+.vsmash.is-live[data-phase="impact"] .vsmash-actor,
+.vsmash.is-live[data-phase="sorry"] .vsmash-actor {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1) rotate(0);
+}
+.vsmash[data-phase="hammer"] .vsmash-actor {
+  transform: translate(-50%, -3px) scale(1.02) rotate(-2deg);
+}
+.vsmash[data-phase="impact"] .vsmash-actor {
+  transform: translate(-50%, 5px) scale(.985) rotate(3deg);
+}
+.vsmash[data-phase="sorry"] .vsmash-actor {
+  transform: translate(-50%, 2px) scale(.98) rotate(-3deg);
+}
+.vsmash[data-phase="escape"] .vsmash-actor {
+  opacity: 0;
+  transform: translate(calc(-50% + 150px), -34px) scale(.8) rotate(11deg);
+  transition: transform .58s cubic-bezier(.5,-.15,.8,.4), opacity .48s ease .08s;
+}
+
+.vsmash-char {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.vsmash-char .vchar3d,
+.vsmash-char .vchar-svg,
+.vsmash-char .vsmash-portrait {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+.vsmash-char .vchar3d canvas { width: 100% !important; height: 100% !important; }
+.vsmash-char .vchar3d-hint { display: none; }
+.vsmash-missing {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 34%;
+  background: var(--raised, #211a31);
+  color: var(--muted, #a79ec0);
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.vsmash-hammer {
+  position: absolute;
+  right: -6px;
+  top: 42px;
+  width: 96px;
+  height: 126px;
+  opacity: 0;
+  transform: translate(18px, 48px) rotate(-38deg) scale(.68);
+  transform-origin: 30% 88%;
+  transition: transform .4s cubic-bezier(.18,.9,.26,1.12), opacity .1s ease;
+  z-index: 4;
+}
+.vsmash[data-phase="hammer"] .vsmash-hammer {
+  opacity: 1;
+  transform: translate(4px, 8px) rotate(-58deg) scale(1);
+}
+.vsmash[data-phase="impact"] .vsmash-hammer {
+  opacity: 1;
+  transform: translate(38px, 96px) rotate(48deg) scale(1.06);
+  transition-duration: .11s;
+  transition-timing-function: cubic-bezier(.7,0,1,.6);
+}
+.vsmash[data-phase="sorry"] .vsmash-hammer,
+.vsmash[data-phase="escape"] .vsmash-hammer {
+  opacity: 0;
+  transform: translate(10px, 142px) rotate(76deg) scale(.9);
+  transition: transform .3s ease-in, opacity .16s ease;
+}
+
+.vsmash-handle {
+  position: absolute;
+  left: 39px;
+  top: 28px;
+  width: 14px;
+  height: 94px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, #6f4a2b 0%, #c28a54 36%, #f3c590 50%, #9c693c 72%, #5a371f 100%);
+  border: 1px solid #3d2414;
+  box-shadow: inset 0 2px 2px #fff5, 0 4px 8px #0005;
+}
+.vsmash-handle:after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  width: 4px;
+  height: 22px;
+  border-radius: 3px;
+  background: #2b1a0e88;
+}
+.vsmash-head {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 92px;
+  height: 47px;
+  border-radius: 15px;
+  border: 1px solid #eef2ff88;
+  background:
+    linear-gradient(145deg, #eef2fa 0%, #b8c0d1 28%, #737d92 58%, #3d4658 100%);
+  box-shadow:
+    inset 0 2px 3px #fff9,
+    inset 0 -4px 6px #0008,
+    0 6px 12px #0006;
+  transform: rotate(-2deg);
+}
+.vsmash-head:before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  top: 20px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent, #8b6bff), color-mix(in srgb, var(--accent, #8b6bff) 42%, #fff));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #8b6bff) 70%, transparent);
+  opacity: .85;
+}
+.vsmash-head:after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 7px;
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: #fff8;
+  transform: rotate(-8deg);
+}
+
+.vsmash-cracks {
+  position: fixed;
+  left: var(--vsmash-inner-left, 10vw);
+  top: var(--vsmash-inner-top, 86vh);
+  width: var(--vsmash-inner-w, 80vw);
+  height: var(--vsmash-inner-h, 10vh);
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.vsmash-cracks.is-hit { opacity: 1; }
+.vsmash-cracks svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.vsmash-cracks path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent, #8b6bff) 72%, #fff);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent, #8b6bff) 80%, transparent));
+}
+.vsmash-cracks.is-hit path { animation: vsmash-crack .24s ease-out forwards; }
+.vsmash-cracks.is-hit path:nth-child(2) { animation-delay: .025s; }
+.vsmash-cracks.is-hit path:nth-child(3) { animation-delay: .04s; }
+.vsmash-cracks.is-hit path:nth-child(4) { animation-delay: .055s; }
+.vsmash-cracks.is-hit path:nth-child(5) { animation-delay: .07s; }
+.vsmash-cracks.is-hit path:nth-child(6) { animation-delay: .08s; }
+
+.vsmash-shards {
+  position: fixed;
+  left: var(--vsmash-inner-left, 10vw);
+  top: var(--vsmash-inner-top, 86vh);
+  width: var(--vsmash-inner-w, 80vw);
+  height: var(--vsmash-inner-h, 10vh);
+  z-index: 3;
+  pointer-events: none;
+}
+.vsmash-shard {
+  position: absolute;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--line, #34294a) 80%, transparent);
+  border-radius: 7px;
+  box-shadow: 0 3px 10px #0004, inset 0 1px 0 #fff1;
+  opacity: 0;
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+.vsmash-shards.is-burst .vsmash-shard {
+  animation: vsmash-shard .9s cubic-bezier(.17,.82,.28,1) var(--delay, 0s) forwards;
+}
+
+.vsmash-impact {
+  position: fixed;
+  left: var(--vsmash-cx, 50%);
+  top: var(--vsmash-impact-y, 90vh);
+  width: 1px;
+  height: 1px;
+  z-index: 5;
+  pointer-events: none;
+}
+.vsmash-flash,
+.vsmash-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  margin: -16px;
+  border-radius: 50%;
+  opacity: 0;
+}
+.vsmash-flash {
+  background: radial-gradient(circle, #fff 0%, color-mix(in srgb, var(--accent, #8b6bff) 58%, #fff) 35%, transparent 72%);
+  filter: blur(2px);
+}
+.vsmash-ring {
+  border: 3px solid color-mix(in srgb, var(--accent, #8b6bff) 80%, #fff);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent, #8b6bff) 65%, transparent);
+}
+.vsmash-impact.is-live .vsmash-flash { animation: vsmash-flash .34s ease-out forwards; }
+.vsmash-impact.is-live .vsmash-ring { animation: vsmash-ring .52s cubic-bezier(.15,.75,.25,1) forwards; }
+.vsmash-particles { position: absolute; left: 0; top: 0; }
+.vsmash-particle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s, 5px);
+  height: var(--s, 5px);
+  border-radius: 2px;
+  opacity: 0;
+  transform: translate(0, 0) scale(.4);
+  will-change: transform, opacity;
+}
+.vsmash-impact.is-live .vsmash-particle {
+  animation: vsmash-particle .7s cubic-bezier(.16,.75,.28,1) var(--delay, 0s) forwards;
+}
+
+/* The real composer is hidden only while its pieces fly. The form and input stay in the DOM. */
+#composer .composer-inner.vsmash-hit {
+  opacity: 0 !important;
+  transform: scale(.97) !important;
+  filter: blur(2px) !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+#sh-center.vsmash-shake { animation: vsmash-shake .34s cubic-bezier(.36,.07,.19,.97) both; }
+
+/* Final card */
+.vsmash-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 10;
+  width: min(432px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 28px 26px 24px;
+  border: 1px solid color-mix(in srgb, var(--accent, #8b6bff) 30%, var(--line, #34294a));
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent, #8b6bff) 16%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--ink-2, #171121) 92%, var(--accent, #8b6bff)), var(--ink-2, #171121));
+  color: var(--paper, #f6f2ff);
+  box-shadow:
+    0 30px 90px color-mix(in srgb, #000 44%, transparent),
+    0 0 0 1px color-mix(in srgb, #fff 4%, transparent) inset,
+    0 0 60px -18px color-mix(in srgb, var(--accent, #8b6bff) 55%, transparent);
+  text-align: center;
+  outline: none;
+  animation: vsmash-card-in .44s cubic-bezier(.17,.9,.26,1.12) both;
+}
+.vsmash-card[hidden] { display: none; }
+.vsmash-card:focus-visible { outline: 2px solid var(--accent, #8b6bff); outline-offset: 4px; }
+.vsmash-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--line, #34294a) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--raised, #211a31) 72%, transparent);
+  color: var(--muted, #a79ec0);
+  cursor: pointer;
+  transition: color .16s, background .16s, border-color .16s;
+}
+.vsmash-x:hover { color: var(--paper, #f6f2ff); background: var(--raised, #211a31); border-color: color-mix(in srgb, var(--accent, #8b6bff) 40%, var(--line, #34294a)); }
+.vsmash-x svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.vsmash-card-char {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 28px;
+  background:
+    radial-gradient(70% 70% at 50% 34%, color-mix(in srgb, var(--accent, #8b6bff) 30%, transparent), transparent 74%),
+    color-mix(in srgb, var(--accent, #8b6bff) 8%, var(--raised, #211a31));
+  border: 1px solid color-mix(in srgb, var(--accent, #8b6bff) 20%, var(--line, #34294a));
+  box-shadow: 0 10px 24px color-mix(in srgb, #000 18%, transparent);
+  overflow: hidden;
+}
+.vsmash-card-char .vsmash-portrait,
+.vsmash-card-char .vchar-svg,
+.vsmash-card-char img,
+.vsmash-card-char svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vsmash-kicker {
+  margin: 0 0 5px;
+  color: color-mix(in srgb, var(--accent, #8b6bff) 78%, var(--paper, #f6f2ff));
+  font: 700 10px/1 var(--sans, system-ui, sans-serif);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.vsmash-card h2 {
+  margin: 0;
+  color: var(--paper, #f6f2ff);
+  font: 750 clamp(23px, 4.4vw, 28px)/1.12 var(--sans, system-ui, sans-serif);
+  letter-spacing: -.04em;
+}
+.vsmash-copy {
+  margin: 10px auto 20px;
+  max-width: 34ch;
+  color: var(--muted, #a79ec0);
+  font: 400 14px/1.55 var(--sans, system-ui, sans-serif);
+}
+.vsmash-actions { display: grid; gap: 8px; }
+.vsmash-plans,
+.vsmash-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 12px;
+  font: 650 13.5px/1 var(--sans, system-ui, sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .16s, filter .16s, background .16s, border-color .16s;
+}
+.vsmash-plans {
+  border: 0;
+  background: linear-gradient(135deg, var(--accent, #8b6bff), color-mix(in srgb, var(--accent, #8b6bff) 55%, #ff7eb6));
+  color: var(--on-accent, #fff);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent, #8b6bff) 28%, transparent);
+}
+.vsmash-plans:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.vsmash-later {
+  border: 1px solid color-mix(in srgb, var(--line, #34294a) 82%, transparent);
+  background: color-mix(in srgb, var(--raised, #211a31) 44%, transparent);
+  color: var(--muted, #a79ec0);
+}
+.vsmash-later:hover { color: var(--paper, #f6f2ff); background: var(--raised, #211a31); border-color: color-mix(in srgb, var(--accent, #8b6bff) 32%, var(--line, #34294a)); }
+
+@keyframes vsmash-card-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes vsmash-crack {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes vsmash-shard {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.9); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 90px)) rotate(var(--rot, 40deg)) scale(.45); }
+}
+@keyframes vsmash-flash {
+  0% { opacity: 0; transform: scale(.3); }
+  24% { opacity: 1; transform: scale(2.2); }
+  100% { opacity: 0; transform: scale(3.6); }
+}
+@keyframes vsmash-ring {
+  0% { opacity: 0; transform: scale(.35); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: scale(5.2); border-width: 1px; }
+}
+@keyframes vsmash-particle {
+  0% { opacity: 0; transform: translate(0, 0) scale(.35); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx, 30px), var(--ty, 60px)) scale(.2); }
+}
+@keyframes vsmash-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-5px, 3px, 0) rotate(-.2deg); }
+  30% { transform: translate3d(5px, -2px, 0) rotate(.2deg); }
+  45% { transform: translate3d(-3px, 2px, 0); }
+  60% { transform: translate3d(3px, -1px, 0); }
+  75% { transform: translate3d(-1px, 1px, 0); }
+}
+
+@media (max-width: 700px) {
+  .vsmash-hammer { width: 82px; height: 108px; top: 34px; right: -4px; }
+  .vsmash-head { width: 78px; height: 40px; border-radius: 13px; }
+  .vsmash-handle { left: 33px; top: 23px; width: 12px; height: 82px; }
+  .vsmash-card { padding: 24px 18px 18px; border-radius: 22px; }
+  .vsmash-card-char { width: 82px; height: 82px; border-radius: 24px; }
+  .vsmash-copy { font-size: 13.5px; }
+  .vsmash-plans, .vsmash-later { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .vsmash-card { width: calc(100vw - 18px); padding-inline: 14px; }
+  .vsmash-card-char { width: 70px; height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vsmash *,
+  .vsmash *::before,
+  .vsmash *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

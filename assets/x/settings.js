@@ -3,6 +3,7 @@ const DEFAULTS = {
   enterToSend: true,
   compactChat: false,
   animations: true,
+  soundEffects: true,
   notifyDone: true,
   customInstructions: ''
 };
@@ -130,12 +131,14 @@ export function initSettings(host) {
   const enter = dialog.querySelector('[data-setting="enterToSend"]');
   const compact = dialog.querySelector('[data-setting="compactChat"]');
   const animations = dialog.querySelector('[data-setting="animations"]');
+  const soundEffects = dialog.querySelector('[data-setting="soundEffects"]');
   const notifyDone = dialog.querySelector('[data-setting="notifyDone"]');
   const instructions = dialog.querySelector('[data-setting="customInstructions"]');
   const model = dialog.querySelector('[data-setting="defaultModel"]');
   if (enter) enter.checked = state.enterToSend !== false;
   if (compact) compact.checked = !!state.compactChat;
   if (animations) animations.checked = state.animations !== false;
+  if (soundEffects) soundEffects.checked = state.soundEffects !== false;
   if (notifyDone) notifyDone.checked = state.notifyDone !== false;
   if (instructions) instructions.value = state.customInstructions || '';
   if (model) model.value = host.assistant() || 'auto';
@@ -165,6 +168,7 @@ export function initSettings(host) {
       if (enter) enter.checked = state.enterToSend !== false;
       if (compact) compact.checked = !!state.compactChat;
       if (animations) animations.checked = state.animations !== false;
+      if (soundEffects) soundEffects.checked = state.soundEffects !== false;
       if (notifyDone) notifyDone.checked = state.notifyDone !== false;
       if (instructions) instructions.value = state.customInstructions || '';
       if (model) model.value = host.assistant() || 'auto';
