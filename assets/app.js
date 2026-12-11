@@ -283,10 +283,33 @@ if (page === 'account') {
     if (/^https:\/\//i.test(s.picture || '')) { const im = document.createElement('img'); im.src = s.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; av.appendChild(im); }
     else av.textContent = name[0].toUpperCase();
     $('#a-name').textContent = name; $('#a-email').textContent = s.email;
-    $('#kv-email').textContent = s.email; $('#kv-name').textContent = name;
+    const nameInput = $('#pf-name');
+    if (nameInput) nameInput.value = name;
+    $('#kv-email').textContent = s.email;
     $('#kv-prov').textContent = s.provider === 'password' ? 'Email and password' : 'Google';
     $('#kv-since').textContent = new Date(s.at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     $('#signout').onclick = () => { Auth.signOut(); location.href = 'index.html'; };
+    const profileForm = $('#profile-form');
+    if (profileForm) profileForm.onsubmit = async e => {
+      e.preventDefault();
+      const input = $('#pf-name'), status = $('#pf-status'), button = profileForm.querySelector('button[type="submit"]');
+      const value = input.value.trim();
+      if (!value || value.length > 80) { status.textContent = 'Enter a display name between 1 and 80 characters.'; input.focus(); return; }
+      button.disabled = true; status.textContent = 'Saving…';
+      try {
+        const r = await fetch(VIORA.authApi + '/api/account/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s.token || '') },
+          body: JSON.stringify({ name: value })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Your profile could not be saved.');
+        s.name = value; LS.set('viora_session', s);
+        $('#a-name').textContent = value;
+        status.textContent = 'Saved.';
+      } catch (error) { status.textContent = error.message || 'Your profile could not be saved.'; }
+      finally { button.disabled = false; }
+    };
     // Remove a location shared with Viora, on this device and on the account the administrator can see.
     const clearLoc = $('#clear-location');
     if (clearLoc) clearLoc.onclick = async () => {

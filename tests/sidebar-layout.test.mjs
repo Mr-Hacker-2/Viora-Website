@@ -14,6 +14,17 @@ test('the app look loads through writing.css', async () => {
   await readFile(new URL('../assets/x/new-look.css', import.meta.url), 'utf8');
 });
 
+test('the account menu offers Edit profile and Log out', async () => {
+  for (const page of pages) {
+    const html = await readFile(new URL('../' + page, import.meta.url), 'utf8');
+    const start = html.indexOf('<div id="umenu"');
+    assert.ok(start > 0, `${page}: account menu exists`);
+    const menu = html.slice(start, start + 1200);
+    assert.match(menu, /href="account\.html"[\s\S]*?Edit profile/, `${page}: menu opens the profile page`);
+    assert.match(menu, /id="out"[\s\S]*?Log out/, `${page}: menu has a log out action`);
+  }
+});
+
 for (const page of pages) {
   test(`${page}: 264px rail and the account row last in the page code`, async () => {
     const html = await readFile(new URL('../' + page, import.meta.url), 'utf8');
