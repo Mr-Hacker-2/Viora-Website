@@ -127,7 +127,11 @@ export function initCredits({ api, token, mount, onSignedOut = () => {} } = {}) 
 
   function paint() {
     const state = view ? ringState(view) : 'loading';
+    const previous = btn.dataset.state;
     btn.dataset.state = state; wrap.dataset.state = state;
+    if (state !== previous) {
+      try { window.dispatchEvent(new CustomEvent('viora:credits-state', { detail: { state, remaining: view?.remaining } })); } catch {}
+    }
     const frac = view ? ringFraction(view) : 0;
     arc.style.strokeDashoffset = String((C * (1 - frac)).toFixed(2));
     const num = $('.vc-num'), of = $('.vc-of');

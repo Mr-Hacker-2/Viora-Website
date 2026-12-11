@@ -1,0 +1,43 @@
+/* Custom Viora themes. theme-boot.js sets --vtheme-* on <html>; this file maps those colours onto the
+   tokens the app, the site pages and the home page already use. Loaded after every other stylesheet. */
+:root[data-vtheme][data-theme] {
+  --ink: var(--vtheme-bg);
+  --ink-2: var(--vtheme-panel);
+  --raised: var(--vtheme-raised);
+  --line: var(--vtheme-line);
+  --paper: var(--vtheme-text);
+  --muted: var(--vtheme-muted);
+  --faint: color-mix(in srgb, var(--vtheme-muted) 76%, transparent);
+  --accent: var(--vtheme-accent);
+  --accent-user: var(--vtheme-accent);
+  --accent-2: var(--vtheme-accent2);
+  --on-accent: var(--vtheme-onaccent);
+  --text: var(--vtheme-text);
+  --bg: var(--vtheme-bg);
+  --bg2: var(--vtheme-panel);
+  --card: var(--vtheme-panel);
+  --card2: var(--vtheme-raised);
+}
+html[data-vtheme][data-theme] body {
+  background: var(--vtheme-bg) !important;
+  color: var(--vtheme-text);
+}
+html[data-vtheme][data-theme] body {
+  background-image: radial-gradient(70% 55% at 12% 0%, color-mix(in srgb, var(--vtheme-accent) 12%, transparent), transparent 68%),
+    radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--vtheme-accent2) 10%, transparent), transparent 70%);
+  background-attachment: fixed;
+}
+:root[data-vtheme] #home-main {
+  --bg: var(--vtheme-bg) !important;
+  --text: var(--vtheme-text) !important;
+  --muted: var(--vtheme-muted) !important;
+  --line: var(--vtheme-line) !important;
+  --blue: var(--vtheme-accent) !important;
+  --violet: var(--vtheme-accent2) !important;
+}
+:root[data-vtheme] #home-main .composer { background: color-mix(in srgb, var(--vtheme-panel) 92%, transparent) !important; }
+:root[data-vtheme] #home-main .ideas button { background: color-mix(in srgb, var(--vtheme-panel) 84%, transparent) !important; }
+:root[data-vtheme] #home-main .horizon { border-top-color: color-mix(in srgb, var(--vtheme-text) 70%, transparent); box-shadow: 0 -2px 18px 2px color-mix(in srgb, var(--vtheme-accent) 70%, transparent), 0 -18px 70px 14px color-mix(in srgb, var(--vtheme-accent) 50%, transparent); }
+:root[data-vtheme] #site-header, :root[data-vtheme] #site-footer { background-color: var(--vtheme-bg); border-color: var(--vtheme-line); }
+:root[data-vtheme] .card, :root[data-vtheme] .panel, :root[data-vtheme] .a-box, :root[data-vtheme] .f-card { border-color: var(--vtheme-line); }
+:root[data-vtheme="minimalist"] body { background-image: none; }
