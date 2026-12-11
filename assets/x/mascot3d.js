@@ -42,17 +42,39 @@ const MATERIAL_KIND = { soft: { roughness: .38, metalness: 0, clearcoat: .5 }, g
 
 function lookFor(character) {
   const base = looks[character?.id] || looks.nova;
-  return { ...base, id: character?.id || 'nova', name: character?.name || 'Viora' };
+  return { ...base, main: punch(base.main), accent: punch(base.accent, .1, -.03), id: character?.id || 'nova', name: character?.name || 'Viora' };
 }
 
+let ramp = null;
+function toonRamp() {
+  if (ramp) return ramp;
+  ramp = new THREE.DataTexture(new Uint8Array([70, 135, 200, 255]), 4, 1, THREE.RedFormat);
+  ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+  ramp.generateMipmaps = false;
+  ramp.needsUpdate = true;
+  return ramp;
+}
+const outlineMat = new THREE.MeshBasicMaterial({ color: 0x0b0720, side: THREE.BackSide });
+const TOON_KEYS = ['emissive', 'emissiveIntensity', 'transparent', 'opacity', 'side'];
 function mat(colorValue, kind = 'soft', extra = {}) {
-  const p = MATERIAL_KIND[kind] || MATERIAL_KIND.soft;
   const base = color(colorValue);
-  const plush = kind === 'soft' ? { sheen: .85, sheenRoughness: .45, sheenColor: base.clone().lerp(new THREE.Color('#ffffff'), .55) } : {};
+  if (kind === 'soft' || kind === 'metal') {
+    const keep = {};
+    for (const k of TOON_KEYS) if (k in extra) keep[k] = extra[k];
+    return new THREE.MeshToonMaterial({ color: base, gradientMap: toonRamp(), ...keep });
+  }
+  const p = MATERIAL_KIND[kind] || MATERIAL_KIND.soft;
   return new THREE.MeshPhysicalMaterial({
     color: base, roughness: p.roughness, metalness: p.metalness,
-    clearcoat: p.clearcoat, clearcoatRoughness: .22, envMapIntensity: 1.2, ...plush, ...extra
+    clearcoat: p.clearcoat, clearcoatRoughness: .22, envMapIntensity: 1.2, ...extra
   });
+}
+/* punchier, cooler colour: more saturation, slightly deeper */
+function punch(hex, ds = .14, dl = -.05) {
+  const c = color(hex), hsl = {};
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, clamp(hsl.s + ds, 0, 1), clamp(hsl.l + dl, .12, .9));
+  return '#' + c.getHexString();
 }
 function glowMat(colorValue, extra = {}) {
   return new THREE.MeshBasicMaterial({ color: color(colorValue), toneMapped: false, ...extra });
@@ -86,6 +108,13 @@ function mesh(parent, geo, material, x = 0, y = 0, z = 0, opts = {}) {
   m.castShadow = opts.shadow !== false;
   m.receiveShadow = opts.shadow !== false;
   parent.add(m);
+  if (material.isMeshToonMaterial && !material.transparent && opts.outline !== false) {
+    const line = new THREE.Mesh(geo, outlineMat);
+    line.scale.setScalar(1.055);
+    line.castShadow = false; line.receiveShadow = false;
+    line.userData.outline = true;
+    m.add(line);
+  }
   return m;
 }
 function group(parent, x = 0, y = 0, z = 0) {
@@ -168,7 +197,8 @@ function addLights(scene) {
   key.shadow.camera.left = -4; key.shadow.camera.right = 4;
   key.shadow.camera.top = 5; key.shadow.camera.bottom = -2;
   key.shadow.camera.near = .5; key.shadow.camera.far = 18;
-  key.shadow.bias = -.0007;
+  key.shadow.bias = -.0025;
+  key.shadow.normalBias = .045;
   key.shadow.radius = 5;
   scene.add(key);
   const fill = new THREE.DirectionalLight(0x8f7dff, .7);
@@ -201,8 +231,15 @@ function makeEye(parent, x, y, z, r, materials, scale = 1) {
   mesh(eye, ball(r, 1, 1.08, .48, 24, 18), materials.white, 0, 0, 0, { shadow: false });
   mesh(eye, ball(r * .66, 1, 1.04, .45, 24, 18), materials.iris, 0, -.004, r * .36, { shadow: false });
   const pupil = mesh(eye, ball(r * .5, 1, 1.04, .45, 22, 16), materials.pupil, 0, -.004, r * .44, { shadow: false });
-  mesh(eye, ball(r * .2, 1, 1, .7, 14, 10), materials.shine, -r * .2, r * .22, r * .66, { shadow: false });
-  mesh(eye, ball(r * .09, 1, 1, .7, 10, 8), materials.shine, r * .2, -r * .16, r * .64, { shadow: false });
+  mesh(eye, ball(r * .2, 1, 1, .7, 14, 10), materials.shine, -r * .2, r * .02, r * .66, { shadow: false });
+  mesh(eye, ball(r * .09, 1, 1, .7, 10, 8), materials.shine, r * .2, -r * .26, r * .64, { shadow: false });
+  /* half-lid: the relaxed, confident look */
+  const lidGeo = new THREE.SphereGeometry(r * 1.07, 26, 14, 0, TAU, 0, 1.38);
+  lidGeo.scale(1, 1.1, .56);
+  const lid = new THREE.Group();
+  lid.rotation.z = (x < 0 ? -1 : 1) * .2;
+  eye.add(lid);
+  mesh(lid, lidGeo, materials.main, 0, 0, r * .03, { shadow: false });
   eye.scale.setScalar(scale);
   return { group: eye, pupil };
 }
@@ -677,12 +714,13 @@ function createModel(character, wear = []) {
     for (const side of [-1, 1]) mesh(head, ball(.13, 1, .55, .18), mats.blush, side * (eyeSpacing + .13), -.18, faceZ * .88, { shadow: false });
     /* brows */
     if (look.shape !== 'dragon') {
-      model.browL = makeBrow(head, -eyeSpacing, .3, faceZ * .97, mats.accent, -1);
+      model.browL = makeBrow(head, -eyeSpacing, .3 + .0, faceZ * .97, mats.accent, -1);
       model.browR = makeBrow(head, eyeSpacing, .3, faceZ * .97, mats.accent, 1);
     }
     /* mouth */
     const mouthZ = faceZ * (look.shape === 'dragon' ? 1.27 : 1.02);
     model.mouths.smile = makeMouth(head, mouthZ, look.shape === 'dragon' ? -.18 : -.14, mats.dark, 'smile');
+    model.mouths.smile.rotation.z = PI + .2; model.mouths.smile.position.x = .035;
     model.mouths.sad = makeMouth(head, mouthZ, look.shape === 'dragon' ? -.13 : -.08, mats.dark, 'frown');
     model.mouths.o = makeMouth(head, mouthZ, look.shape === 'dragon' ? -.19 : -.14, mats.dark, 'o');
     /* animal extras */
@@ -837,10 +875,10 @@ function createModel(character, wear = []) {
     for (const eye of model.eyes) eye.group.scale.setScalar(surprised ? (eye.bot ? 1.18 : 1.16) : sad ? .94 : 1);
     if (model.browL && model.browR) {
       model.browL.visible = model.browR.visible = true;
-      model.browL.rotation.z = sad ? -.35 : happy ? -.08 : 0;
-      model.browR.rotation.z = sad ? .35 : happy ? .08 : 0;
-      model.browL.position.y = surprised ? .335 : .255;
-      model.browR.position.y = surprised ? .335 : .255;
+      model.browL.rotation.z = sad ? .3 : happy ? -.2 : 0;
+      model.browR.rotation.z = sad ? -.3 : happy ? .2 : 0;
+      model.browL.position.y = surprised ? .38 : .325;
+      model.browR.position.y = surprised ? .38 : .325;
     }
     model.sad = sad ? 1 : 0;
   };
