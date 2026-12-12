@@ -32,11 +32,11 @@ test('the client covers messaging, realtime, friends, files, AI and notification
     if (feature === 'sessionStorage') continue;
     assert.ok(js.includes(feature), 'missing feature ' + feature);
   }
-  assert.match(js, /\/Viora/);
+  assert.match(js, /@Viora/);
   assert.match(js, /Viora AI/);
   assert.match(js, /private/i);
   assert.match(js, /Confirm and send/);
-  assert.match(js, /\/Viora Remind me tomorrow/);
+  assert.match(js, /@Viora Remind me tomorrow/);
   assert.doesNotMatch(js, /localStorage\.setItem\(['"]viora_(?:messages|community|chat)/);
 });
 
