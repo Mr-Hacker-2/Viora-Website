@@ -3,7 +3,7 @@
    Viora AI actions. localStorage holds only the existing Viora session token, never conversation data. */
 import { ic } from './assets/x/ic.js';
 import { render as md, esc } from './md.js';
-import { initVioraMention } from './assets/x/viora-mention.js';
+import { initVioraMention } from './assets/x/viora-mention.js?v=20261212-2';
 
 const API = 'https://viora-auth-website.onrender.com';
 const BASE = API + '/api/community';
