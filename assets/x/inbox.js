@@ -1,0 +1,326 @@
+/* Notifications, messages and "/viora" inside app.html.
+   A bell in the header opens a side panel: what happened, your conversations, and a private thread with Viora.
+   Messages and notifications come from the Community service (viora-auth/community.js); the private Viora
+   thread uses /api/chat and is kept in this browser only. */
+import { renderMarkdown as md, escapeHtml as esc, bindCodeCopy } from './markdown.js';
+import * as Notify from './notify.js';
+
+const API = 'https://viora-auth-website.onrender.com';
+const BASE = API + '/api/community';
+const SUMMON = /^\s*\/viora\b[ \t]*/i;
+const enc = encodeURIComponent;
+const $ = s => document.querySelector(s);
+const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const S = readJSON('viora_session', null);
+
+if (S?.token && $('#composer') && $('#acct')) start();
+
+function start() {
+  const KEY = 'viora_inbox_thread_' + S.email;
+  const state = {
+    open: false, view: { type: 'home' }, me: null, prefs: {}, dms: [], communities: [], notes: [], unreadNotes: 0,
+    messages: [], thread: readJSON(KEY, []), asking: null, loading: false, offline: false, thinking: ''
+  };
+  let es = null, retry = 0, refreshTimer = 0;
+  const seen = new Set();
+
+  /* ---------- page furniture ---------- */
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'assets/x/inbox.css?v=20261212-1'; document.head.append(css);
+  const bell = document.createElement('button');
+  bell.type = 'button'; bell.id = 'ib-bell'; bell.className = 'icon-btn ib-bell';
+  bell.setAttribute('aria-label', 'Notifications and messages'); bell.setAttribute('aria-expanded', 'false'); bell.title = 'Notifications and messages';
+  bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ib-badge" hidden></span>';
+  $('#acct').before(bell);
+  const panel = document.createElement('aside');
+  panel.id = 'ib-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Notifications and messages');
+  panel.innerHTML = '<header class="ib-head"><button type="button" data-ib="back" aria-label="Back" hidden>‹</button><h2></h2><button type="button" data-ib="close" aria-label="Close">×</button></header><div class="ib-body"></div><div class="ib-live" role="status" hidden></div><form class="ib-form" hidden><textarea rows="1" aria-label="Message"></textarea><button type="submit">Send</button></form>';
+  const toasts = document.createElement('div'); toasts.className = 'ib-toasts'; toasts.setAttribute('role', 'status');
+  const hint = document.createElement('button');
+  hint.type = 'button'; hint.className = 'ib-hint'; hint.hidden = true;
+  hint.innerHTML = '<b>/viora</b><span>Summon Viora in a side thread</span>';
+  document.body.append(panel, toasts);
+  $('#composer').append(hint);
+  const body = panel.querySelector('.ib-body'), form = panel.querySelector('.ib-form'), box = form.querySelector('textarea');
+  const live = panel.querySelector('.ib-live'), title = panel.querySelector('h2'), back = panel.querySelector('[data-ib="back"]');
+
+  /* ---------- server ---------- */
+  async function api(path, options = {}) {
+    const r = await fetch(BASE + path, { method: options.method || 'GET', headers: { Authorization: 'Bearer ' + S.token, ...(options.body ? { 'Content-Type': 'application/json' } : {}) }, body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'That did not work. Please try again.');
+    return j;
+  }
+  async function refresh() {
+    try {
+      const d = await api('/bootstrap');
+      state.me = d.me; state.prefs = d.settings?.notifications || d.me?.settings?.notifications || {}; state.dms = d.dms || []; state.communities = d.communities || [];
+      state.notes = d.notifications?.items || []; state.unreadNotes = d.notifications?.unread || 0;
+      state.offline = false;
+    } catch { state.offline = true; }
+    badge(); if (state.open && state.view.type === 'home') draw();
+  }
+  const soon = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 1200); };
+  async function connect() {
+    clearTimeout(retry); es?.close(); es = null;
+    try {
+      const { ticket } = await api('/stream-ticket', { method: 'POST' });
+      es?.close();
+      const source = es = new EventSource(`${BASE}/stream?ticket=${enc(ticket)}`);
+      for (const name of ['message', 'message-update', 'message-delete', 'notification', 'ai-status', 'friend', 'dm', 'community', 'channel'])
+        source.addEventListener(name, e => { try { onEvent(name, JSON.parse(e.data || '{}')); } catch (err) { console.warn('[inbox]', err); } });
+      source.onerror = () => { source.close(); if (es === source) { es = null; retry = setTimeout(connect, 5000); } };
+    } catch { retry = setTimeout(connect, 15000); }
+  }
+
+  /* ---------- events ---------- */
+  const scopeOf = d => d.conversationId ? { type: 'dm', id: d.conversationId } : d.channelId ? { type: 'channel', id: d.channelId, communityId: d.communityId } : null;
+  const watching = scope => state.open && scope && state.view.type === scope.type && state.view.id === scope.id;
+  const channelName = id => { for (const c of state.communities) { const ch = c.channels?.find(x => x.id === id); if (ch) return '#' + ch.name; } return 'a channel'; };
+  const firstTime = key => { if (!key) return true; if (seen.has(key)) return false; seen.add(key); if (seen.size > 300) seen.delete(seen.values().next().value); return true; };
+
+  function onEvent(name, d) {
+    if (name === 'message' || name === 'message-update' || name === 'message-delete') {
+      const scope = scopeOf(d), m = d.message;
+      if (watching(scope)) {
+        if (name === 'message-delete') state.messages = state.messages.filter(x => x.id !== d.messageId);
+        else if (m) upsert(m);
+        drawMessages(); markRead();
+        if (!document.hidden) { if (m) firstTime(m.id); return; }
+      }
+      if (name !== 'message' || !m || (!m.ai && m.author?.id === state.me?.id) || !firstTime(m.id)) return;
+      const who = m.ai ? 'Viora AI' : m.author?.name || 'Someone';
+      const where = scope?.type === 'channel' ? ' in ' + channelName(scope.id) : '';
+      soon();
+      if (state.prefs[m.ai ? 'ai' : 'messages'] === false) return; // the person's Community notification switches
+      announce({ title: who + where, text: m.content || 'Sent an attachment', privateTitle: 'New message on Viora', go: () => scope && openScope(scope) });
+      return;
+    }
+    if (name === 'notification') {
+      const n = d.notification; if (!n) return;
+      state.notes = [n, ...state.notes].slice(0, 80);
+      state.unreadNotes = typeof d.unread === 'number' ? d.unread : state.unreadNotes + 1;
+      badge(); if (state.open && state.view.type === 'home') draw();
+      if (firstTime(n.link?.messageId || n.id)) announce({ title: 'Viora', text: n.text, privateTitle: 'Something new on Viora', go: () => follow(n) });
+      return;
+    }
+    if (name === 'ai-status') {
+      if (watching({ type: d.scopeType, id: d.scopeId })) { state.thinking = d.state === 'done' ? '' : 'Viora is thinking…'; status(); }
+      return;
+    }
+    soon();
+  }
+  /* In-page toast while the person is looking; a browser notification (without the message text) when they are not. */
+  function announce({ title: head, text, privateTitle, go }) {
+    if (Notify.away()) { void Notify.done({ title: privateTitle, body: 'Open Viora to read it.', tag: 'viora-inbox', url: 'app.html#inbox' }); }
+    const t = document.createElement('button'); t.type = 'button'; t.className = 'ib-toast';
+    t.innerHTML = `<b>${esc(head)}</b><span>${esc(String(text).slice(0, 140))}</span>`;
+    t.onclick = () => { t.remove(); go(); };
+    toasts.append(t); while (toasts.children.length > 3) toasts.firstChild.remove();
+    setTimeout(() => t.remove(), 7000);
+  }
+  function badge() {
+    const n = state.unreadNotes + state.dms.reduce((a, c) => a + (c.unread || 0), 0);
+    const b = bell.querySelector('.ib-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n);
+    bell.setAttribute('aria-label', 'Notifications and messages' + (n ? `, ${n} unread` : ''));
+  }
+
+  /* ---------- views ---------- */
+  function open(view = state.view) {
+    state.open = true; panel.hidden = false; document.body.classList.add('ib-open'); bell.setAttribute('aria-expanded', 'true'); setView(view);
+  }
+  function close() { state.open = false; panel.hidden = true; document.body.classList.remove('ib-open'); bell.setAttribute('aria-expanded', 'false'); bell.focus(); }
+  function setView(view) {
+    state.view = view; state.messages = []; state.thinking = '';
+    state.loading = view.type === 'dm' || view.type === 'channel';
+    draw();
+    if (state.loading) load(view);
+    if (view.type !== 'home') box.focus();
+  }
+  const openScope = s => open({ type: s.type, id: s.id });
+  async function load(view) {
+    try {
+      const d = await api(`/${view.type === 'dm' ? 'dms' : 'channels'}/${enc(view.id)}/messages`);
+      if (state.view !== view) return;
+      state.messages = d.messages || []; state.loading = false; drawMessages(); markRead();
+    } catch (e) {
+      if (state.view !== view) return;
+      state.loading = false; body.innerHTML = `<p class="ib-empty">${esc(e.message)}</p>`;
+    }
+  }
+  function markRead() {
+    const v = state.view; if (document.hidden || (v.type !== 'dm' && v.type !== 'channel')) return;
+    const dm = state.dms.find(x => x.id === v.id); if (dm) { dm.unread = 0; badge(); }
+    api(`/${v.type === 'dm' ? 'dms' : 'channels'}/${enc(v.id)}/read`, { method: 'POST' }).catch(() => {});
+  }
+  function follow(n) {
+    if (!n.read) {
+      n.read = true; state.unreadNotes = Math.max(0, state.unreadNotes - 1); badge();
+      api('/notifications/read', { method: 'POST', body: { ids: [n.id] } }).catch(() => {});
+    }
+    const l = n.link || {};
+    if (l.dmId) return open({ type: 'dm', id: l.dmId });
+    if (l.channelId) return open({ type: 'channel', id: l.channelId });
+    location.href = 'community.html';
+  }
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  const day = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }); };
+  const initials = name => String(name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const viora = '<span class="ib-av ib-ai"><img src="assets/mark.png" alt=""></span>';
+  const avatar = m => m.ai ? viora : `<span class="ib-av">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="">` : esc(initials(m.author?.name))}</span>`;
+  const message = (m, extra = '') => `<article class="ib-msg">${avatar(m)}<div class="ib-main"><div class="ib-meta"><b>${esc(m.ai ? 'Viora AI' : m.author?.name || 'Someone')}</b><time>${esc(when(m.createdAt))}</time>${m.private ? '<small>only you</small>' : ''}</div>${m.replyTo ? `<div class="ib-quote"><b>${esc(m.replyTo.author)}</b> ${esc(m.replyTo.content || '')}</div>` : ''}<div class="ib-md">${m.deleted ? '<i>This message was deleted.</i>' : m.html ?? md(m.content || '')}</div>${m.attachments?.length ? `<a class="ib-more" href="community.html#${state.view.type === 'dm' ? 'dm=' + enc(state.view.id) : ''}">View ${m.attachments.length} attachment${m.attachments.length > 1 ? 's' : ''}</a>` : ''}${extra}</div></article>`;
+  function highlight(root) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('code,pre,a') && /(^|\s)[@/][\w-]/.test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
+    for (const node of nodes) {
+      const parts = node.nodeValue.split(/((?<=^|\s)(?:@[\w-]+|\/viora\b))/i);
+      node.replaceWith(...parts.map((p, i) => { if (!(i % 2)) return p; const s = document.createElement('span'); s.className = 'ib-mention'; s.textContent = p; return s; }));
+    }
+  }
+  const dated = (list, render) => { let last = ''; return list.map(m => { const d = day(m.createdAt), line = d !== last ? `<div class="ib-day"><span>${esc(d)}</span></div>` : ''; last = d; return line + render(m); }).join(''); };
+
+  function upsert(m) { const i = state.messages.findIndex(x => x.id === m.id); if (i >= 0) state.messages[i] = m; else state.messages.push(m); }
+  function drawMessages() {
+    const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 80 || !body.querySelector('.ib-msg');
+    body.innerHTML = state.messages.length ? dated(state.messages, m => message(m)) : '<p class="ib-empty">No messages yet. Say hello, or type /viora to ask Viora here.</p>';
+    body.querySelectorAll('.ib-md').forEach(highlight); bindCodeCopy(body);
+    if (stick) body.scrollTop = body.scrollHeight;
+  }
+  function drawThread() {
+    const greeting = `<article class="ib-msg">${viora}<div class="ib-main"><div class="ib-meta"><b>Viora AI</b></div><div class="ib-md"><p>Hi ${esc(String(state.me?.name || '').split(' ')[0] || 'there')}, I'm here. Ask me anything. This thread is private to you and saved in this browser.</p></div></div></article>`;
+    body.innerHTML = greeting + dated(state.thread, t => {
+      const reply = `<button type="button" class="ib-replies" data-ib="toggle" data-id="${esc(t.id)}" aria-expanded="${!t.folded}">1 reply</button>` +
+        (t.folded ? '' : `<div class="ib-reply">${message({ ai: true, createdAt: t.answeredAt || t.createdAt, content: t.a || (t.pending ? '…' : '') })}</div>`);
+      return message({ author: { name: state.me?.name || S.name || 'You', avatar: state.me?.avatar }, createdAt: t.createdAt, content: '@Viora ' + t.q }, reply);
+    });
+    body.querySelectorAll('.ib-md').forEach(highlight); bindCodeCopy(body);
+    body.scrollTop = body.scrollHeight;
+  }
+  function drawHome() {
+    const perm = Notify.permission();
+    const dms = state.dms.map(c => `<button type="button" class="ib-row" data-ib="dm" data-id="${esc(c.id)}">${avatar({ author: { name: c.name, avatar: c.avatar } })}<span><b>${esc(c.name)}</b><small>${esc(c.last?.content || 'No messages yet')}</small></span>${c.unread ? `<em>${c.unread}</em>` : ''}</button>`).join('');
+    const notes = state.notes.slice(0, 30).map(n => `<button type="button" class="ib-row ${n.read ? '' : 'new'}" data-ib="note" data-id="${esc(n.id)}"><i></i><span><b>${esc(n.text)}</b><small>${esc(day(n.at))}, ${esc(when(n.at))}</small></span></button>`).join('');
+    body.innerHTML = `<button type="button" class="ib-row" data-ib="viora">${viora}<span><b>Viora AI</b><small>Ask anything, or type /viora in the chat box</small></span></button>`
+      + (perm === 'default' ? '<button type="button" class="ib-allow" data-ib="allow">Turn on desktop notifications</button>' : '')
+      + (perm === 'denied' ? '<p class="ib-empty">Desktop notifications are blocked in your browser settings.</p>' : '')
+      + (state.offline ? '<p class="ib-empty">Messages could not be loaded. Viora will try again.</p>' : '')
+      + (dms ? '<h3>Messages</h3>' + dms : '')
+      + '<h3>Notifications</h3>' + (notes || '<p class="ib-empty">Nothing new yet.</p>')
+      + '<a class="ib-more" href="community.html">Open Viora Community</a>';
+  }
+  function status() { live.hidden = !state.thinking; live.textContent = state.thinking; }
+  function draw() {
+    const v = state.view, home = v.type === 'home';
+    back.hidden = home; form.hidden = home;
+    title.textContent = home ? 'Inbox' : v.type === 'viora' ? 'Viora AI' : v.type === 'dm' ? state.dms.find(x => x.id === v.id)?.name || 'Messages' : channelName(v.id);
+    box.placeholder = v.type === 'viora' ? 'Ask Viora…' : 'Message, or /viora to ask Viora';
+    status();
+    if (home) drawHome();
+    else if (v.type === 'viora') drawThread();
+    else if (state.loading) body.innerHTML = '<p class="ib-empty">Loading…</p>';
+    else drawMessages();
+  }
+
+  /* ---------- the private Viora thread ---------- */
+  const save = () => { state.thread = state.thread.slice(-30); try { localStorage.setItem(KEY, JSON.stringify(state.thread)); } catch {} };
+  async function ask(q) {
+    if (state.asking) return false;
+    const turn = { id: Date.now().toString(36), q, a: '', createdAt: new Date().toISOString(), pending: true };
+    const history = state.thread.slice(-6).filter(t => t.a && !t.failed).flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]);
+    state.thread.push(turn); state.asking = turn;
+    const paint = () => { if (state.open && state.view.type === 'viora') drawThread(); };
+    paint();
+    let answer = '', frame = 0;
+    try {
+      const r = await fetch(API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: JSON.stringify({ assistant: 'flash', web: false, messages: [...history, { role: 'user', content: q }] }), signal: AbortSignal.timeout(90000) });
+      if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || 'Viora could not answer right now.');
+      const reader = r.body.getReader(), decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        buffer += done ? decoder.decode() + '\n' : decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n'); buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
+          let item; try { item = JSON.parse(line.slice(5)); } catch { continue; }
+          answer += item.choices?.[0]?.delta?.content || '';
+          if (item.viora_incomplete) turn.failed = true;
+        }
+        turn.a = answer;
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); });
+        if (done) break;
+      }
+      if (!answer) throw new Error('Viora did not write anything. Please try again.');
+      if (turn.failed) turn.a += '\n\n⚠️ This answer was cut short.';
+    } catch (e) {
+      turn.failed = true;
+      turn.a = (answer ? answer + '\n\n' : '') + '⚠️ ' + (e.name === 'TimeoutError' ? 'Viora took too long. Please try again.' : e.message);
+    }
+    cancelAnimationFrame(frame);
+    turn.pending = false; turn.answeredAt = new Date().toISOString(); state.asking = null; save(); paint();
+    if (!(state.open && state.view.type === 'viora') || Notify.away())
+      announce({ title: 'Viora replied', text: turn.a, privateTitle: 'Viora has replied', go: () => open({ type: 'viora' }) });
+    return true;
+  }
+  function summon(text) {
+    const q = text.replace(SUMMON, '').trim();
+    open({ type: 'viora' });
+    if (!q) return;
+    if (state.asking) { box.value = q; return; }
+    void ask(q);
+  }
+
+  /* ---------- input ---------- */
+  bell.addEventListener('click', () => { if (state.open) return close(); open({ type: 'home' }); refresh(); });
+  panel.addEventListener('click', e => {
+    const b = e.target.closest('[data-ib]'); if (!b) return;
+    e.stopPropagation();
+    const { ib, id } = b.dataset;
+    if (ib === 'close') close();
+    else if (ib === 'back') setView({ type: 'home' });
+    else if (ib === 'viora') setView({ type: 'viora' });
+    else if (ib === 'dm') setView({ type: 'dm', id });
+    else if (ib === 'note') { const n = state.notes.find(x => x.id === id); if (n) follow(n); }
+    else if (ib === 'allow') Notify.ask().then(draw);
+    else if (ib === 'toggle') { const t = state.thread.find(x => x.id === id); if (t) { t.folded = !t.folded; save(); drawThread(); } }
+  });
+  panel.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = box.value.trim(), v = state.view; if (!text) return;
+    if (v.type === 'viora') {
+      if (state.asking) return;
+      box.value = ''; const q = text.replace(SUMMON, '').trim(); if (q) void ask(q); return;
+    }
+    box.value = '';
+    try {
+      const out = await api(`/${v.type === 'dm' ? 'dms' : 'channels'}/${enc(v.id)}/messages`, { method: 'POST', body: { content: text, attachments: [] } });
+      if (state.view === v) { upsert(out.message); drawMessages(); }
+    } catch (err) {
+      if (state.view === v) { box.value = text; state.thinking = err.message; status(); }
+    }
+  });
+
+  /* "/viora" in the main chat box. Capture on the document runs before the chat's own Enter and submit handlers. */
+  const input = $('#input');
+  const take = () => { const text = input.value; input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); hint.hidden = true; summon(text); };
+  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  document.addEventListener('keydown', e => {
+    if (e.target !== input) return;
+    if (e.key === 'Tab' && !hint.hidden) { stop(e); fill(); return; }
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !SUMMON.test(input.value)) return;
+    if (readJSON('viora_settings_' + S.email, {}).enterToSend === false) return;
+    stop(e); take();
+  }, true);
+  document.addEventListener('submit', e => { if (e.target.id === 'composer' && SUMMON.test(input.value)) { stop(e); take(); } }, true);
+  const fill = () => { input.value = '/viora '; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); };
+  input.addEventListener('input', () => { const v = input.value.toLowerCase(); hint.hidden = !(v.startsWith('/') && '/viora'.startsWith(v)); });
+  hint.addEventListener('click', e => { e.stopPropagation(); hint.hidden = true; fill(); });
+
+  addEventListener('visibilitychange', () => { if (!document.hidden) { if (!es) connect(); refresh(); markRead(); } });
+  addEventListener('pagehide', () => { clearTimeout(retry); es?.close(); es = null; });
+  addEventListener('pageshow', e => { if (e.persisted) connect(); });
+
+  refresh().then(() => { if (location.hash === '#inbox') open({ type: 'home' }); });
+  connect();
+}
