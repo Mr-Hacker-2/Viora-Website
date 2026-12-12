@@ -77,7 +77,7 @@ function composerHtml(ch, dm) {
   </form></div>`;
 }
 
-function autoGrow(input) { if (!input) return; input.style.height = 'auto'; input.style.height = Math.min(170, input.scrollHeight) + 'px'; }
+function autoGrow(input) { if (!input) return; input.style.height = 'auto'; input.style.height = Math.min(174, input.scrollHeight) + 'px'; }
 
 function renderComposerExtras() {
   const pending = $('#pending'), bar = $('#reply-bar'), menu = $('#ai-menu'), input = $('#composer-input'), note = $('#composer-note');
@@ -88,6 +88,7 @@ function renderComposerExtras() {
   const can = !channel || channel.canPost !== false;
   if (input) { input.disabled = !can; input.placeholder = can ? input.placeholder : 'Only admins and moderators can post in this channel'; }
   const send = $('#composer-send'); if (send) send.disabled = !can || (!input?.value.trim() && !state.pendingAttachments.length);
+  $$('[data-act="attach"], [data-act="emoji-input"]').forEach(b => { b.disabled = !can; });
   if (note) note.innerHTML = can ? '<span><b>/Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>' : `<span>${ic('lock')} Only admins and moderators can post in an announcement channel.</span>`;
 }
 
@@ -1142,7 +1143,7 @@ function bindChrome() {
     api('/presence', { method: 'POST', body: { status: document.hidden ? 'away' : 'online' } }).catch(() => {});
     if (!document.hidden && (!state.es || state.es.readyState === 2)) connectStream();
   });
-  addEventListener('resize', () => { if (innerWidth > 1180) $('#app').classList.remove('members-on'); });
+  addEventListener('resize', () => { if (innerWidth > 1180) $('#app').classList.remove('members-on'); const input = $('#composer-input'); if (input) autoGrow(input); });
 }
 async function boot() {
   if (!token) { $('#gate').hidden = false; return; }

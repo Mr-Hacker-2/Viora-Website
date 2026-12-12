@@ -322,28 +322,39 @@ h1,h2,h3,h4,p{margin:0}
 @keyframes vc-bounce{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 .vc-typing{min-height:20px;margin:0 clamp(12px,2.5vw,24px);font-size:11px;color:var(--vc-faint);font-style:italic}
 
-/* composer */
-.vc-composer{flex:none;padding:4px clamp(10px,2.5vw,22px) 14px;background:linear-gradient(180deg,transparent,rgba(12,9,19,.85) 30%)}
-.vc-composer form{border:1px solid #34264d;border-radius:15px;background:#171121;box-shadow:0 12px 30px rgba(0,0,0,.25);overflow:hidden;transition:border-color .15s,box-shadow .15s}
-.vc-composer form:focus-within{border-color:#6548a1;box-shadow:0 0 0 3px rgba(139,92,246,.1),0 12px 30px rgba(0,0,0,.3)}
-.vc-pending{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px 0}
+/* composer — a soft glass panel with a violet edge and a clear send action */
+.vc-composer{flex:none;padding:6px clamp(10px,2.5vw,22px) 14px;background:linear-gradient(180deg,transparent,rgba(12,9,19,.9) 32%)}
+.vc-composer form{position:relative;border:1px solid transparent;border-radius:20px;
+  background:radial-gradient(120% 90% at 18% 0%,rgba(139,92,246,.13),transparent 58%) padding-box,linear-gradient(180deg,#1c152b,#14101f 70%) padding-box,linear-gradient(135deg,#5b3f92,#2f2444 45%,#3a2a55) border-box;
+  box-shadow:0 18px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;transition:box-shadow .2s}
+.vc-composer form:hover{background:radial-gradient(120% 90% at 18% 0%,rgba(139,92,246,.16),transparent 58%) padding-box,linear-gradient(180deg,#1e162e,#151120 70%) padding-box,linear-gradient(135deg,#6548a1,#2f2444 45%,#42305f) border-box}
+.vc-composer form:focus-within{background:radial-gradient(120% 90% at 18% 0%,rgba(139,92,246,.2),transparent 60%) padding-box,linear-gradient(180deg,#211832,#16111f 70%) padding-box,linear-gradient(135deg,#8b5cf6,#42305f 60%,#6d4aff) border-box;
+  box-shadow:0 0 0 4px rgba(139,92,246,.1),0 22px 48px rgba(0,0,0,.45),0 0 34px rgba(109,74,255,.16),inset 0 1px 0 rgba(255,255,255,.07)}
+.vc-pending{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px 0}
 .vc-pending .vc-chip{gap:6px;padding:3px 6px 3px 8px;font-size:10.5px;max-width:220px}
 .vc-pending .vc-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vc-pending .vc-chip button{border:0;background:none;color:var(--vc-muted);display:grid;place-items:center;padding:0;width:14px;height:14px}
-.vc-composer-row{display:flex;align-items:flex-end;gap:2px;padding:6px 6px 6px 4px}
-.vc-composer textarea{flex:1;min-height:40px;max-height:170px;resize:none;border:0;outline:0;background:transparent;padding:9px 6px;font-size:13.5px;line-height:1.5;color:var(--vc-text)}
-.vc-composer textarea::placeholder{color:#6a5d85}
-.vc-composer-send{display:grid;place-items:center;width:34px;height:34px;flex:none;border:0;border-radius:10px;background:linear-gradient(135deg,var(--vc-accent-3),var(--vc-accent-2));color:#fff;box-shadow:0 6px 16px rgba(109,74,255,.35);transition:transform .13s,filter .13s}
-.vc-composer-send:hover{filter:brightness(1.1)}
-.vc-composer-send:active{transform:scale(.94)}
-.vc-composer-send:disabled{opacity:.35;filter:grayscale(.5)}
-.vc-composer-send .ico{width:17px;height:17px}
-.vc-composer .vc-icon{width:32px;height:32px;border-radius:9px}
-.vc-composer .vc-icon .ico{width:17px;height:17px}
-.vc-composer-note{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 7px;font-size:10.5px;color:var(--vc-faint)}
-.vc-composer-note kbd{font:600 9.5px var(--vc-mono);border:1px solid #35264d;border-radius:4px;padding:0 4px;background:#100c19}
-.vc-ai-menu{display:flex;gap:5px;flex-wrap:wrap;padding:8px 10px 0;border-bottom:1px solid #2c2142}
-.vc-ai-menu button{border:1px solid #42305f;border-radius:999px;background:#1c1430;color:#d8c7f5;font-size:10.5px;padding:3px 9px;margin-bottom:8px}
+.vc-composer-row{display:flex;align-items:flex-end;gap:3px;padding:8px 8px 4px}
+.vc-composer textarea{flex:1;min-height:42px;max-height:174px;resize:none;border:0;outline:0;background:transparent;padding:10px 8px;font-size:14px;line-height:22px;letter-spacing:.005em;color:var(--vc-text);scrollbar-width:thin;scrollbar-color:#3a2b54 transparent}
+.vc-composer textarea::-webkit-scrollbar{width:4px;height:4px}
+.vc-composer textarea::-webkit-scrollbar-thumb{background:#3a2b54;border-radius:4px}
+.vc-composer textarea::-webkit-scrollbar-track{background:transparent}
+.vc-composer textarea::placeholder{color:#9486af;transition:color .15s}
+.vc-composer form:focus-within textarea::placeholder{color:#a89bc0}
+.vc-composer-send{display:grid;place-items:center;width:38px;height:38px;flex:none;margin:0 2px 2px;border:0;border-radius:12px;background:linear-gradient(135deg,#6d4aff,#a855f7 55%,#d8b4fe);color:#fff;box-shadow:0 8px 20px rgba(109,74,255,.42),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .14s,filter .14s,box-shadow .14s}
+.vc-composer-send:hover{transform:translateY(-1px);filter:brightness(1.07);box-shadow:0 10px 24px rgba(139,92,246,.5),inset 0 1px 0 rgba(255,255,255,.32)}
+.vc-composer-send:active{transform:scale(.95)}
+.vc-composer-send:disabled{opacity:.38;filter:grayscale(.45);transform:none;box-shadow:none;cursor:not-allowed}
+.vc-composer-send .ico{width:18px;height:18px}
+.vc-composer .vc-icon{width:36px;height:36px;margin-bottom:3px;border-radius:11px;color:#9a8bb4}
+.vc-composer .vc-icon:hover{background:rgba(139,92,246,.15);color:#ede2ff}
+.vc-composer .vc-icon:disabled{opacity:.35;cursor:not-allowed;background:transparent;color:var(--vc-muted)}
+.vc-composer .vc-icon .ico{width:18px;height:18px}
+.vc-composer-note{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px 9px;border-top:1px solid rgba(255,255,255,.05);background:linear-gradient(180deg,rgba(11,8,18,.12),rgba(11,8,18,.36));font-size:10.5px;color:#9486af}
+.vc-composer-note b{color:#c4b5fd;font-weight:700;letter-spacing:.02em}
+.vc-composer-note kbd{font:600 9.5px var(--vc-mono);border:1px solid #3a2b54;border-radius:5px;padding:1px 5px;background:#181125;color:#a99fc2;box-shadow:0 1px 0 rgba(255,255,255,.04)}
+.vc-ai-menu{display:flex;gap:5px;flex-wrap:wrap;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(12,9,19,.28)}
+.vc-ai-menu button{border:1px solid #42305f;border-radius:999px;background:#1c1430;color:#d8c7f5;font-size:10.5px;padding:4px 10px;transition:background .14s,border-color .14s}
 .vc-ai-menu button:hover{background:#2b1d47;border-color:#6b4fa0}
 .vc-no-post{font-size:11.5px;color:var(--vc-faint);text-align:center;padding:10px}
 
@@ -471,7 +482,9 @@ h1,h2,h3,h4,p{margin:0}
   .vc-search{height:34px;border-radius:10px}
   .vc-open-side{display:grid}
   .vc-composer{padding:2px 8px 8px}
-  .vc-composer textarea{font-size:16px}
+  .vc-composer form{border-radius:17px}
+  .vc-composer-row{padding:6px 6px 2px;gap:1px}
+  .vc-composer textarea{font-size:16px;min-height:40px;max-height:162px;padding:9px 5px;line-height:24px}
   .vc-msg{padding:3px 10px;gap:8px}
   .vc-chat-head{padding:8px 10px}
   .vc-chat-head .vc-btn{display:none}
@@ -481,7 +494,9 @@ h1,h2,h3,h4,p{margin:0}
   .vc-modal{padding:10px}
   .vc-modal-card{padding:16px;border-radius:18px;max-height:92dvh}
   .vc-toast{bottom:70px}
-  .vc-composer .vc-icon{width:30px;height:30px}
+  .vc-composer .vc-icon{width:32px;height:32px;margin-bottom:4px}
+  .vc-composer-send{width:36px;height:36px;border-radius:11px;margin-bottom:4px}
+  .vc-composer-note{padding:6px 10px 8px}
   .vc-composer-note span:last-child{display:none}
 }
 @media (prefers-reduced-motion:reduce){
