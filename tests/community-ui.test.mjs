@@ -37,6 +37,12 @@ test('the client covers messaging, realtime, friends, files, AI and notification
   assert.match(js, /private/i);
   assert.match(js, /Confirm and send/);
   assert.match(js, /@Viora Remind me tomorrow/);
+  assert.match(js, /Regenerate response/);
+  assert.match(js, /\/ai\/regenerate/);
+  assert.match(js, /Analyzing your request/);
+  assert.match(js, /Preparing your answer/);
+  assert.match(js, /<span class="vc-ai-label">/);
+  assert.match(js, /querySelector\('\.vc-ai-label'\)/);
   assert.doesNotMatch(js, /localStorage\.setItem\(['"]viora_(?:messages|community|chat)/);
 });
 

@@ -31,6 +31,14 @@ const AI_SNIPPETS = [
   ['Email my friend about ', 'Email my friend about my appointment'],
   ['Explain ', 'Explain how artificial intelligence works']
 ];
+const AI_STATUS_STEPS = [
+  'Analyzing your request…',
+  'Searching for information…',
+  'Checking accuracy…',
+  'Organizing my thoughts…',
+  'Refining my response…',
+  'Preparing your answer…'
+];
 const getMessage = id => state.messages.find(m => m.id === id) || null;
 
 function renderChat() {
@@ -105,14 +113,26 @@ function typingHtml() {
   if (!names.length) return '';
   return `${esc(names.slice(0, 3).join(', '))} ${names.length === 1 ? 'is' : 'are'} typing…`;
 }
+function aiStatusLabel(live) {
+  if (!live) return '';
+  const elapsed = Math.max(0, Date.now() - (live.since || Date.now()));
+  return AI_STATUS_STEPS[Math.min(AI_STATUS_STEPS.length - 1, Math.floor(elapsed / 2800))];
+}
 function aiLiveHtml() {
   if (!state.aiLive || state.aiLive.until < Date.now()) return '';
-  return `<div class="vc-ai-status"><span class="vc-ai-dots"><i></i><i></i><i></i></span>${esc(state.aiLive.label || 'Viora is working on your request…')}</div>`;
+  return `<div class="vc-ai-status" role="status" aria-live="polite"><span class="vc-ai-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="vc-ai-label">${esc(aiStatusLabel(state.aiLive))}</span></div>`;
 }
 function paintLive() {
   const t = $('#typing-line'), a = $('#ai-live');
-  if (t) t.innerHTML = typingHtml();
-  if (a) a.innerHTML = aiLiveHtml();
+  if (t) { const html = typingHtml(); if (t.innerHTML !== html) t.innerHTML = html; }
+  if (!a) return;
+  const html = aiLiveHtml();
+  if (a.innerHTML === html) return;
+  const current = a.querySelector('.vc-ai-status');
+  const label = state.aiLive && state.aiLive.until >= Date.now() ? aiStatusLabel(state.aiLive) : '';
+  const node = current?.querySelector('.vc-ai-label');
+  if (current && label && node && node.textContent !== label) { node.textContent = label; return; }
+  a.innerHTML = html;
 }
 
 function paintMessages({ stick = null } = {}) {
@@ -155,12 +175,13 @@ function messageHtml(m) {
   const mine = m.author?.id === state.me?.id;
   const canDelete = !m.deleted && (mine || (state.view.type === 'channel' && canModerate())) && !m.ai;
   const canEdit = !m.deleted && mine && !m.ai;
+  const canRegen = !m.deleted && !!m.ai && !!m.regenerable;
   const av = m.ai ? `<span class="vc-msg-av vc-msg-ai">${ic('sparkle')}</span>` : `<span class="vc-msg-av" style="${m.author?.avatar ? '' : 'background:' + colorOf(m.author?.name || '')}">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="" loading="lazy">` : esc(initials(m.author?.name))}</span>`;
   const head = `<div class="vc-msg-head"><b>${esc(m.author?.name || 'Viora Flash')}</b>${m.ai ? `<span class="vc-chip purple" style="padding:0 6px;font-size:9.5px">${ic('bot')} AI</span>` : ''}${m.private ? `<span class="vc-private" title="Only you can see this">${ic('lock')} private</span>` : ''}<time datetime="${esc(m.createdAt)}">${esc(fmtTime(m.createdAt))}</time>${m.editedAt ? `<span class="vc-count">(edited)</span>` : ''}</div>`;
   const reply = m.replyTo ? `<div class="vc-reply"><b>${esc(m.replyTo.author)}</b><span>${esc(m.replyTo.content || 'A message')}</span></div>` : '';
   const body = m.deleted ? `<div class="vc-deleted">This message was deleted.</div>` : `<div class="vc-msg-md">${md(m.content || '').replace(/(^|[\s>])@viora\b/gi, '$1<span class="vc-at">@Viora</span>')}</div>`;
   const reactions = !m.deleted && m.reactions && Object.keys(m.reactions).length ? `<div class="vc-reactions">${Object.entries(m.reactions).map(([emoji, ids]) => `<button type="button" class="vc-react ${(ids || []).includes(state.me?.id) ? 'mine' : ''}" data-act="react" data-mid="${esc(m.id)}" data-emoji="${esc(emoji)}" title="${ids.length} reaction${ids.length === 1 ? '' : 's'}">${emoji}<em>${ids.length}</em></button>`).join('')}<button type="button" class="vc-react add" data-act="react-menu" data-mid="${esc(m.id)}" aria-label="Add a reaction">${ic('plus')}</button></div>` : '';
-  const actions = `<div class="vc-msg-actions">${m.deleted ? '' : `<button type="button" data-act="react-menu" data-mid="${esc(m.id)}" title="React" aria-label="React">${ic('sparkle')}</button><button type="button" data-act="reply" data-mid="${esc(m.id)}" title="Reply" aria-label="Reply">${ic('undo')}</button>`}${canEdit ? `<button type="button" data-act="edit-message" data-mid="${esc(m.id)}" title="Edit" aria-label="Edit">${ic('edit')}</button>` : ''}${canDelete ? `<button type="button" data-act="delete-message" data-mid="${esc(m.id)}" title="Delete" aria-label="Delete">${ic('trash')}</button>` : ''}</div>`;
+  const actions = `<div class="vc-msg-actions">${m.deleted ? '' : `<button type="button" data-act="react-menu" data-mid="${esc(m.id)}" title="React" aria-label="React">${ic('sparkle')}</button><button type="button" data-act="reply" data-mid="${esc(m.id)}" title="Reply" aria-label="Reply">${ic('undo')}</button>`}${canRegen ? `<button type="button" data-act="regenerate" data-mid="${esc(m.id)}" title="Regenerate response" aria-label="Regenerate response">${ic('regen')}</button>` : ''}${canEdit ? `<button type="button" data-act="edit-message" data-mid="${esc(m.id)}" title="Edit" aria-label="Edit">${ic('edit')}</button>` : ''}${canDelete ? `<button type="button" data-act="delete-message" data-mid="${esc(m.id)}" title="Delete" aria-label="Delete">${ic('trash')}</button>` : ''}</div>`;
   return `<div class="vc-msg ${m.ai ? 'ai' : ''} ${m.deleted ? 'deleted' : ''}" data-mid="${esc(m.id)}">${av}<div class="vc-msg-body">${head}${reply}${body}${attachmentsHtml(m)}${tasksHtml(m)}${pollHtml(m)}${actionHtml(m)}${reactions}</div>${actions}</div>`;
 }
 
@@ -483,7 +504,7 @@ function handleEvent(name, data) {
   }
   if (name === 'ai-status') {
     if (inCurrentScope(data)) {
-      state.aiLive = data.state === 'done' ? null : { label: data.label || 'Viora is reading this conversation…', until: Date.now() + 45000 };
+      state.aiLive = data.state === 'done' ? null : { since: Date.now(), until: Date.now() + 45000 };
       paintLive();
     }
     return;
@@ -596,6 +617,7 @@ async function doAction(act, el, event) {
     case 'react': return toggleReaction(mid, el.dataset.emoji);
     case 'edit-message': return openEditMessage(mid);
     case 'delete-message': return deleteMessageAction(mid);
+    case 'regenerate': return regenerateMessage(mid);
     case 'task': return toggleTaskAction(mid, el.dataset.task);
     case 'vote': return voteAction(mid, el.dataset.option);
     case 'confirm-action': return confirmAIAction(el.dataset.id, 'confirm');
@@ -744,6 +766,23 @@ async function deleteMessageAction(mid) {
     if (m) { m.deleted = true; m.content = ''; m.attachments = []; m.tasks = null; m.poll = null; }
     paintMessages(); toast('Message deleted.');
   } catch (e) { toast(e.message, true); }
+}
+async function regenerateMessage(mid) {
+  const scope = scopeOfView();
+  const message = getMessage(mid);
+  if (!scope || !message?.ai || state.aiLive) return;
+  const button = document.querySelector('[data-act="regenerate"][data-mid="' + CSS.escape(mid) + '"]');
+  if (button) button.disabled = true;
+  state.aiLive = { since: Date.now(), until: Date.now() + 60000 };
+  paintLive();
+  try {
+    const out = await api('/ai/regenerate', { method: 'POST', body: { ...scope, messageId: mid } });
+    const i = state.messages.findIndex(m => m.id === mid);
+    if (i >= 0 && out.message) state.messages[i] = out.message;
+    paintMessages();
+    toast('Viora wrote a new response.');
+  } catch (e) { toast(e.message, true); }
+  finally { if (button) button.disabled = false; state.aiLive = null; paintLive(); }
 }
 async function toggleTaskAction(mid, taskId) {
   const scope = scopeOfView(); if (!scope) return;

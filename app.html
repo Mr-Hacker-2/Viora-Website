@@ -1427,7 +1427,7 @@ async function monitorResearch(id, signal, onUpdate) {
   }
 }
 const beginSearchStep = (trace, detail) => {
-  if (T.current(trace)?.k !== 'search') T.begin(trace, 'search', 'Searching the web', detail, { tool: 1 });
+  if (T.current(trace)?.k !== 'search') T.begin(trace, 'search', 'Searching for information', detail, { tool: 1 });
 };
 function isPlannerChatRequest(text) {
   if (window.VioraMentions?.mentioned(text)) return false; // "@GitHub add a task…" is for the plugin
@@ -1599,11 +1599,11 @@ async function send(text) {
   $('#input').value = ''; window.VioraMentions?.sent(text); try { localStorage.removeItem('viora_draft_' + S.email); } catch {} grow(); save(); render(); voiceEvent('viora:turn-start', { chatId: c.id });
   const idx = c.messages.length - 1, m = c.messages[idx], ctl = new AbortController(); let timingStart = 0; busy = ctl; m.stage = selectedHumanizer ? 'Analyzing your writing…' : 'Starting task…'; sendState(true); syncHumanizer();
   /* Activity record for the thinking panel: a step is added only where that thing really happens below. */
-  const tr = m.trace = T.createTrace(); let outcome = 'done'; T.begin(tr, 'understand', 'Understanding your question');
+  const tr = m.trace = T.createTrace(); let outcome = 'done'; T.begin(tr, 'understand', 'Analyzing your request');
   const th = $('#thread'), paint = () => { if (chat() !== c) return; const near = th.scrollHeight - th.scrollTop - th.clientHeight < 32, b = $('#b' + idx); if (b) { paintBody(b, m); if (busy === ctl) thinkSync(idx, m, true); /* a paint queued during streaming can fire after the reply ended: it must never put the panel back into a live state */ if (near) th.scrollTop = th.scrollHeight; } if (asst === 'human') syncHumanizer(); };
   if (!selectedHumanizer && weatherRequest && ['auto', 'flash'].includes(asst)) {
     m.eff = 'flash'; if (asst === 'auto') m.mode = 'flash';
-    m.stage = 'Fetching live weather…'; T.begin(tr, 'weather', 'Retrieving live weather'); paint();
+    m.stage = 'Checking the current weather…'; T.begin(tr, 'weather', 'Checking the current weather'); paint();
     const timeout = setTimeout(() => ctl.abort(), 45000);
     try {
       const liveWeather = await Weather.getWeather(text, {
@@ -1613,7 +1613,7 @@ async function send(text) {
       });
       if (ctl.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
       T.end(tr, 'weather', 'Live forecast received from Open-Meteo');
-      m.stage = 'Preparing a short explanation…'; T.begin(tr, 'write', 'Writing the weather response', 'Viora Flash is answering from the verified live forecast'); paint();
+      m.stage = 'Preparing your answer…'; T.begin(tr, 'write', 'Preparing your answer', 'Viora Flash is answering from the verified live forecast'); paint();
       try {
         const explanation = await flashWeatherExplanation(text, liveWeather, ctl.signal, wait => { m.wait = wait; paint(); });
         m.weather = liveWeather; m.content = explanation;
@@ -1741,11 +1741,11 @@ async function send(text) {
         } else if (step === 'pages') {
           m.searching = false;
           if (active && active.k === 'search') T.end(tr, 'search', 'Search results collected');
-          if (!T.current(tr) || T.current(tr).k !== 'sources') T.begin(tr, 'sources', 'Reading relevant pages', detail, { tool: 1 });
+          if (!T.current(tr) || T.current(tr).k !== 'sources') T.begin(tr, 'sources', 'Checking the sources', detail, { tool: 1 });
           else T.detail(tr, 'sources', detail);
         } else if (step === 'sources') {
           m.searching = false;
-          if (active && active.k === 'search') { T.end(tr, 'search', 'Search results collected'); T.begin(tr, 'sources', 'Reviewing sources', detail, { tool: 1 }); }
+          if (active && active.k === 'search') { T.end(tr, 'search', 'Search results collected'); T.begin(tr, 'sources', 'Checking accuracy', detail, { tool: 1 }); }
           else if (active && active.k === 'sources') T.detail(tr, 'sources', detail);
         }
         paint();
@@ -1798,7 +1798,7 @@ async function send(text) {
       if (nImg || pp.video || pp.audio) return T.begin(tr, pp.video ? 'video' : nImg ? 'image' : 'audio', pp.video ? 'Analyzing video' : nImg ? 'Analyzing images' : 'Analyzing audio', 'Sent ' + [nImg && plural(nImg, 'image'), pp.video && 'a video', pp.audio && 'an audio clip'].filter(Boolean).join(' and ') + ' to ' + modelName);
       if (codeFiles.length) return T.begin(tr, 'code', 'Processing code', 'Sent ' + plural(codeFiles.length, 'code file') + ' to ' + modelName);
       const used = [others.length && plural(others.length, 'attached file'), context.notes && 'project notes', context.memory.length && plural(context.memory.length, 'saved memory').replace('memorys', 'memories'), Array.isArray(m.src) && m.src.length && plural(m.src.length, 'web source')].filter(Boolean);
-      return used.length ? T.begin(tr, 'analyze', 'Analyzing information', used.join(' · ')) : T.begin(tr, 'prepare', 'Preparing your response', 'Waiting for ' + modelName);
+      return used.length ? T.begin(tr, 'analyze', 'Reviewing the details', used.join(' · ')) : T.begin(tr, 'prepare', 'Preparing your answer', 'Waiting for ' + modelName);
     };
     T.end(tr, 'connect');
     if (searchAsked) beginSearchStep(tr, 'Waiting for Viora’s server to return sources'); else waitStep();
@@ -1832,14 +1832,14 @@ async function send(text) {
           const step = j.viora_progress.step, detail = String(j.viora_progress.detail || '').slice(0, 140);
           m.searching = step === 'search';
           m.stage = detail || 'Researching…';
-          if (step === 'pages') { T.end(tr, 'search', detail); T.begin(tr, 'sources', 'Reading relevant pages', detail, { tool: 1 }); }
+          if (step === 'pages') { T.end(tr, 'search', detail); T.begin(tr, 'sources', 'Checking the sources', detail, { tool: 1 }); }
           else if (step === 'sources') T.detail(tr, 'sources', detail);
           else T.detail(tr, 'search', detail);
           render();
         }
         else if (j.error) { m.providerError = String(j.error.message || j.error).slice(0, 500); }
         else if (j.viora_incomplete) { m.incomplete = String(j.viora_incomplete.message || 'The answer ended before the provider confirmed completion.'); }
-        else if (j.viora_retry) { m.model = j.viora_retry.model || m.model; m.content = ''; m.note = [m.note, 'A second model improved this answer after a quality review.'].filter(Boolean).join(' · '); m.stage = 'Refining the answer…'; T.begin(tr, 'refine', 'Refining the answer', 'A second model is improving the draft after a quality review'); }
+        else if (j.viora_retry) { m.model = j.viora_retry.model || m.model; m.content = ''; m.note = [m.note, 'A second model improved this answer after a quality review.'].filter(Boolean).join(' · '); m.stage = 'Refining the answer…'; T.begin(tr, 'refine', 'Refining my response', 'A second model is improving the draft after a quality review'); }
         else if (j.viora_linux) {
           const call = LX.applyEvent(m, j.viora_linux);
           if (call) {
@@ -1876,7 +1876,7 @@ async function send(text) {
           m.timing = { ...m.timing, ...j.viora_metrics }; render();
         }
         else { const t = j.choices?.[0]?.delta?.content; if (t) { if (m.timing.firstTokenMs == null) m.timing.firstTokenMs = Math.round(performance.now() - timingStart);
-          if (!m.content) { const cur = T.current(tr); if (cur && cur.k === 'search') T.end(tr, 'search', 'The reply started without a source list'); if (!cur || cur.k !== 'write') T.begin(tr, 'write', wrote++ ? 'Writing the improved answer' : 'Writing the response'); }
+          if (!m.content) { const cur = T.current(tr); if (cur && cur.k === 'search') T.end(tr, 'search', 'The reply started without a source list'); if (!cur || cur.k !== 'write') T.begin(tr, 'write', wrote++ ? 'Refining my response' : 'Writing your answer'); }
           m.content += t; voiceEvent('viora:reply-delta', { chatId: c.id, index: idx, text: m.content }); } }
       } catch {}
     };
@@ -1903,7 +1903,7 @@ async function send(text) {
         const before = m.content.length;
         const why = needMore ? 'The connection dropped, so Viora is asking the model to pick up where it stopped' : 'The model reached its length limit, so Viora is asking it to continue';
         needMore = false; finishReason = ''; streamEnded = false; streamMalformed = false;
-        m.stage = 'Finishing the answer…'; T.begin(tr, 'continue', 'Finishing the answer', why); paint();
+        m.stage = 'Finishing the answer…'; T.begin(tr, 'continue', 'Finishing your answer', why); paint();
         let more;
         try {
           const history = NP.trimHistory(c.messages.slice(0, -1)).map(x => ({ role: x.role, content: x.content }));
