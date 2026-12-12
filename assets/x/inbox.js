@@ -4,6 +4,7 @@
    thread uses /api/chat and is kept in this browser only. */
 import { renderMarkdown as md, escapeHtml as esc, bindCodeCopy } from './markdown.js';
 import * as Notify from './notify.js';
+import { initVioraMention } from './viora-mention.js';
 
 const API = 'https://viora-auth-website.onrender.com';
 const BASE = API + '/api/community';
@@ -325,8 +326,10 @@ function start() {
     }
   });
 
-  /* "/viora" in the main chat box. Capture on the document runs before the chat's own Enter and submit handlers. */
+  /* "@viora" in the main chat box. Capture on the document runs before the chat's own Enter and submit handlers. */
   const input = $('#input');
+  // Typing "@v" wakes the server early, so a sleeping host doesn't delay the answer.
+  initVioraMention(input, $('#composer'), { wake: () => fetch(API + '/', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}) });
   const take = () => { replyingTo = ''; const text = input.value; input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); hint.hidden = true; summon(text); };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   document.addEventListener('keydown', e => {
