@@ -377,7 +377,7 @@ function toggleMembers() {
   else app.classList.toggle('members-on');
 }
 /* ---------- live connection ---------- */
-const EVENTS = ['ready', 'message', 'message-update', 'message-delete', 'typing', 'presence', 'ai-status', 'notification', 'unread', 'friend', 'community', 'channel', 'channel-deleted', 'dm', 'community-kick', 'community-delete', 'community-leave'];
+const EVENTS = ['ready', 'message', 'message-update', 'message-delete', 'typing', 'presence', 'ai-status', 'notification', 'unread', 'read', 'friend', 'community', 'channel', 'channel-deleted', 'dm', 'community-kick', 'community-delete', 'community-leave'];
 async function connectStream() {
   if (!token) return;
   if (state.es) { try { state.es.close(); } catch {} state.es = null; }
@@ -417,10 +417,12 @@ function handleEvent(name, data) {
     if (!m) return;
     if (inCurrentScope(data)) {
       const added = pushMessage(m);
-      if (added) { paintMessages(); updateComposerState(); }
+      if (added) { paintMessages(); updateComposerState(); if (!document.hidden && m.author?.id !== state.me?.id) markRead(); }
     } else {
-      if (data.channelId) bumpUnread('channel', data.channelId);
-      if (data.conversationId) bumpUnread('dm', data.conversationId);
+      if (m.author?.id !== state.me?.id || m.ai) {
+        if (data.channelId) bumpUnread('channel', data.channelId);
+        if (data.conversationId) bumpUnread('dm', data.conversationId);
+      }
       scheduleRefresh(1800);
     }
     return;
@@ -469,6 +471,14 @@ function handleEvent(name, data) {
       renderBadges();
       if (['mention', 'friend_request', 'community_invite', 'reminder'].includes(item.type)) toast(item.text);
     }
+    return;
+  }
+  if (name === 'read') {
+    const chat = data.scopeType === 'dm' ? state.dms.find(d => d.id === data.scopeId) : state.communities.flatMap(x => x.channels || []).find(x => x.id === data.scopeId);
+    if (chat) chat.unread = 0;
+    state.notifications.items = (state.notifications.items || []).map(n => (data.readIds || []).includes(n.id) ? { ...n, read: true } : n);
+    if (typeof data.unread === 'number') state.notifications.unread = data.unread;
+    renderSidebar(); renderBadges();
     return;
   }
   if (name === 'unread') {
@@ -1142,6 +1152,7 @@ function bindChrome() {
     if (!token) return;
     api('/presence', { method: 'POST', body: { status: document.hidden ? 'away' : 'online' } }).catch(() => {});
     if (!document.hidden && (!state.es || state.es.readyState === 2)) connectStream();
+    if (!document.hidden) markRead();
   });
   addEventListener('resize', () => { if (innerWidth > 1180) $('#app').classList.remove('members-on'); const input = $('#composer-input'); if (input) autoGrow(input); });
 }

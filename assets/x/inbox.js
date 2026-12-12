@@ -66,7 +66,7 @@ function start() {
       const { ticket } = await api('/stream-ticket', { method: 'POST' });
       es?.close();
       const source = es = new EventSource(`${BASE}/stream?ticket=${enc(ticket)}`);
-      for (const name of ['message', 'message-update', 'message-delete', 'notification', 'ai-status', 'friend', 'dm', 'community', 'channel'])
+      for (const name of ['message', 'message-update', 'message-delete', 'notification', 'ai-status', 'read', 'friend', 'dm', 'community', 'channel'])
         source.addEventListener(name, e => { try { onEvent(name, JSON.parse(e.data || '{}')); } catch (err) { console.warn('[inbox]', err); } });
       source.onerror = () => { source.close(); if (es === source) { es = null; retry = setTimeout(connect, 5000); } };
     } catch { retry = setTimeout(connect, 15000); }
@@ -105,6 +105,13 @@ function start() {
     }
     if (name === 'ai-status') {
       if (watching({ type: d.scopeType, id: d.scopeId })) { state.thinking = d.state === 'done' ? '' : 'Viora is thinking…'; status(); }
+      return;
+    }
+    if (name === 'read') {
+      const dm = state.dms.find(x => x.id === d.scopeId); if (dm) dm.unread = 0;
+      state.notes = state.notes.map(n => (d.readIds || []).includes(n.id) ? { ...n, read: true } : n);
+      if (typeof d.unread === 'number') state.unreadNotes = d.unread;
+      badge(); if (state.open && state.view.type === 'home') draw();
       return;
     }
     soon();
