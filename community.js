@@ -42,11 +42,11 @@ function renderChat() {
   const c = currentCommunity(), ch = currentChannel(), dm = currentDM();
   const name = ch ? '#' + ch.name : dm?.name || 'Conversation';
   const sub = ch ? (c?.name || '') + (ch.type === 'private' ? ' · private' : ch.type === 'announcement' ? ' · announcements' : '') : dm ? (dm.type === 'group' ? dm.members.length + ' people' : 'Direct message') : '';
-  const headAvatar = ch ? `<span class="vc-avatar" style="border-radius:11px;background:var(--vc-raised);color:var(--vc-accent-2);font-size:12px">${ic(ch.type === 'private' ? 'lock' : ch.type === 'announcement' ? 'bolt' : 'chat')}</span>` : avatar({ name: dm?.name || '', avatar: dm?.avatar }, 'sm');
+  const headAvatar = ch ? `<span class="vc-avatar" style="border-radius:11px;background:var(--vc-raised);color:var(--vc-accent-2);font-size:12px">${ic(ch.type === 'private' ? 'lock' : ch.type === 'announcement' ? 'megaphone' : 'hash')}</span>` : avatar({ name: dm?.name || '', avatar: dm?.avatar }, 'sm');
   const banner = c?.bannerUrl ? `<div class="vc-chat-banner"><img src="${esc(c.bannerUrl)}" alt=""></div>` : '';
   view.innerHTML = `<div class="vc-chat">${banner}
     <div class="vc-chat-head">${headAvatar}<div class="vc-row-copy"><b>${esc(name)}</b><small>${esc(sub)}</small></div>
-      <span class="vc-chip purple" title="Viora AI reads a message only when you address it">${ic('bot')} Viora AI</span>
+      <span class="vc-chip purple" title="Viora Flash reads a message only when you address it">${ic('bot')} Viora Flash</span>
       <div class="vc-chat-tools">${ch && canManage() ? `<button type="button" class="vc-icon" data-act="channel-menu" aria-label="Channel options" title="Channel options">${ic('more')}</button>` : ''}<button type="button" class="vc-icon" data-act="members" aria-label="Members" title="Members">${ic('user')}</button></div>
     </div>
     <div class="vc-chat-scroll" id="chat-scroll"><div class="vc-load-old" id="load-old" hidden><button type="button" class="vc-btn sm ghost" data-act="load-old">Load older messages</button></div><div id="chat-msgs"></div><div class="vc-typing" id="typing-line"></div><div id="ai-live"></div></div>
@@ -137,7 +137,7 @@ function messageHtml(m) {
   const canDelete = !m.deleted && (mine || (state.view.type === 'channel' && canModerate())) && !m.ai;
   const canEdit = !m.deleted && mine && !m.ai;
   const av = m.ai ? `<span class="vc-msg-av vc-msg-ai">${ic('sparkle')}</span>` : `<span class="vc-msg-av" style="${m.author?.avatar ? '' : 'background:' + colorOf(m.author?.name || '')}">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="" loading="lazy">` : esc(initials(m.author?.name))}</span>`;
-  const head = `<div class="vc-msg-head"><b>${esc(m.author?.name || 'Viora AI')}</b>${m.ai ? `<span class="vc-chip purple" style="padding:0 6px;font-size:9.5px">${ic('bot')} AI</span>` : ''}${m.private ? `<span class="vc-private" title="Only you can see this">${ic('lock')} private</span>` : ''}<time datetime="${esc(m.createdAt)}">${esc(fmtTime(m.createdAt))}</time>${m.editedAt ? `<span class="vc-count">(edited)</span>` : ''}</div>`;
+  const head = `<div class="vc-msg-head"><b>${esc(m.author?.name || 'Viora Flash')}</b>${m.ai ? `<span class="vc-chip purple" style="padding:0 6px;font-size:9.5px">${ic('bot')} AI</span>` : ''}${m.private ? `<span class="vc-private" title="Only you can see this">${ic('lock')} private</span>` : ''}<time datetime="${esc(m.createdAt)}">${esc(fmtTime(m.createdAt))}</time>${m.editedAt ? `<span class="vc-count">(edited)</span>` : ''}</div>`;
   const reply = m.replyTo ? `<div class="vc-reply"><b>${esc(m.replyTo.author)}</b><span>${esc(m.replyTo.content || 'A message')}</span></div>` : '';
   const body = m.deleted ? `<div class="vc-deleted">This message was deleted.</div>` : `<div class="vc-msg-md">${md(m.content || '')}</div>`;
   const reactions = !m.deleted && m.reactions && Object.keys(m.reactions).length ? `<div class="vc-reactions">${Object.entries(m.reactions).map(([emoji, ids]) => `<button type="button" class="vc-react ${(ids || []).includes(state.me?.id) ? 'mine' : ''}" data-act="react" data-mid="${esc(m.id)}" data-emoji="${esc(emoji)}" title="${ids.length} reaction${ids.length === 1 ? '' : 's'}">${emoji}<em>${ids.length}</em></button>`).join('')}<button type="button" class="vc-react add" data-act="react-menu" data-mid="${esc(m.id)}" aria-label="Add a reaction">${ic('plus')}</button></div>` : '';
@@ -1061,7 +1061,7 @@ function openInviteToFriend(userId) {
 async function openNotifications() {
   let data = state.notifications;
   try { const fresh = await api('/notifications'); data = { items: fresh.items || [], unread: fresh.unread || 0 }; state.notifications = data; renderBadges(); } catch (e) { /* show what we have */ }
-  const icons = { message: 'chat', mention: 'bolt', friend_request: 'user', friend_accepted: 'user', community_invite: 'globe', ai: 'sparkle', reminder: 'clock', system: 'info' };
+  const icons = { message: 'chat', mention: 'bell', friend_request: 'user', friend_accepted: 'user', community_invite: 'globe', ai: 'sparkle', reminder: 'clock', system: 'info' };
   const prefs = [['messages', 'Messages', 'New messages in channels and direct messages'], ['mentions', 'Mentions', 'When someone writes @yourname'], ['friends', 'Friends', 'Requests and accepted requests'], ['invites', 'Community invites', 'Invitations to join a community'], ['ai', 'Viora AI tasks', 'When an AI task finishes'], ['reminders', 'Reminders', 'Your private reminders']];
   const card = openModal({
     title: 'Notifications', subtitle: data.unread ? data.unread + ' unread' : 'All caught up', wide: true,
@@ -1362,7 +1362,7 @@ function renderSidebar() {
       const list = c.channels.filter(ch => ch.type === type);
       if (!list.length) return '';
       return `<div class="vc-side-section">${esc(label)}${canManage() && type === 'text' ? `<button type="button" data-act="new-channel" aria-label="Create channel">${ic('plus')}</button>` : ''}</div>` + list.map(ch => `<button type="button" class="vc-chan ${state.view.channelId === ch.id ? 'on' : ''}" data-act="open-channel" data-id="${esc(ch.id)}">
-        <span class="vc-ico-slot">${ic(ch.type === 'announcement' ? 'bolt' : ch.type === 'private' ? 'lock' : 'chat')}</span>
+        <span class="vc-ico-slot">${ic(ch.type === 'announcement' ? 'megaphone' : ch.type === 'private' ? 'lock' : 'hash')}</span>
         <span class="vc-chan-name">${esc(ch.name)}</span>${ch.unread ? `<span class="vc-badge">${ch.unread > 9 ? '9+' : ch.unread}</span>` : ''}
       </button>`).join('');
     };
@@ -1453,7 +1453,7 @@ function renderHome() {
       <article class="vc-card"><div class="vc-card-head"><h3>${ic('layers')} Your communities</h3><button type="button" class="vc-link" data-act="create-community">New</button></div>
         ${state.communities.length ? `<div class="vc-list">${state.communities.slice(0, 4).map(c => { const unread = (c.channels || []).reduce((n, ch) => n + (ch.unread || 0), 0); return `<button type="button" class="vc-row" data-act="open-community" data-id="${esc(c.id)}">${avatar({ name: c.name, avatar: c.iconUrl }, 'sm')}<span class="vc-row-copy"><b>${esc(c.name)}</b><small>${c.memberCount} members · ${esc(titleCase(c.role))}</small></span>${unread ? `<span class="vc-badge">${unread}</span>` : ''}</button>`; }).join('')}</div>` : `<div class="vc-empty"><b>No communities yet</b>Create your own space or join a public one.</div>`}
       </article>
-      <article class="vc-card"><div class="vc-card-head"><h3>${ic('sparkle')} Viora AI</h3>${state.capabilities.ai ? `<span class="vc-chip ok">Ready</span>` : `<span class="vc-chip warn">Limited</span>`}</div>
+      <article class="vc-card"><div class="vc-card-head"><h3>${ic('sparkle')} Viora Flash</h3>${state.capabilities.ai ? `<span class="vc-chip ok">Ready</span>` : `<span class="vc-chip warn">Limited</span>`}</div>
         <p class="vc-small vc-muted" style="line-height:1.55">Type <b>/Viora</b> inside any channel or direct message. Viora reads only when you mention it. Reminders stay private, and nothing is sent without confirmation.</p>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="vc-pill">Reminders</span><span class="vc-pill">Checklists</span><span class="vc-pill">Research</span><span class="vc-pill">Meeting polls</span><span class="vc-pill">Answers</span></div>
         <div style="margin-top:12px">${openFirst || `<button type="button" class="vc-btn sm ghost" data-act="create-community">${ic('plus')} Create a community to start</button>`}</div>
