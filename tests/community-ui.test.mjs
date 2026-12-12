@@ -40,10 +40,12 @@ test('the client covers messaging, realtime, friends, files, AI and notification
   assert.doesNotMatch(js, /localStorage\.setItem\(['"]viora_(?:messages|community|chat)/);
 });
 
-test('the stylesheet is dark, violet and responsive', async () => {
-  const css = await read('assets/x/community.css');
-  assert.match(css, /--vc-bg:#0b0812/);
-  assert.match(css, /--vc-accent:#8b5cf6/);
+test('the stylesheet follows the app theme and is responsive', async () => {
+  const [css, html] = await Promise.all([read('assets/x/community.css'), read('community.html')]);
+  assert.match(css, /--vc-bg:var\(--ink\)/);
+  assert.match(css, /--vc-accent:var\(--accent\)/);
+  assert.match(css, /:root\[data-theme="light"\]\{--ink:#f6f8fe/);
+  for (const file of ['prefs.js', 'theme-boot.js', 'accent.css', 'themes.css']) assert.ok(html.includes('assets/x/' + file), file);
   assert.match(css, /grid-template-columns:74px 286px minmax\(0,1fr\) 252px/);
   assert.match(css, /@media\(max-width:1180px\)/);
   assert.match(css, /@media\(max-width:860px\)/);
