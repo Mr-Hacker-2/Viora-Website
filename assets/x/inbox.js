@@ -1,4 +1,4 @@
-/* Notifications, messages and "@viora" inside app.html.
+/* Notifications and messages inside app.html.
    A bell in the header opens a side panel: what happened, your conversations, and a private thread with Viora.
    Messages and notifications come from the Community service (viora-auth/community.js); the private Viora
    thread uses /api/chat and is kept in this browser only. */
@@ -26,7 +26,7 @@ function start() {
   let replyingTo = ''; // the overview thread the next question belongs to
 
   /* ---------- page furniture ---------- */
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'assets/x/inbox.css?v=20261212-2'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'assets/x/inbox.css?v=20261212-3'; document.head.append(css);
   const bell = document.createElement('button');
   bell.type = 'button'; bell.id = 'ib-bell'; bell.className = 'icon-btn ib-bell';
   bell.setAttribute('aria-label', 'Notifications and messages'); bell.setAttribute('aria-expanded', 'false'); bell.title = 'Notifications and messages';
@@ -36,11 +36,6 @@ function start() {
   panel.id = 'ib-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Notifications and messages');
   panel.innerHTML = '<header class="ib-head"><button type="button" data-ib="back" aria-label="Back" hidden>‹</button><h2></h2><button type="button" data-ib="close" aria-label="Close">×</button></header><div class="ib-body"></div><div class="ib-live" role="status" hidden></div><button type="button" class="ib-target" data-ib="untarget" hidden>Replying in a thread <span aria-hidden="true">×</span></button><form class="ib-form" hidden><textarea rows="1" aria-label="Message"></textarea><button type="submit">Send</button></form>';
   const toasts = document.createElement('div'); toasts.className = 'ib-toasts'; toasts.setAttribute('role', 'status');
-  const hint = document.createElement('button');
-  hint.type = 'button'; hint.className = 'ib-hint'; hint.hidden = true;
-  hint.innerHTML = '<b>@viora</b><span>Ask Viora and get an AI overview</span>';
-  document.body.append(panel, toasts);
-  $('#composer').append(hint);
   const body = panel.querySelector('.ib-body'), form = panel.querySelector('.ib-form'), box = form.querySelector('textarea');
   const live = panel.querySelector('.ib-live'), title = panel.querySelector('h2'), back = panel.querySelector('[data-ib="back"]');
 
@@ -198,7 +193,7 @@ function start() {
   const ago = iso => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60e3); return !(m >= 1) ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : Math.floor(m / 1440) + 'd ago'; };
   function drawThread() {
     const me = { name: state.me?.name || S.name || 'You', avatar: state.me?.avatar };
-    const asked = t => message({ author: me, createdAt: t.createdAt, content: '@Viora ' + t.q });
+    const asked = t => message({ author: me, createdAt: t.createdAt, content: t.q });
     const answer = t => message({ ai: true, createdAt: t.answeredAt || t.createdAt, content: t.a || (t.pending ? '…' : '') });
     const threads = new Map();
     for (const t of state.thread) threads.set(threadId(t), [...(threads.get(threadId(t)) || []), t]);
@@ -217,7 +212,7 @@ function start() {
     const perm = Notify.permission();
     const dms = state.dms.map(c => `<button type="button" class="ib-row" data-ib="dm" data-id="${esc(c.id)}">${avatar({ author: { name: c.name, avatar: c.avatar } })}<span><b>${esc(c.name)}</b><small>${esc(c.last?.content || 'No messages yet')}</small></span>${c.unread ? `<em>${c.unread}</em>` : ''}</button>`).join('');
     const notes = state.notes.slice(0, 30).map(n => `<button type="button" class="ib-row ${n.read ? '' : 'new'}" data-ib="note" data-id="${esc(n.id)}"><i></i><span><b>${esc(n.text)}</b><small>${esc(day(n.at))}, ${esc(when(n.at))}</small></span></button>`).join('');
-    body.innerHTML = `<button type="button" class="ib-row" data-ib="viora">${viora}<span><b>Viora AI overview</b><small>Ask anything, or type @viora in the chat box</small></span></button>`
+    body.innerHTML = `<button type="button" class="ib-row" data-ib="viora">${viora}<span><b>Viora AI overview</b><small>Ask anything, privately</small></span></button>`
       + (perm === 'default' ? '<button type="button" class="ib-allow" data-ib="allow">Turn on desktop notifications</button>' : '')
       + (perm === 'denied' ? '<p class="ib-empty">Desktop notifications are blocked in your browser settings.</p>' : '')
       + (state.offline ? '<p class="ib-empty">Messages could not be loaded. Viora will try again.</p>' : '')
@@ -283,13 +278,6 @@ function start() {
       announce({ title: 'Viora replied', text: turn.a, privateTitle: 'Viora has replied', go: () => open({ type: 'viora' }) });
     return true;
   }
-  function summon(text) {
-    const q = text.replace(SUMMON, '').trim();
-    open({ type: 'viora' });
-    if (!q) return;
-    if (state.asking) { box.value = q; return; }
-    void ask(q);
-  }
 
   /* ---------- input ---------- */
   bell.addEventListener('click', () => { if (state.open) return close(); open({ type: 'home' }); refresh(); });
@@ -324,23 +312,6 @@ function start() {
       if (state.view === v) { box.value = text; state.thinking = err.message; status(); }
     }
   });
-
-  /* "/viora" in the main chat box. Capture on the document runs before the chat's own Enter and submit handlers. */
-  const input = $('#input');
-  const take = () => { replyingTo = ''; const text = input.value; input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); hint.hidden = true; summon(text); };
-  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
-  document.addEventListener('keydown', e => {
-    if (e.target !== input) return;
-    if (e.key === 'Tab' && !hint.hidden) { stop(e); fill(); return; }
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !SUMMON.test(input.value)) return;
-    if (readJSON('viora_settings_' + S.email, {}).enterToSend === false) return;
-    stop(e); take();
-  }, true);
-  document.addEventListener('submit', e => { if (e.target.id === 'composer' && SUMMON.test(input.value)) { stop(e); take(); } }, true);
-  const fill = () => { input.value = '@viora '; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); };
-  /* "@" also lists connected apps (mentions.js); while that menu is showing, it keeps the keys and the space. */
-  input.addEventListener('input', () => { const v = input.value.toLowerCase(), apps = $('#vmn-menu'); hint.hidden = !(v.startsWith('@') && '@viora'.startsWith(v)) || !!(apps && !apps.hidden); });
-  hint.addEventListener('click', e => { e.stopPropagation(); hint.hidden = true; fill(); });
 
   addEventListener('visibilitychange', () => { if (!document.hidden) { if (!es) connect(); refresh(); markRead(); } });
   addEventListener('pagehide', () => { clearTimeout(retry); es?.close(); es = null; });

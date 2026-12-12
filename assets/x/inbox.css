@@ -3,7 +3,7 @@
 .ib-badge{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#e5484d;color:#fff;font:700 10px/16px var(--sans)}
 .ib-badge[hidden]{display:none}
 #ib-panel{position:fixed;top:0;right:0;bottom:0;z-index:95;display:flex;flex-direction:column;width:min(440px,100vw);border-left:1px solid var(--line);background:var(--ink-2);color:var(--paper);box-shadow:0 0 50px #0005;font:14px/1.5 var(--sans)}
-#ib-panel[hidden],#ib-panel [hidden],.ib-hint[hidden]{display:none!important}
+#ib-panel[hidden],#ib-panel [hidden]{display:none!important}
 #ib-panel button{font:inherit;color:inherit;cursor:pointer}
 .ib-head{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--line)}
 .ib-head h2{flex:1;margin:0;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -60,7 +60,5 @@
 .ib-toast{display:block;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;background:var(--ink-2);color:var(--paper);box-shadow:0 12px 34px #0004;text-align:left;font:13px/1.45 var(--sans);cursor:pointer}
 .ib-toast b,.ib-toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib-toast span{color:var(--muted)}
-.ib-hint{position:absolute;left:clamp(12px,3vw,24px);bottom:100%;z-index:130;display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--raised,var(--ink-2));color:var(--paper);box-shadow:0 14px 40px #0004;font:13px var(--sans);cursor:pointer}
-.ib-hint b{color:var(--accent-ink,var(--accent))}.ib-hint span{color:var(--muted)}
 @media(min-width:1100px){body.ib-open #shell{width:calc(100% - 440px)!important}}
 @media(min-width:1100px){body.ib-open .ib-toasts{right:454px}}
