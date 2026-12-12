@@ -3,6 +3,7 @@
    Viora AI actions. localStorage holds only the existing Viora session token, never conversation data. */
 import { ic } from './assets/x/ic.js';
 import { render as md, esc } from './md.js';
+import { initVioraMention } from './assets/x/viora-mention.js';
 
 const API = 'https://viora-auth-website.onrender.com';
 const BASE = API + '/api/community';
@@ -55,7 +56,7 @@ function renderChat() {
   const scroller = $('#chat-scroll');
   if (scroller) scroller.addEventListener('scroll', () => { if (scroller.scrollTop < 70 && state.hasMore && !state.loadingOlder) loadOlder(); });
   const input = $('#composer-input');
-  if (input) { input.value = state.draft || ''; autoGrow(input); }
+  if (input) { input.value = state.draft || ''; autoGrow(input); syncMention = initVioraMention(input, $('#composer-form')); }
   renderComposerExtras();
   paintMessages({ stick: true });
 }
@@ -77,6 +78,8 @@ function composerHtml(ch, dm) {
   </form></div>`;
 }
 
+let syncMention = () => {}; // redraws the @Viora bubble after code changes the message box
+
 function autoGrow(input) { if (!input) return; input.style.height = 'auto'; input.style.height = Math.min(174, input.scrollHeight) + 'px'; }
 
 function renderComposerExtras() {
@@ -91,6 +94,7 @@ function renderComposerExtras() {
   const send = $('#composer-send'); if (send) send.disabled = !can || (!input?.value.trim() && !state.pendingAttachments.length);
   $$('[data-act="attach"], [data-act="emoji-input"]').forEach(b => { b.disabled = !can; });
   if (note) note.innerHTML = can ? '<span><b>@Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>' : `<span>${ic('lock')} Only admins and moderators can post in an announcement channel.</span>`;
+  syncMention();
 }
 
 function updateComposerState() { renderComposerExtras(); }
