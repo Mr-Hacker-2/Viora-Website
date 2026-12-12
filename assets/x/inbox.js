@@ -1,4 +1,4 @@
-/* Notifications, messages and "/viora" inside app.html.
+/* Notifications, messages and "@viora" inside app.html.
    A bell in the header opens a side panel: what happened, your conversations, and a private thread with Viora.
    Messages and notifications come from the Community service (viora-auth/community.js); the private Viora
    thread uses /api/chat and is kept in this browser only. */
@@ -7,7 +7,7 @@ import * as Notify from './notify.js';
 
 const API = 'https://viora-auth-website.onrender.com';
 const BASE = API + '/api/community';
-const SUMMON = /^\s*\/viora\b[ \t]*/i;
+const SUMMON = /^\s*@viora\b[:,]?[ \t]*/i;
 const enc = encodeURIComponent;
 const $ = s => document.querySelector(s);
 const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -22,10 +22,11 @@ function start() {
     messages: [], thread: readJSON(KEY, []), asking: null, loading: false, offline: false, thinking: ''
   };
   let es = null, retry = 0, refreshTimer = 0;
-  const seen = new Set();
+  const seen = new Set(), opened = new Set();
+  let replyingTo = ''; // the overview thread the next question belongs to
 
   /* ---------- page furniture ---------- */
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'assets/x/inbox.css?v=20261212-1'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'assets/x/inbox.css?v=20261212-2'; document.head.append(css);
   const bell = document.createElement('button');
   bell.type = 'button'; bell.id = 'ib-bell'; bell.className = 'icon-btn ib-bell';
   bell.setAttribute('aria-label', 'Notifications and messages'); bell.setAttribute('aria-expanded', 'false'); bell.title = 'Notifications and messages';
@@ -33,11 +34,11 @@ function start() {
   $('#acct').before(bell);
   const panel = document.createElement('aside');
   panel.id = 'ib-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Notifications and messages');
-  panel.innerHTML = '<header class="ib-head"><button type="button" data-ib="back" aria-label="Back" hidden>‹</button><h2></h2><button type="button" data-ib="close" aria-label="Close">×</button></header><div class="ib-body"></div><div class="ib-live" role="status" hidden></div><form class="ib-form" hidden><textarea rows="1" aria-label="Message"></textarea><button type="submit">Send</button></form>';
+  panel.innerHTML = '<header class="ib-head"><button type="button" data-ib="back" aria-label="Back" hidden>‹</button><h2></h2><button type="button" data-ib="close" aria-label="Close">×</button></header><div class="ib-body"></div><div class="ib-live" role="status" hidden></div><button type="button" class="ib-target" data-ib="untarget" hidden>Replying in a thread <span aria-hidden="true">×</span></button><form class="ib-form" hidden><textarea rows="1" aria-label="Message"></textarea><button type="submit">Send</button></form>';
   const toasts = document.createElement('div'); toasts.className = 'ib-toasts'; toasts.setAttribute('role', 'status');
   const hint = document.createElement('button');
   hint.type = 'button'; hint.className = 'ib-hint'; hint.hidden = true;
-  hint.innerHTML = '<b>/viora</b><span>Summon Viora in a side thread</span>';
+  hint.innerHTML = '<b>@viora</b><span>Ask Viora and get an AI overview</span>';
   document.body.append(panel, toasts);
   $('#composer').append(hint);
   const body = panel.querySelector('.ib-body'), form = panel.querySelector('.ib-form'), box = form.querySelector('textarea');
@@ -177,9 +178,9 @@ function start() {
   const message = (m, extra = '') => `<article class="ib-msg">${avatar(m)}<div class="ib-main"><div class="ib-meta"><b>${esc(m.ai ? 'Viora AI' : m.author?.name || 'Someone')}</b><time>${esc(when(m.createdAt))}</time>${m.private ? '<small>only you</small>' : ''}</div>${m.replyTo ? `<div class="ib-quote"><b>${esc(m.replyTo.author)}</b> ${esc(m.replyTo.content || '')}</div>` : ''}<div class="ib-md">${m.deleted ? '<i>This message was deleted.</i>' : m.html ?? md(m.content || '')}</div>${m.attachments?.length ? `<a class="ib-more" href="community.html#${state.view.type === 'dm' ? 'dm=' + enc(state.view.id) : ''}">View ${m.attachments.length} attachment${m.attachments.length > 1 ? 's' : ''}</a>` : ''}${extra}</div></article>`;
   function highlight(root) {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
-    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('code,pre,a') && /(^|\s)[@/][\w-]/.test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
+    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('code,pre,a') && /(^|\s)@[\w-]/.test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
     for (const node of nodes) {
-      const parts = node.nodeValue.split(/((?<=^|\s)(?:@[\w-]+|\/viora\b))/i);
+      const parts = node.nodeValue.split(/((?<=^|\s)@[\w-]+)/i);
       node.replaceWith(...parts.map((p, i) => { if (!(i % 2)) return p; const s = document.createElement('span'); s.className = 'ib-mention'; s.textContent = p; return s; }));
     }
   }
@@ -188,25 +189,35 @@ function start() {
   function upsert(m) { const i = state.messages.findIndex(x => x.id === m.id); if (i >= 0) state.messages[i] = m; else state.messages.push(m); }
   function drawMessages() {
     const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 80 || !body.querySelector('.ib-msg');
-    body.innerHTML = state.messages.length ? dated(state.messages, m => message(m)) : '<p class="ib-empty">No messages yet. Say hello, or type /viora to ask Viora here.</p>';
+    body.innerHTML = state.messages.length ? dated(state.messages, m => message(m)) : '<p class="ib-empty">No messages yet. Say hello, or type @viora to ask Viora here.</p>';
     body.querySelectorAll('.ib-md').forEach(highlight); bindCodeCopy(body);
     if (stick) body.scrollTop = body.scrollHeight;
   }
+  /* One thread per question: the question, then "N replies · Last reply …" that opens Viora's answer and the follow-ups. */
+  const threadId = t => t.root || t.id;
+  const ago = iso => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60e3); return !(m >= 1) ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : Math.floor(m / 1440) + 'd ago'; };
   function drawThread() {
-    const greeting = `<article class="ib-msg">${viora}<div class="ib-main"><div class="ib-meta"><b>Viora AI</b></div><div class="ib-md"><p>Hi ${esc(String(state.me?.name || '').split(' ')[0] || 'there')}, I'm here. Ask me anything. This thread is private to you and saved in this browser.</p></div></div></article>`;
-    body.innerHTML = greeting + dated(state.thread, t => {
-      const reply = `<button type="button" class="ib-replies" data-ib="toggle" data-id="${esc(t.id)}" aria-expanded="${!t.folded}">1 reply</button>` +
-        (t.folded ? '' : `<div class="ib-reply">${message({ ai: true, createdAt: t.answeredAt || t.createdAt, content: t.a || (t.pending ? '…' : '') })}</div>`);
-      return message({ author: { name: state.me?.name || S.name || 'You', avatar: state.me?.avatar }, createdAt: t.createdAt, content: '@Viora ' + t.q }, reply);
-    });
+    const me = { name: state.me?.name || S.name || 'You', avatar: state.me?.avatar };
+    const asked = t => message({ author: me, createdAt: t.createdAt, content: '@Viora ' + t.q });
+    const answer = t => message({ ai: true, createdAt: t.answeredAt || t.createdAt, content: t.a || (t.pending ? '…' : '') });
+    const threads = new Map();
+    for (const t of state.thread) threads.set(threadId(t), [...(threads.get(threadId(t)) || []), t]);
+    const html = [...threads].map(([id, turns]) => {
+      const first = turns[0], last = turns[turns.length - 1], count = turns.length * 2 - 1, open = opened.has(id);
+      const faces = (turns.length > 1 ? avatar({ author: me }) : '') + viora;
+      return `<section class="ib-thread">${asked(first)}<div class="ib-under"><button type="button" class="ib-replies" data-ib="toggle" data-id="${esc(id)}" aria-expanded="${open}"><span class="ib-faces">${faces}</span><b>${count} ${count === 1 ? 'reply' : 'replies'}</b><small>${last.pending ? 'Viora is thinking…' : 'Last reply ' + ago(last.answeredAt || last.createdAt)}</small></button>`
+        + (open ? `<div class="ib-reply">${answer(first)}${turns.slice(1).map(t => asked(t) + answer(t)).join('')}<button type="button" class="ib-again" data-ib="reply" data-id="${esc(id)}">Reply to Viora…</button></div>` : '') + '</div></section>';
+    }).join('');
+    const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    body.innerHTML = html || '<p class="ib-empty">Ask Viora anything. Each question gets its own thread, private to you and saved in this browser.</p>';
     body.querySelectorAll('.ib-md').forEach(highlight); bindCodeCopy(body);
-    body.scrollTop = body.scrollHeight;
+    if (stick) body.scrollTop = body.scrollHeight;
   }
   function drawHome() {
     const perm = Notify.permission();
     const dms = state.dms.map(c => `<button type="button" class="ib-row" data-ib="dm" data-id="${esc(c.id)}">${avatar({ author: { name: c.name, avatar: c.avatar } })}<span><b>${esc(c.name)}</b><small>${esc(c.last?.content || 'No messages yet')}</small></span>${c.unread ? `<em>${c.unread}</em>` : ''}</button>`).join('');
     const notes = state.notes.slice(0, 30).map(n => `<button type="button" class="ib-row ${n.read ? '' : 'new'}" data-ib="note" data-id="${esc(n.id)}"><i></i><span><b>${esc(n.text)}</b><small>${esc(day(n.at))}, ${esc(when(n.at))}</small></span></button>`).join('');
-    body.innerHTML = `<button type="button" class="ib-row" data-ib="viora">${viora}<span><b>Viora AI</b><small>Ask anything, or type /viora in the chat box</small></span></button>`
+    body.innerHTML = `<button type="button" class="ib-row" data-ib="viora">${viora}<span><b>Viora AI overview</b><small>Ask anything, or type @viora in the chat box</small></span></button>`
       + (perm === 'default' ? '<button type="button" class="ib-allow" data-ib="allow">Turn on desktop notifications</button>' : '')
       + (perm === 'denied' ? '<p class="ib-empty">Desktop notifications are blocked in your browser settings.</p>' : '')
       + (state.offline ? '<p class="ib-empty">Messages could not be loaded. Viora will try again.</p>' : '')
@@ -218,8 +229,10 @@ function start() {
   function draw() {
     const v = state.view, home = v.type === 'home';
     back.hidden = home; form.hidden = home;
-    title.textContent = home ? 'Inbox' : v.type === 'viora' ? 'Viora AI' : v.type === 'dm' ? state.dms.find(x => x.id === v.id)?.name || 'Messages' : channelName(v.id);
-    box.placeholder = v.type === 'viora' ? 'Ask Viora…' : 'Message, or /viora to ask Viora';
+    title.textContent = home ? 'Inbox' : v.type === 'viora' ? 'Viora AI overview' : v.type === 'dm' ? state.dms.find(x => x.id === v.id)?.name || 'Messages' : channelName(v.id);
+    box.placeholder = v.type === 'viora' ? 'Ask Viora…' : 'Message, or @viora to ask Viora';
+    panel.classList.toggle('ib-overview', v.type === 'viora');
+    panel.querySelector('.ib-target').hidden = !(v.type === 'viora' && replyingTo);
     status();
     if (home) drawHome();
     else if (v.type === 'viora') drawThread();
@@ -229,12 +242,14 @@ function start() {
 
   /* ---------- the private Viora thread ---------- */
   const save = () => { state.thread = state.thread.slice(-30); try { localStorage.setItem(KEY, JSON.stringify(state.thread)); } catch {} };
-  async function ask(q) {
+  async function ask(q, root = '') {
     if (state.asking) return false;
     const turn = { id: Date.now().toString(36), q, a: '', createdAt: new Date().toISOString(), pending: true };
-    const history = state.thread.slice(-6).filter(t => t.a && !t.failed).flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]);
-    state.thread.push(turn); state.asking = turn;
+    const history = (root ? state.thread.filter(t => threadId(t) === root) : state.thread).slice(-6).filter(t => t.a && !t.failed).flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]);
+    if (root) turn.root = root;
+    state.thread.push(turn); state.asking = turn; opened.add(threadId(turn));
     const paint = () => { if (state.open && state.view.type === 'viora') drawThread(); };
+    body.scrollTop = body.scrollHeight;
     paint();
     let answer = '', frame = 0;
     try {
@@ -288,7 +303,9 @@ function start() {
     else if (ib === 'dm') setView({ type: 'dm', id });
     else if (ib === 'note') { const n = state.notes.find(x => x.id === id); if (n) follow(n); }
     else if (ib === 'allow') Notify.ask().then(draw);
-    else if (ib === 'toggle') { const t = state.thread.find(x => x.id === id); if (t) { t.folded = !t.folded; save(); drawThread(); } }
+    else if (ib === 'toggle') { if (!opened.delete(id)) opened.add(id); drawThread(); }
+    else if (ib === 'reply') { replyingTo = id; panel.querySelector('.ib-target').hidden = false; box.focus(); }
+    else if (ib === 'untarget') { replyingTo = ''; b.hidden = true; box.focus(); }
   });
   panel.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
@@ -297,7 +314,7 @@ function start() {
     const text = box.value.trim(), v = state.view; if (!text) return;
     if (v.type === 'viora') {
       if (state.asking) return;
-      box.value = ''; const q = text.replace(SUMMON, '').trim(); if (q) void ask(q); return;
+      box.value = ''; const q = text.replace(SUMMON, '').trim(), root = replyingTo; replyingTo = ''; panel.querySelector('.ib-target').hidden = true; if (q) void ask(q, root); return;
     }
     box.value = '';
     try {
@@ -310,7 +327,7 @@ function start() {
 
   /* "/viora" in the main chat box. Capture on the document runs before the chat's own Enter and submit handlers. */
   const input = $('#input');
-  const take = () => { const text = input.value; input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); hint.hidden = true; summon(text); };
+  const take = () => { replyingTo = ''; const text = input.value; input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); hint.hidden = true; summon(text); };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   document.addEventListener('keydown', e => {
     if (e.target !== input) return;
@@ -320,8 +337,9 @@ function start() {
     stop(e); take();
   }, true);
   document.addEventListener('submit', e => { if (e.target.id === 'composer' && SUMMON.test(input.value)) { stop(e); take(); } }, true);
-  const fill = () => { input.value = '/viora '; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); };
-  input.addEventListener('input', () => { const v = input.value.toLowerCase(); hint.hidden = !(v.startsWith('/') && '/viora'.startsWith(v)); });
+  const fill = () => { input.value = '@viora '; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); };
+  /* "@" also lists connected apps (mentions.js); while that menu is showing, it keeps the keys and the space. */
+  input.addEventListener('input', () => { const v = input.value.toLowerCase(), apps = $('#vmn-menu'); hint.hidden = !(v.startsWith('@') && '@viora'.startsWith(v)) || !!(apps && !apps.hidden); });
   hint.addEventListener('click', e => { e.stopPropagation(); hint.hidden = true; fill(); });
 
   addEventListener('visibilitychange', () => { if (!document.hidden) { if (!es) connect(); refresh(); markRead(); } });

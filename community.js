@@ -13,7 +13,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const state = {
   me: null, communities: [], dms: [], friends: [], requests: { incoming: [], outgoing: [] }, blocked: [],
-  notifications: { items: [], unread: 0 }, reminders: [], discover: [], discoverQuery: '',
+  notifications: { items: [], unread: 0 }, reminders: [], discover: [], discoverQuery: '', threadId: '', openThreads: new Set(),
   settings: { notifications: {} }, capabilities: {}, view: { type: 'home' },
   messages: [], hasMore: false, channel: null, communityDetails: null, memberList: [],
   typing: {}, aiLive: null, friendTab: 'all', friendResults: [], pendingAttachments: [], replyTo: null,
@@ -73,7 +73,7 @@ function composerHtml(ch, dm) {
       <button type="button" class="vc-icon" data-act="emoji-input" aria-label="Add an emoji" title="Add an emoji">${ic('sparkle')}</button>
       <button type="submit" class="vc-composer-send" id="composer-send" aria-label="Send message">${ic('send')}</button>
     </div>
-    <div class="vc-composer-note" id="composer-note"><span><b>/Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
+    <div class="vc-composer-note" id="composer-note"><span><b>@Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
   </form></div>`;
 }
 
@@ -82,14 +82,15 @@ function autoGrow(input) { if (!input) return; input.style.height = 'auto'; inpu
 function renderComposerExtras() {
   const pending = $('#pending'), bar = $('#reply-bar'), menu = $('#ai-menu'), input = $('#composer-input'), note = $('#composer-note');
   if (pending) pending.innerHTML = state.pendingAttachments.map((a, i) => `<span class="vc-chip">${ic('note')}<span>${esc(a.name)}</span><button type="button" data-act="remove-attachment" data-index="${i}" aria-label="Remove ${esc(a.name)}">${ic('close')}</button></span>`).join('');
-  if (bar) bar.innerHTML = state.replyTo ? `<div class="vc-replybar"><span>Replying to <b>${esc(state.replyTo.author?.name || 'message')}</b>${state.replyTo.content ? ` · <i>${esc(state.replyTo.content.slice(0, 90))}</i>` : ''}</span><button type="button" class="vc-icon" data-act="cancel-reply" aria-label="Cancel reply">${ic('close')}</button></div>` : '';
-  if (menu) menu.hidden = !(input && input.value.trim().startsWith('/'));
+  if (bar) bar.innerHTML = state.threadId ? `<div class="vc-replybar"><span>Replying in a <b>Viora thread</b></span><button type="button" class="vc-icon" data-act="cancel-reply" aria-label="Leave the thread">${ic('close')}</button></div>` : state.replyTo ? `<div class="vc-replybar"><span>Replying to <b>${esc(state.replyTo.author?.name || 'message')}</b>${state.replyTo.content ? ` · <i>${esc(state.replyTo.content.slice(0, 90))}</i>` : ''}</span><button type="button" class="vc-icon" data-act="cancel-reply" aria-label="Cancel reply">${ic('close')}</button></div>` : '';
+  const typed = input ? input.value.trim().toLowerCase() : '';
+  if (menu) menu.hidden = !(typed.startsWith('@') && '@viora'.startsWith(typed));
   const channel = currentChannel();
   const can = !channel || channel.canPost !== false;
   if (input) { input.disabled = !can; input.placeholder = can ? input.placeholder : 'Only admins and moderators can post in this channel'; }
   const send = $('#composer-send'); if (send) send.disabled = !can || (!input?.value.trim() && !state.pendingAttachments.length);
   $$('[data-act="attach"], [data-act="emoji-input"]').forEach(b => { b.disabled = !can; });
-  if (note) note.innerHTML = can ? '<span><b>/Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>' : `<span>${ic('lock')} Only admins and moderators can post in an announcement channel.</span>`;
+  if (note) note.innerHTML = can ? '<span><b>@Viora</b> asks the AI in this chat</span><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>' : `<span>${ic('lock')} Only admins and moderators can post in an announcement channel.</span>`;
 }
 
 function updateComposerState() { renderComposerExtras(); }
@@ -116,19 +117,33 @@ function paintMessages({ stick = null } = {}) {
   const scroller = $('#chat-scroll');
   const near = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160 : true;
   let html = '', lastDay = '';
+  /* Replies in a thread sit under their question; one whose question is not loaded stays in the main list. */
+  const ids = new Set(state.messages.map(m => m.id)), threads = new Map();
+  for (const m of state.messages) if (m.threadId && ids.has(m.threadId)) threads.set(m.threadId, [...(threads.get(m.threadId) || []), m]);
   for (const m of state.messages) {
+    if (m.threadId && ids.has(m.threadId)) continue;
     const day = dayKey(m.createdAt);
     if (day && day !== lastDay) { html += `<div class="vc-date">${esc(dayLabel(m.createdAt))}</div>`; lastDay = day; }
-    html += messageHtml(m);
+    html += messageHtml(m) + threadHtml(m.id, threads.get(m.id));
   }
   if (!state.messages.length) {
     const ch = currentChannel();
-    html = `<div class="vc-empty" style="margin:28px auto;max-width:460px"><b>${state.view.type === 'channel' ? 'This is the start of #' + esc(ch?.name || 'the channel') : 'Say hello'}</b>${state.view.type === 'channel' ? 'Share a message, a file, or ask <b>/Viora</b> for help.' : 'Only the people in this conversation can see it.'}<div style="margin-top:10px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap"><span class="vc-pill">/Viora Remind me tomorrow…</span><span class="vc-pill">/Viora Make a checklist…</span></div></div>`;
+    html = `<div class="vc-empty" style="margin:28px auto;max-width:460px"><b>${state.view.type === 'channel' ? 'This is the start of #' + esc(ch?.name || 'the channel') : 'Say hello'}</b>${state.view.type === 'channel' ? 'Share a message, a file, or ask <b>@Viora</b> for help.' : 'Only the people in this conversation can see it.'}<div style="margin-top:10px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap"><span class="vc-pill">@Viora Remind me tomorrow…</span><span class="vc-pill">@Viora Make a checklist…</span></div></div>`;
   }
   holder.innerHTML = html;
   const older = $('#load-old'); if (older) older.hidden = !state.hasMore;
   paintLive();
   if (scroller && (stick === true || (stick === null && near))) scroller.scrollTop = scroller.scrollHeight;
+}
+
+function threadHtml(id, replies) {
+  if (!replies?.length) return '';
+  const open = state.openThreads.has(id), last = replies[replies.length - 1];
+  const faces = [...new Map(replies.map(m => [m.ai ? 'viora' : m.author?.id, m])).values()].slice(0, 3).map(m => m.ai
+    ? '<i class="vc-face ai"><img src="assets/mark.png" alt=""></i>'
+    : `<i class="vc-face" style="${m.author?.avatar ? '' : 'background:' + colorOf(m.author?.name || '')}">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="">` : esc(initials(m.author?.name))}</i>`).join('');
+  const ago = timeAgo(last.createdAt), when = ago === 'now' ? 'just now' : /^\d+[mhd]$/.test(ago) ? ago + ' ago' : ago;
+  return `<div class="vc-thread ${open ? 'open' : ''}"><button type="button" class="vc-thread-bar" data-act="thread-toggle" data-thread="${esc(id)}" aria-expanded="${open}"><span class="vc-faces">${faces}</span><b>${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}</b><span>Last reply ${esc(when)}</span></button>${open ? `<div class="vc-thread-body">${replies.map(messageHtml).join('')}<button type="button" class="vc-thread-reply" data-act="thread-reply" data-thread="${esc(id)}">Reply to Viora…</button></div>` : ''}</div>`;
 }
 
 function messageHtml(m) {
@@ -139,7 +154,7 @@ function messageHtml(m) {
   const av = m.ai ? `<span class="vc-msg-av vc-msg-ai">${ic('sparkle')}</span>` : `<span class="vc-msg-av" style="${m.author?.avatar ? '' : 'background:' + colorOf(m.author?.name || '')}">${m.author?.avatar ? `<img src="${esc(m.author.avatar)}" alt="" loading="lazy">` : esc(initials(m.author?.name))}</span>`;
   const head = `<div class="vc-msg-head"><b>${esc(m.author?.name || 'Viora Flash')}</b>${m.ai ? `<span class="vc-chip purple" style="padding:0 6px;font-size:9.5px">${ic('bot')} AI</span>` : ''}${m.private ? `<span class="vc-private" title="Only you can see this">${ic('lock')} private</span>` : ''}<time datetime="${esc(m.createdAt)}">${esc(fmtTime(m.createdAt))}</time>${m.editedAt ? `<span class="vc-count">(edited)</span>` : ''}</div>`;
   const reply = m.replyTo ? `<div class="vc-reply"><b>${esc(m.replyTo.author)}</b><span>${esc(m.replyTo.content || 'A message')}</span></div>` : '';
-  const body = m.deleted ? `<div class="vc-deleted">This message was deleted.</div>` : `<div class="vc-msg-md">${md(m.content || '')}</div>`;
+  const body = m.deleted ? `<div class="vc-deleted">This message was deleted.</div>` : `<div class="vc-msg-md">${md(m.content || '').replace(/(^|[\s>])@viora\b/gi, '$1<span class="vc-at">@Viora</span>')}</div>`;
   const reactions = !m.deleted && m.reactions && Object.keys(m.reactions).length ? `<div class="vc-reactions">${Object.entries(m.reactions).map(([emoji, ids]) => `<button type="button" class="vc-react ${(ids || []).includes(state.me?.id) ? 'mine' : ''}" data-act="react" data-mid="${esc(m.id)}" data-emoji="${esc(emoji)}" title="${ids.length} reaction${ids.length === 1 ? '' : 's'}">${emoji}<em>${ids.length}</em></button>`).join('')}<button type="button" class="vc-react add" data-act="react-menu" data-mid="${esc(m.id)}" aria-label="Add a reaction">${ic('plus')}</button></div>` : '';
   const actions = `<div class="vc-msg-actions">${m.deleted ? '' : `<button type="button" data-act="react-menu" data-mid="${esc(m.id)}" title="React" aria-label="React">${ic('sparkle')}</button><button type="button" data-act="reply" data-mid="${esc(m.id)}" title="Reply" aria-label="Reply">${ic('undo')}</button>`}${canEdit ? `<button type="button" data-act="edit-message" data-mid="${esc(m.id)}" title="Edit" aria-label="Edit">${ic('edit')}</button>` : ''}${canDelete ? `<button type="button" data-act="delete-message" data-mid="${esc(m.id)}" title="Delete" aria-label="Delete">${ic('trash')}</button>` : ''}</div>`;
   return `<div class="vc-msg ${m.ai ? 'ai' : ''} ${m.deleted ? 'deleted' : ''}" data-mid="${esc(m.id)}">${av}<div class="vc-msg-body">${head}${reply}${body}${attachmentsHtml(m)}${tasksHtml(m)}${pollHtml(m)}${actionHtml(m)}${reactions}</div>${actions}</div>`;
@@ -188,7 +203,7 @@ function parseHash() {
 function setView(view) {
   state.view = view;
   state.messages = []; state.hasMore = false; state.typing = {}; state.aiLive = null;
-  state.replyTo = null; state.pendingAttachments = []; state.draft = ''; state.channel = null;
+  state.replyTo = null; state.threadId = ''; state.openThreads.clear(); state.pendingAttachments = []; state.draft = ''; state.channel = null;
   state.communityDetails = null; state.memberList = [];
   closeSide(); updateHash(); renderShell(); renderView();
   const scroller = $('#chat-scroll'); if (scroller) scroller.scrollTop = scroller.scrollHeight;
@@ -357,13 +372,18 @@ async function sendMessage(event) {
   if (!content && !state.pendingAttachments.length) return;
   const body = { content, attachments: state.pendingAttachments.map(a => ({ key: a.key, name: a.name, contentType: a.contentType, size: a.size })) };
   if (state.replyTo) body.replyTo = state.replyTo.id;
+  if (state.threadId) {
+    body.threadId = state.threadId;
+    if (!/@viora\b/i.test(body.content)) body.content = ('@Viora ' + body.content).trim();
+    state.openThreads.add(state.threadId);
+  }
   const path = state.view.type === 'channel' ? `/channels/${enc(state.view.channelId)}/messages` : `/dms/${enc(state.view.dmId)}/messages`;
   if (send) send.disabled = true;
   try {
     const out = await api(path, { method: 'POST', body });
     pushMessage(out.message);
-    state.draft = ''; state.replyTo = null; state.pendingAttachments = []; input.value = '';
-    autoGrow(input); renderComposerExtras(); paintMessages({ stick: true }); markRead();
+    state.draft = ''; state.replyTo = null; state.threadId = ''; state.pendingAttachments = []; input.value = '';
+    autoGrow(input); renderComposerExtras(); paintMessages({ stick: !body.threadId }); markRead();
   } catch (e) { toast(e.message, true); }
   finally { if (send) send.disabled = false; renderComposerExtras(); input.focus(); }
 }
@@ -417,6 +437,7 @@ function handleEvent(name, data) {
     if (!m) return;
     if (inCurrentScope(data)) {
       const added = pushMessage(m);
+      if (added && m.ai && m.threadId) state.openThreads.add(m.threadId); // a fresh answer opens its own thread
       if (added) { paintMessages(); updateComposerState(); if (!document.hidden && m.author?.id !== state.me?.id) markRead(); }
     } else {
       if (m.author?.id !== state.me?.id || m.ai) {
@@ -559,12 +580,14 @@ async function doAction(act, el, event) {
     case 'join-community': return joinCommunity(id, el.dataset.visibility || 'public');
     case 'leave-community': return leaveCommunity();
     case 'snippet': { const input = $('#composer-input'); if (input) { input.value = el.dataset.text || ''; input.focus(); autoGrow(input); renderComposerExtras(); } return; }
-    case 'reminder-help': { const c = state.communities.find(x => x.channels.length); if (c) { openCommunity(c.id); setTimeout(() => { const input = $('#composer-input'); if (input) { input.value = '/Viora Remind me tomorrow to '; input.focus(); autoGrow(input); renderComposerExtras(); } }, 350); } else toast('Create a community first, then ask Viora for a reminder.'); return; }
+    case 'reminder-help': { const c = state.communities.find(x => x.channels.length); if (c) { openCommunity(c.id); setTimeout(() => { const input = $('#composer-input'); if (input) { input.value = '@Viora Remind me tomorrow to '; input.focus(); autoGrow(input); renderComposerExtras(); } }, 350); } else toast('Create a community first, then ask Viora for a reminder.'); return; }
     case 'attach': { const input = $('#file-input'); if (input) input.click(); return; }
     case 'emoji-input': { const input = $('#composer-input'); if (input) { const at = input.selectionStart || input.value.length; input.value = input.value.slice(0, at) + '💜' + input.value.slice(at); input.focus(); renderComposerExtras(); } return; }
     case 'remove-attachment': state.pendingAttachments.splice(Number(el.dataset.index), 1); renderComposerExtras(); return;
-    case 'cancel-reply': state.replyTo = null; renderComposerExtras(); return;
-    case 'reply': { const m = getMessage(mid); if (m) { state.replyTo = m; renderComposerExtras(); $('#composer-input')?.focus(); const scroll = $('#chat-scroll'); if (scroll) scroll.scrollTop = scroll.scrollHeight; } return; }
+    case 'cancel-reply': state.replyTo = null; state.threadId = ''; renderComposerExtras(); return;
+    case 'thread-toggle': { if (!state.openThreads.delete(el.dataset.thread)) state.openThreads.add(el.dataset.thread); paintMessages({ stick: false }); return; }
+    case 'thread-reply': state.threadId = el.dataset.thread; state.replyTo = null; renderComposerExtras(); $('#composer-input')?.focus(); return;
+    case 'reply': { const m = getMessage(mid); if (m) { state.replyTo = m; state.threadId = ''; renderComposerExtras(); $('#composer-input')?.focus(); const scroll = $('#chat-scroll'); if (scroll) scroll.scrollTop = scroll.scrollHeight; } return; }
     case 'react-menu': { event?.stopPropagation?.(); return openEmojiPop(el, mid); }
     case 'react': return toggleReaction(mid, el.dataset.emoji);
     case 'edit-message': return openEditMessage(mid);
@@ -1465,7 +1488,7 @@ function renderHome() {
         ${state.communities.length ? `<div class="vc-list">${state.communities.slice(0, 4).map(c => { const unread = (c.channels || []).reduce((n, ch) => n + (ch.unread || 0), 0); return `<button type="button" class="vc-row" data-act="open-community" data-id="${esc(c.id)}">${avatar({ name: c.name, avatar: c.iconUrl }, 'sm')}<span class="vc-row-copy"><b>${esc(c.name)}</b><small>${c.memberCount} members · ${esc(titleCase(c.role))}</small></span>${unread ? `<span class="vc-badge">${unread}</span>` : ''}</button>`; }).join('')}</div>` : `<div class="vc-empty"><b>No communities yet</b>Create your own space or join a public one.</div>`}
       </article>
       <article class="vc-card"><div class="vc-card-head"><h3>${ic('sparkle')} Viora Flash</h3>${state.capabilities.ai ? `<span class="vc-chip ok">Ready</span>` : `<span class="vc-chip warn">Limited</span>`}</div>
-        <p class="vc-small vc-muted" style="line-height:1.55">Type <b>/Viora</b> inside any channel or direct message. Viora reads only when you mention it. Reminders stay private, and nothing is sent without confirmation.</p>
+        <p class="vc-small vc-muted" style="line-height:1.55">Type <b>@Viora</b> inside any channel or direct message. Viora reads only when you mention it. Reminders stay private, and nothing is sent without confirmation.</p>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="vc-pill">Reminders</span><span class="vc-pill">Checklists</span><span class="vc-pill">Research</span><span class="vc-pill">Meeting polls</span><span class="vc-pill">Answers</span></div>
         <div style="margin-top:12px">${openFirst || `<button type="button" class="vc-btn sm ghost" data-act="create-community">${ic('plus')} Create a community to start</button>`}</div>
       </article>
@@ -1500,12 +1523,12 @@ function renderDiscover() {
   return `<section class="vc-page"><div class="vc-hero" style="padding:22px"><div><span class="vc-chip purple">${ic('globe')} Discover</span><h1>Find your people</h1><p>Public communities are open to join. A private one needs an invitation code from a member.</p></div><div class="vc-hero-actions"><button type="button" class="vc-btn primary" data-act="create-community">${ic('plus')} Create community</button><button type="button" class="vc-btn ghost" data-act="open-home">${ic('home')} Home</button></div></div>
     <form id="discover-form" class="vc-field" style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><input id="discover-q" type="search" placeholder="Search public communities" value="${esc(state.discoverQuery || '')}" aria-label="Search public communities"><button type="submit" class="vc-btn primary">${ic('search')} Search</button></form>
     <div class="vc-grid wide">${list.length ? list.map(c => `<article class="vc-card"><div class="vc-community-card">${avatar({ name: c.name, avatar: c.iconUrl }, 'lg')}<div style="min-width:0;flex:1"><b>${esc(c.name)}</b><p>${esc(c.description || 'A community on Viora.')}</p><div class="vc-card-actions"><span class="vc-count">${c.memberCount} member${c.memberCount === 1 ? '' : 's'}</span><span class="vc-chip ${c.visibility === 'private' ? 'warn' : 'ok'}">${c.visibility === 'private' ? 'Private' : 'Public'}</span>${c.joined ? `<button type="button" class="vc-btn sm" data-act="open-community" data-id="${esc(c.id)}">Open</button>` : `<button type="button" class="vc-btn sm primary" data-act="join-community" data-id="${esc(c.id)}" data-visibility="${esc(c.visibility)}">Join</button>`}</div></div></div></article>`).join('') : `<div class="vc-empty" style="grid-column:1/-1"><b>No public communities found</b>Try a different search, create your own, or join with an invitation code.</div>`}</div>
-    ${state.capabilities.ai ? `<div class="vc-card" style="margin-top:16px;display:flex;gap:12px;align-items:flex-start"><span class="vc-chip purple">${ic('sparkle')} Viora AI</span><p class="vc-small vc-muted" style="line-height:1.6">Every community can use Viora inside its channels. Type <b>/Viora</b> to make a checklist, plan a meeting, research a topic or set a private reminder.</p></div>` : ''}
+    ${state.capabilities.ai ? `<div class="vc-card" style="margin-top:16px;display:flex;gap:12px;align-items:flex-start"><span class="vc-chip purple">${ic('sparkle')} Viora AI</span><p class="vc-small vc-muted" style="line-height:1.6">Every community can use Viora inside its channels. Type <b>@Viora</b> to make a checklist, plan a meeting, research a topic or set a private reminder.</p></div>` : ''}
   </section>`;
 }
 
 function renderReminders() {
   return `<section class="vc-page"><div class="vc-hero" style="padding:22px"><div><span class="vc-chip purple">${ic('clock')} Private</span><h1>Reminders</h1><p>Only you can see these. Viora sends the reminder here and in a private notification.</p></div><div class="vc-hero-actions"><button type="button" class="vc-btn primary" data-act="reminder-help">${ic('plus')} Make a reminder</button></div></div>
-    <div class="vc-card">${state.reminders.length ? `<div class="vc-list">${state.reminders.map(r => `<div class="vc-row"><span class="vc-ico-slot" style="width:34px;height:34px;border-radius:10px;background:var(--vc-raised);color:var(--vc-accent-2);display:grid;place-items:center">${ic('clock')}</span><span class="vc-row-copy"><b>${esc(r.text)}</b><small>${esc(new Date(r.dueAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.firedAt ? ' · sent' : ''}</small></span><button type="button" class="vc-btn sm ghost" data-act="done-reminder" data-id="${esc(r.id)}">Done</button></div>`).join('')}</div>` : `<div class="vc-empty"><b>No reminders waiting</b>Inside a channel or direct message, type <b>/Viora Remind me tomorrow to …</b></div>`}</div>
+    <div class="vc-card">${state.reminders.length ? `<div class="vc-list">${state.reminders.map(r => `<div class="vc-row"><span class="vc-ico-slot" style="width:34px;height:34px;border-radius:10px;background:var(--vc-raised);color:var(--vc-accent-2);display:grid;place-items:center">${ic('clock')}</span><span class="vc-row-copy"><b>${esc(r.text)}</b><small>${esc(new Date(r.dueAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.firedAt ? ' · sent' : ''}</small></span><button type="button" class="vc-btn sm ghost" data-act="done-reminder" data-id="${esc(r.id)}">Done</button></div>`).join('')}</div>` : `<div class="vc-empty"><b>No reminders waiting</b>Inside a channel or direct message, type <b>@Viora Remind me tomorrow to …</b></div>`}</div>
   </section>`;
 }
